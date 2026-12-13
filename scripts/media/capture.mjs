@@ -38,9 +38,39 @@ try {
   await screenshots(files)
   await phone(files)
   await folderScreenshots()
+  await betaScreenshots()
   if (withVideo) await video(files)
 } finally {
   await browser?.close()
+}
+
+async function betaScreenshots() {
+  const context=await browser.newContext({viewport:{width:1250,height:855},deviceScaleFactor:2,locale:'de-DE'})
+  try {
+    const page=await mediaPage(context)
+    await page.goto(url)
+    await page.locator('.app-mark').evaluate(img=>img.decode())
+    await shot(page,'start')
+    const open=async name=>page.locator('input[type=file]').first().setInputFiles(join(root,'Beispieldaten',name))
+    await page.emulateMedia({colorScheme:'dark'})
+    await open('20b Postmappe.eml')
+    await page.locator('.mail-files button').first().waitFor()
+    await page.keyboard.press('Control+p')
+    const proof=page.getByRole('dialog',{name:'Druckvorschau'})
+    await proof.getByRole('button',{name:'Alle',exact:true}).click()
+    await proof.getByText('Seite 1 von 6',{exact:true}).waitFor()
+    await proof.locator('canvas:visible').first().waitFor()
+    await page.waitForTimeout(500)
+    await shot(page,'print')
+    await page.goto(url)
+    await page.emulateMedia({colorScheme:'light'})
+    await open('01 Mondsee Querformat.pdf')
+    await page.locator('.viewer-page:not(.is-loading)').first().waitFor()
+    await page.keyboard.press('Control+Shift+p')
+    await page.getByRole('combobox',{name:'Befehl suchen'}).fill('Seite')
+    await page.waitForTimeout(200)
+    await shot(page,'commands')
+  } finally {await context.close()}
 }
 
 async function screenshots(files) {
@@ -48,8 +78,6 @@ async function screenshots(files) {
   const page = await mediaPage(context)
   await page.goto(url)
   await page.waitForSelector('.empty h1')
-  await page.locator('.app-mark').evaluate(img => img.decode())
-  await shot(page, 'start')
 
   await page.locator('input[type=file]').first().setInputFiles([files.offer, files.photo, files.plan])
   await settle(page, 4)

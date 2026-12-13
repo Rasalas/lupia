@@ -98,7 +98,10 @@ for (const engine of [chromium, webkit]) {
     }
     await checkStart()
     await shot('welcome')
-    await page.locator('.empty footer button').click()
+    const gear=page.getByRole('button',{name:'Einstellungen',exact:true})
+    const bounds=await gear.boundingBox()
+    assert.ok(bounds.y<=20 && page.viewportSize().width-bounds.x-bounds.width<=20)
+    await gear.click()
     await page.getByRole('dialog',{name:'Einstellungen'}).waitFor()
     await page.keyboard.press('Escape')
     await page.getByText('Leeres Dokument', { exact: true }).click()

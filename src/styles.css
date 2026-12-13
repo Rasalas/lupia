@@ -315,6 +315,7 @@ button { font: inherit; color: inherit; }
 .start-history .button { font-size: 13px; }
 .open-area .task { margin-top: 16px; max-width: min(100%, 380px); }
 .empty {
+  position:relative;
   --desk: #f6f7f9;
   flex: 1;
   overflow: auto;
@@ -353,19 +354,15 @@ button { font: inherit; color: inherit; }
 .open-area kbd { font: 500 12px var(--font); opacity: .84; border-left: 1px solid rgb(255 255 255 / .4); padding-left: 11px; margin-left: 3px; }
 [aria-label="Bereich schwärzen"] .icon { fill: currentColor; }
 .empty footer { padding-top: 16px; }
-.empty footer button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 40px;
-  border: none;
-  background: none;
-  color: var(--text-2);
-  font-size: 12px;
+.empty .start-settings {
+  position:absolute;
+  top:max(12px,env(safe-area-inset-top));
+  right:max(14px,env(safe-area-inset-right));
+  width:40px;
+  height:40px;
 }
-.empty footer .icon { color: var(--accent-strong); }
-@media (hover:hover) {
-  .empty footer button:hover { color: var(--text); }
+@media (pointer:coarse) {
+  .empty .start-settings { width:44px; height:44px; }
 }
 @media (prefers-color-scheme: dark) {
   .empty { --desk: #191a1d; }
@@ -2041,7 +2038,7 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .corrections input { max-width:100%; padding:5px; background:var(--field); color:inherit; border:1px solid var(--hairline); }
 .recent-history section button[aria-pressed=false] { color:var(--text-2); opacity:.5; }
 .recent-history section button[aria-pressed=true] { color:var(--accent-strong); }
-.empty footer .beta-link { color:var(--text-2); font-size:12px; text-decoration:none; margin-right:12px; }
+.empty footer .beta-link { color:var(--text-2); font-size:12px; text-decoration:none; }
 .empty footer .beta-link:hover { text-decoration:underline; }
 .zip-entry { display:flex; justify-content:space-between; gap:1em; border-bottom:1px solid var(--hairline); padding-bottom:.5em; }
 .zip-entry small { flex:none; color:var(--text-2); font-variant-numeric:tabular-nums; }

@@ -65,6 +65,10 @@ export function EmptyState({ onRecent, sessions, onOptions, onBlank, onOpen, onR
   const touch = useMedia(TOUCH)
   return (
     <div className="empty">
+      <button className="tool start-settings" onClick={onSettings} aria-haspopup="dialog"
+        title={en?'Settings':'Einstellungen'} aria-label={en?'Settings':'Einstellungen'}>
+        <Icon name="settings" width={19} />
+      </button>
       <div className="start-content">
         <section lang={language} className="open-area">
           <img className="app-mark" src="./icon.svg" width="112" height="112" alt="" />
@@ -111,12 +115,8 @@ export function EmptyState({ onRecent, sessions, onOptions, onBlank, onOpen, onR
         ))}
         {onRecent && <RecentHistory open={onRecent}/>}
       </div>
-      <footer>
-        {!onRecent && !isDesktop && version.includes('-') && <a className="beta-link" href={links.source+'/releases/tag/v'+version} target="_blank" rel="noreferrer">Desktop · {version}</a>}
-        <button onClick={onSettings} title="Einstellungen" aria-haspopup="dialog">
-          <Icon name="settings" width={16} />{en?'Settings':'Einstellungen'}
-        </button>
-      </footer>
+      {!isDesktop && version.includes('-') &&
+        <footer><a className="beta-link" href={links.source+'/releases/tag/v'+version} target="_blank" rel="noreferrer">Desktop · {version}</a></footer>}
     </div>
   )
 }

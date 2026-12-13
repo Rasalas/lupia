@@ -54,11 +54,29 @@ jobs:
           fs.writeFileSync(p,JSON.stringify(config))
           JS
       - name: Enable signed updates when release keys are configured
-        if: vars.PREVIEW_UPDATE_PUBLIC_KEY != ''
+        if: vars.PREVIEW_UPDATE_PUBLIC_KEY != '' && !contains(github.ref_name, '-beta.')
         shell: bash
         run: |
           node -e "const fs=require('fs'),p='src-tauri/tauri.conf.json',c=JSON.parse(fs.readFileSync(p));c.bundle.createUpdaterArtifacts=true;fs.writeFileSync(p,JSON.stringify(c))"
+      # Keep test packages private until they have been reviewed. The
+      # maintainer publishes them as a prerelease with checksums.
+      - name: Build beta installers
+        if: contains(github.ref_name, '-beta.')
+        run: npm run tauri build -- ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        if: contains(github.ref_name, '-beta.')
+        with:
+          name: installers-${{ matrix.platform }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/msi/*.msi
+            src-tauri/target/**/release/bundle/deb/*.deb
+            src-tauri/target/**/release/bundle/rpm/*.rpm
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
       - uses: tauri-apps/tauri-action@v0
+        if: ${{ !contains(github.ref_name, '-beta.') }}
         env:
           PREVIEW_UPDATE_PUBLIC_KEY: ${{ vars.PREVIEW_UPDATE_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
