@@ -241,6 +241,8 @@ npm run tauri build   # Desktop-App für das aktuelle System bauen
 
 Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
 
+Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Beta-Builds vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das MSI-Upgrade von Beta 2, die DEB-Installation und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
+
 Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Beta-Tags wie `v0.5.0-beta.4` stellt der Desktop-Workflow die Installationspakete sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen als Vorabversion veröffentlicht. Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:

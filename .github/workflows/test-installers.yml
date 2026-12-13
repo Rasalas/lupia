@@ -1,0 +1,116 @@
+name: Installer checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Desktop-Release run ID for a beta tag
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.build.outputs.sha }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - id: build
+        name: Require this repository's tag build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+            .head_repository.full_name == $repo and .event == "push" and
+            .path == ".github/workflows/release.yml" and .conclusion == "success" and
+            (.head_branch | test("^v[0-9]+[.][0-9]+[.][0-9]+-beta[.][0-9]+$"))
+          ' run.json
+          jq -r '"sha=" + .head_sha, "version=" + .head_branch[1:]' run.json >> "$GITHUB_OUTPUT"
+  check:
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.platform }}
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: Beispieldaten
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          path: packages
+      - name: Install MSI over the previous public beta and open a PDF
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Install-PackageFile($file) {
+            $process = Start-Process msiexec.exe -ArgumentList "/i `"$file`" /qn /norestart" -Wait -PassThru
+            if ($process.ExitCode -notin 0,3010) { throw "MSI returned $($process.ExitCode)" }
+          }
+          $previous = Join-Path $env:RUNNER_TEMP 'previous.msi'
+          Invoke-WebRequest "https://github.com/Rasalas/pdf-preview/releases/download/v0.5.0-beta.2/PDF-Preview_0.5.0-beta.2_x64_en-US.msi" -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne '3728e40fa4123b81b5f76449f84e07869361d507819612dee1e48306228b248a') { throw 'Unexpected previous installer' }
+          Install-PackageFile $previous
+          $exe = Join-Path $env:ProgramFiles 'PDF Preview\pdf-preview.exe'
+          $before = (Get-FileHash $exe).Hash
+          $msi = Get-ChildItem packages -Recurse -Filter "*.msi"
+          Install-PackageFile $msi.FullName
+          if ((Get-FileHash $exe).Hash -eq $before) { throw 'MSI did not replace the previous executable' }
+          $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'PDF Preview')
+          $apps | Format-Table DisplayName,DisplayVersion
+          if ($apps.Count -ne 1) { throw 'Expected exactly one installed app' }
+          $pdf = (Resolve-Path 'Beispieldaten/01 Mondsee Querformat.pdf').Path
+          $app = Start-Process $exe -ArgumentList "`"$pdf`"" -PassThru
+          Start-Sleep 12
+          $app.Refresh()
+          if ($app.HasExited -or !$app.MainWindowHandle -or !$app.Responding) { throw 'No responsive preview window' }
+          $app.CloseMainWindow()
+      - name: Install Debian package and open a PDF on a virtual display
+        if: runner.os == 'Linux'
+        run: |
+          cp "$(find packages -name '*.deb')" ./preview.deb
+          test "$(dpkg-deb -f preview.deb Version)" = "$VERSION"
+          sudo apt-get update -qq
+          sudo apt-get install -y ./preview.deb xvfb xdotool
+          xvfb-run -a dbus-run-session -- bash -ec '
+            pdf-preview "Beispieldaten/01 Mondsee Querformat.pdf" &
+            pid=$!
+            timeout 40 xdotool search --sync --onlyvisible --name "PDF Preview"
+            sleep 8
+            kill -0 "$pid"
+            kill "$pid"
+          '
+      - name: Verify the universal app and launch it with a PDF
+        if: runner.os == 'macOS'
+        run: |
+          mkdir mounted
+          hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$PWD/mounted" "$(find packages -name '*.dmg')"
+          app="$RUNNER_TEMP/PDF Preview.app"
+          ditto "mounted/PDF Preview.app" "$app"
+          hdiutil detach "$PWD/mounted"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
+          exe="$app/Contents/MacOS/pdf-preview"
+          lipo "$exe" -verify_arch x86_64 arm64
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --all-architectures "$app"
+          "$exe" "$PWD/Beispieldaten/01 Mondsee Querformat.pdf" &
+          pid=$!
+          sleep 12
+          kill -0 "$pid"
+          kill "$pid"
