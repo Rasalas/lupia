@@ -307,7 +307,7 @@ async fn signed_update(app: AppHandle, install: Option<String>) -> Result<Option
     else {
         return Ok(None);
     };
-    let endpoint = "https://github.com/Rasalas/pdf-preview/releases/latest/download/latest.json";
+    let endpoint = "https://github.com/Rasalas/lupia/releases/latest/download/latest.json";
     let updater = app
         .updater_builder()
         .pubkey(key.trim())

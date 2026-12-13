@@ -23,7 +23,7 @@ export function Updates() {
       const { invoke } = await import('@tauri-apps/api/core')
       const next = isDesktop && !beta ? await invoke<string | null>('signed_update', { install: install ?? null }) : null
       if (next === null) {
-        const response = await fetch('https://api.github.com/repos/Rasalas/pdf-preview/releases'+(beta?'':'/latest'), { credentials: 'omit', referrerPolicy: 'no-referrer' })
+        const response = await fetch('https://api.github.com/repos/Rasalas/lupia/releases'+(beta?'':'/latest'), { credentials: 'omit', referrerPolicy: 'no-referrer' })
         if (!response.ok) throw new Error()
         const data=await response.json()
         const tag=newestRelease(version,Array.isArray(data)?data:[data])

@@ -72,7 +72,7 @@ try {
       // Wait for the native close event before issuing the next open command.
       await page.locator('dialog.settings').waitFor({ state: 'detached' })
       assert.notEqual(await page.evaluate(()=>localStorage.getItem('recovery')),'off')
-      await page.route('https://api.github.com/repos/Rasalas/pdf-preview/releases**', (route) =>
+      await page.route('https://api.github.com/repos/Rasalas/lupia/releases**', (route) =>
         route.fulfill({ json: { tag_name: 'v99.1.0' }, headers: { 'Access-Control-Allow-Origin': '*' } }))
       await page.keyboard.press('Control+Comma')
       await page.getByText('Nach Updates suchen').click()

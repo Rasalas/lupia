@@ -4,7 +4,7 @@ version = "0.5.4"
 description = "Dateien ansehen, Ordner durchblättern und PDFs bearbeiten"
 authors = ["Torben Buck"]
 license = "MIT"
-repository = "https://github.com/Rasalas/pdf-preview"
+repository = "https://github.com/Rasalas/lupia"
 edition = "2024"
 rust-version = "1.90"
 

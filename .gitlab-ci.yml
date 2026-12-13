@@ -1,5 +1,5 @@
 # Publishes the app on GitLab Pages, e.g. on git.nrw where this repository is mirrored from GitHub.
-# The source of truth is https://github.com/Rasalas/pdf-preview; changes belong there.
+# The source of truth is https://github.com/Rasalas/lupia; changes belong there.
 pages:
   image: node:22
   script:

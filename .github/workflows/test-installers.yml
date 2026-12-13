@@ -64,7 +64,7 @@ jobs:
             if ($process.ExitCode -notin 0,3010) { throw "MSI returned $($process.ExitCode)" }
           }
           $previous = Join-Path $env:RUNNER_TEMP 'previous.msi'
-          Invoke-WebRequest "https://github.com/Rasalas/pdf-preview/releases/download/v0.5.1/PDF-Preview_0.5.1_x64_en-US.msi" -OutFile $previous
+          Invoke-WebRequest "https://github.com/Rasalas/lupia/releases/download/v0.5.1/PDF-Preview_0.5.1_x64_en-US.msi" -OutFile $previous
           if ((Get-FileHash $previous).Hash -ne '1c53f0adafe6654b5a6fe25ab00d7bb55ea8f7be66af41171e514c8924124e8a') { throw 'Unexpected previous installer' }
           Install-PackageFile $previous
           $exe = Join-Path $env:ProgramFiles 'PDF Preview\pdf-preview.exe'
@@ -87,7 +87,7 @@ jobs:
         run: |
           cp "$(find packages -name '*.deb')" ./preview.deb
           test "$(dpkg-deb -f preview.deb Version)" = "$VERSION"
-          curl -fsSL --retry 3 https://github.com/Rasalas/pdf-preview/releases/download/v0.5.1/PDF-Preview_0.5.1_amd64.deb -o previous.deb
+          curl -fsSL --retry 3 https://github.com/Rasalas/lupia/releases/download/v0.5.1/PDF-Preview_0.5.1_amd64.deb -o previous.deb
           echo '714f9f16b910eee38e073d7d60f7d4c88c586405c2f73bf9a2583ba0bdf4994f  previous.deb' | sha256sum --check
           sudo apt-get update -qq
           sudo apt-get install -y ./previous.deb

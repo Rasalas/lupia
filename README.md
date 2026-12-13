@@ -6,7 +6,7 @@
 
 Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
 
-**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-App herunterladen](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
+**[Im Browser öffnen](https://rasalas.github.io/lupia/)** · [Desktop-App herunterladen](https://github.com/Rasalas/lupia/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/dark.png">
@@ -25,7 +25,7 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
 
 ## Neu in Version 0.5.2
 
-**PDF Preview heißt jetzt Lupia.** Das neue Symbol zeigt einen Fächer. Die [Web-App](https://rasalas.github.io/pdf-preview/), das Repository und die Updatesuche behalten ihre bisherigen Adressen. Bereits mit PDF Preview erstellte Markierungen und Kommentare lassen sich in Lupia weiter bearbeiten.
+**PDF Preview heißt jetzt Lupia.** Das neue Symbol zeigt einen Fächer. Du findest die [Web-App](https://rasalas.github.io/lupia/) und das [Repository](https://github.com/Rasalas/lupia) jetzt unter dem neuen Namen. Bereits mit PDF Preview erstellte Markierungen und Kommentare lassen sich in Lupia weiter bearbeiten.
 
 Auf dem Mac heißt die App jetzt `Lupia.app`. Wenn du unter Windows die MSI-Version von PDF Preview installiert hast, wähle für das Upgrade wieder die MSI-Datei.
 
@@ -36,7 +36,7 @@ Auf dem Mac heißt die App jetzt `Lupia.app`. Wenn du unter Windows die MSI-Vers
 - **Befehl suchen** mit ⌘⇧P oder Strg+Umschalt+P. Suche beispielsweise nach „vergleichen“, öffne eine zweite PDF und wechsle zwischen der Gegenüberstellung und einer Ansicht der Bildunterschiede. Der Vergleich ordnet Seiten anhand ihrer Nummer zu.
 - **Erkannten Text korrigieren** bearbeitet einzelne erkannte Wörter. Die Korrektur lässt sich widerrufen und mit dem durchsuchbaren PDF sichern. Sie ändert keine gedruckten Buchstaben im Bild.
 - **Druckvorschau** mit fortlaufenden Seiten, Rändern, Papierformaten und auswählbaren Mailanhängen. Für die vollständige, unveränderte ZUGFeRD-Rechnung bleibt bei Originalpapier auch in der gesicherten PDF-Kopie die eingebettete XML erhalten.
-- **Testen** mit den [Beispieldaten](Beispieldaten). Rückmeldungen bitte mit Betriebssystem und Dateityp [als Issue](https://github.com/Rasalas/pdf-preview/issues) einreichen. Private Dokumente bitte weglassen.
+- **Testen** mit den [Beispieldaten](Beispieldaten). Rückmeldungen bitte mit Betriebssystem und Dateityp [als Issue](https://github.com/Rasalas/lupia/issues) einreichen. Private Dokumente bitte weglassen.
 - Die App prüft auf Wunsch auf neue stabile Versionen. Die Installation erfolgt manuell. Die Desktop-Pakete sind nicht vom Herausgeber signiert oder von Apple notarisiert.
 
 ## Schnellstart
@@ -167,7 +167,7 @@ Für EUR-Rechnungen mit eindeutigem Überweisungskonto und positivem Zahlbetrag 
 
 ## Desktop-Apps
 
-Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/pdf-preview/releases/latest). Unter macOS stehen die Befehle auch in der Menüleiste unter „Ablage“, „Darstellung“ und „Werkzeuge“. Die Apps funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
+Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/lupia/releases/latest). Unter macOS stehen die Befehle auch in der Menüleiste unter „Ablage“, „Darstellung“ und „Werkzeuge“. Die Apps funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
 
 Die Pakete haben keine Herausgebersignatur. Die Mac-App ist ad hoc signiert und nicht notarisiert. Unter macOS beim ersten Start in *Systemeinstellungen → Datenschutz & Sicherheit* „Dennoch öffnen“ wählen, unter Windows bei SmartScreen „Weitere Informationen → Trotzdem ausführen“.
 
@@ -259,12 +259,12 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.4` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.4` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 
 1. Neues Projekt anlegen, am besten in einer Gruppe mit weiteren Maintainern, damit Spiegel und Seite unabhängig von einzelnen Konten weiterlaufen.
-2. *Settings → Repository → Mirroring repositories*: `https://github.com/Rasalas/pdf-preview.git`, Richtung *Pull*, „Trigger pipelines for mirror updates“ aktivieren.
+2. *Settings → Repository → Mirroring repositories*: `https://github.com/Rasalas/lupia.git`, Richtung *Pull*, „Trigger pipelines for mirror updates“ aktivieren.
 3. Nach der ersten Pipeline steht die Adresse unter *Deploy → Pages*.
 
 Die Builds unterscheiden sich nur in den Angaben zu Hoster, Datenschutz und Impressum (Umgebungsvariablen `VITE_HOST_NAME`, `VITE_PRIVACY_URL`, `VITE_IMPRINT_URL`) und darin, ob Unterstützungslinks erscheinen (`VITE_FUNDING`).

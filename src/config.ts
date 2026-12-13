@@ -9,8 +9,8 @@ export const deployment = {
 }
 
 export const links = {
-  source: 'https://github.com/Rasalas/pdf-preview',
-  issues: 'https://github.com/Rasalas/pdf-preview/issues',
+  source: 'https://github.com/Rasalas/lupia',
+  issues: 'https://github.com/Rasalas/lupia/issues',
   coffee: 'https://buymeacoffee.com/tbuck91j',
   sponsors: 'https://github.com/sponsors/Rasalas',
 }
