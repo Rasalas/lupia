@@ -844,8 +844,10 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
 .password { width: min(400px, calc(100vw - 32px)); }
 .jbig2 { width: min(400px, calc(100vw - 32px)); }
 .dialog .jbig2-warning { color: var(--text); }
-.password input { display: block; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--control-radius); background: var(--control); color: var(--text); font: inherit; box-shadow: inset 0 0 0 0.5px var(--hairline); }
+.password input[type=password] { display: block; width: 100%; height: 32px; padding: 0 10px; border: 0; border-radius: var(--control-radius); background: var(--control); color: var(--text); font: inherit; box-shadow: inset 0 0 0 0.5px var(--hairline); }
 .password input[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--danger); }
+.remember-password { display:flex; align-items:center; gap:8px; margin:14px 0 8px; }
+.remember-password input { margin:0; accent-color:var(--accent); }
 .password .password-error { margin: 8px 0 0; color: var(--danger); }
 
 /* Settings */
@@ -1086,7 +1088,7 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
   .dialog-actions { flex-wrap: wrap; }
   .dialog-actions .button { min-height: 44px; }
   .password { width: calc(100vw - 16px); }
-  .password input { height: 44px; font-size: 16px; }
+  .password input[type=password] { height: 44px; font-size: 16px; }
 }
 
 .page-nav, .redaction-note { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; }

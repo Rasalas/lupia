@@ -45,7 +45,7 @@ import { useRecognition, type Task } from './ocr/useRecognition'
 import { directFormat, diskMatches, originalFormat, saveName } from './model/save'
 import type { ExportRequest } from './pdf/files'
 import type { CompressStats } from './pdf/compress'
-import { A4, ACCEPT, ImportError, blankSource, importFile } from './pdf/import'
+import { A4, ACCEPT, ImportError, blankSource, importFile, type PasswordAnswer } from './pdf/import'
 import { releaseSource } from './pdf/pdfjs'
 import { countMatches, normalizeQuery, pageStrings } from './pdf/text'
 import { hasEdits, loadSessions, saveSessions, snapshot, type Session } from './persist'
@@ -73,7 +73,8 @@ interface PasswordRequest {
   id: number
   name: string
   wrong: boolean
-  answer: (password: string | null) => void
+  canRemember: boolean
+  answer: (password: PasswordAnswer) => void
 }
 
 type MenuState = { x: number; y: number } & (
@@ -132,6 +133,12 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const photoPage = photoId ? pages.find(p=>p.id===photoId) : undefined
   const [task, setTask] = useState<Task | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [pdfPasswords] = useState(() => new Map<string,string>())
+  useEffect(() => {
+    const clear = () => pdfPasswords.clear()
+    window.addEventListener('pagehide', clear)
+    return () => { window.removeEventListener('pagehide', clear); clear() }
+  }, [pdfPasswords])
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest | null>(null)
   const [sessions, setSessions] = useState<Session[]>([])
   const [dropping, setDropping] = useState(false)
@@ -255,14 +262,17 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }, [quick,toast])
 
   const unsaved = recoverable || drafts.current.size>0
-  const flushDrafts = useRef<()=>Promise<unknown>>(async()=>{})
+  const flushDrafts = useRef<()=>Promise<boolean>>(async()=>false)
   useEffect(()=>{
     if (quick || !recovery || !persisting) return
     const active = [...(recoverable ? [state] : []),...drafts.current.values()]
-    const all = active.map(doc=>snapshot(doc.title,pagesOf(doc),doc.sources,doc.fields,doc.ocr,
-      !!(doc.disk?.saved || doc.restoredEdit))).concat(sessions)
-    let pending: Promise<unknown> | undefined
-    const flush = ()=>pending ??= saveSessions(all).catch(error=>{
+    const snapshots = active.map(doc=>snapshot(doc.title,pagesOf(doc),doc.sources,doc.fields,doc.ocr,
+      !!(doc.disk?.saved || doc.restoredEdit)))
+    // Imported protected PDFs hold plaintext in memory. Keep those drafts
+    // out of IndexedDB, including placed pages and mixed documents.
+    const eligible = snapshots.filter(doc => !Object.values(doc.sources).some(source => source.encrypted))
+    let pending: Promise<boolean> | undefined
+    const flush = ()=>pending ??= saveSessions(eligible.concat(sessions)).then(()=>eligible.length === snapshots.length).catch(error=>{
       pending=undefined
       toast(tr("Entwürfe konnten nicht gespeichert werden. Bitte sichere Änderungen manuell."))
       throw error
@@ -378,7 +388,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const readDocument = (file: File) => importFile(file, {
-    askPassword: ({ name, wrong }) => new Promise((answer) => setPasswordRequest({ id: Math.random(), name, wrong, answer })),
+    passwords: quick ? undefined : pdfPasswords,
+    askPassword: request => new Promise(answer => setPasswordRequest({ id: Math.random(), ...request, answer })),
     notify: (text) => toast(text, true),
   })
 
@@ -738,6 +749,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     setRecovery(enabled)
     if (!enabled) {
       recognitionCache.clear()
+      pdfPasswords.clear()
       setSessions([])
       setPersisting(true)
       void saveSessions([]).catch(()=>toast(tr("Entwürfe konnten nicht gelöscht werden.")))
@@ -1334,7 +1346,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (quitting.current || saving.current) return
       quitting.current=true
       void (async()=>{
-        const safe=recovery && persisting && await flushDrafts.current().then(()=>true,()=>false)
+        const safe=recovery && persisting && await flushDrafts.current().catch(()=>false)
         if (!safe && !window.confirm(tr("Ungesicherte Änderungen gehen verloren. Trotzdem beenden?"))) return
         const {invoke}=await import('@tauri-apps/api/core')
         await invoke('exit_after_flush')
@@ -2010,6 +2022,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
           }} />
       ) : null}
       {settingsTab && <SettingsDialog initialTab={settingsTab} bindings={bindings} onBindings={setBindings}
+        onForgetPasswords={pdfPasswords.size ? () => pdfPasswords.clear() : undefined}
         recovery={recovery} onRecovery={changeRecovery} onClose={() => setSettingsTab(undefined)} />}
       {jbig2Warning ? (
         <Jbig2Dialog
@@ -2021,7 +2034,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       ) : null}
 
       {passwordRequest ? (
-        <PasswordDialog key={passwordRequest.id} name={passwordRequest.name} wrong={passwordRequest.wrong} onAnswer={passwordRequest.answer} />
+        <PasswordDialog key={passwordRequest.id} name={passwordRequest.name} wrong={passwordRequest.wrong} canRemember={passwordRequest.canRemember} onAnswer={passwordRequest.answer} />
       ) : null}
 
       {signatureDialog ? (

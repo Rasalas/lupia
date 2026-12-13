@@ -31,12 +31,13 @@ interface Props {
   initialTab: SettingsTab
   bindings: Bindings
   onBindings: (value: Bindings) => void
+  onForgetPasswords?: () => void
   recovery: boolean
   onRecovery: (enabled: boolean) => void
   onClose: () => void
 }
 
-export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRecovery, onClose}: Props) {
+export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRecovery, onForgetPasswords, onClose}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [tab, setTab] = useState(initialTab)
   const preferences = usePreferences()
@@ -44,6 +45,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
   const [theme,setTheme] = useState<Theme>(preferences.theme)
   const title = tr("Einstellungen")
   const active = tabs.find(item=>item.id===tab)!
+  const [forgotten,setForgotten] = useState(false)
   const [remember, setRemember] = useState(recovery)
   const [initialPrint]=useState(readPrintDefaults)
   const [printing,setPrinting]=useState(initialPrint)
@@ -118,6 +120,9 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
         </label>
         <p>{tr("Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert Lupia Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.")}</p>
         <p>{tr("Wenn du die Option deaktivierst und sicherst, löscht Lupia den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.")}</p>
+        {onForgetPasswords && (forgotten
+          ? <p role="status">{tr("PDF-Passwörter vergessen. Bereits geöffnete Dokumente bleiben entsperrt.")}</p>
+          : <button className="button" onClick={()=>{onForgetPasswords();setForgotten(true)}}>{tr("Gemerkte PDF-Passwörter vergessen")}</button>)}
       </section>
       {isDesktop && <section role="tabpanel" id="panel-types" aria-labelledby="tab-types" hidden={tab!=='types'}>
         {tab==='types' && <DefaultApps/>}

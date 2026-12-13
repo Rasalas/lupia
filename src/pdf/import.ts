@@ -9,9 +9,13 @@ import { openPdf } from './pdfjs'
 
 export { ImportError }
 
+export type PasswordAnswer = { password: string; remember: boolean } | null
+
 export interface ImportOptions {
+  /** Owned by the current window. Never included in a source or snapshot. */
+  passwords?: Map<string,string>
   /** Resolves with the password, or null when the user skips the file. */
-  askPassword?: (request: { name: string; wrong: boolean }) => Promise<string | null>
+  askPassword?: (request: { name: string; wrong: boolean; canRemember: boolean }) => Promise<PasswordAnswer>
   /** Passes on something the user should know about a file. */
   notify?: (text: string) => void
 }
@@ -112,12 +116,21 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
 }
 
 /** Returns the unencrypted bytes, or null when the user skips the file. */
-async function unlock(file: File, bytes: Uint8Array, { askPassword, notify }: ImportOptions): Promise<Uint8Array | null> {
-  // The empty password first: files that only restrict permissions open without asking.
-  let password = ''
+async function unlock(file: File, bytes: Uint8Array, { askPassword, passwords, notify }: ImportOptions): Promise<Uint8Array | null> {
+  // Bind the password to the original encrypted bytes, never the filename or
+  // a mutable PDF ID. Without Web Crypto keep the normal prompt available.
+  const key = passwords && globalThis.crypto?.subtle
+    ? await crypto.subtle.digest('SHA-256', bytes as BufferSource)
+        .then(hash => Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join(''))
+        .catch(() => undefined)
+    : undefined
+  // Restriction-only PDFs open with an empty password.
+  let password = (key && passwords?.get(key)) || ''
+  let remember = false
   for (;;) {
     try {
       const plain = await decryptPdf(bytes, password)
+      if (key && remember) passwords?.set(key, password)
       notify?.(
         password
           ? tr("„{0}“ ist entsperrt. Für eine geschützte Kopie unter „Sichern“ ein neues Passwort festlegen.", file.name)
@@ -131,9 +144,11 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, notify }: Im
       if (!(e instanceof PasswordError)) throw unreadable(file)
     }
     if (!askPassword) throw new ImportError(tr("„{0}“ ist passwortgeschützt.", file.name))
-    const next = await askPassword({ name: file.name, wrong: password !== '' })
+    if (key) passwords?.delete(key)
+    const next = await askPassword({ name: file.name, wrong: password !== '', canRemember: !!key })
     if (next === null) return null
-    password = next
+    password = next.password
+    remember = next.remember
   }
 }
 

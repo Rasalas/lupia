@@ -1,16 +1,19 @@
 import { tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
+import type { PasswordAnswer } from '../pdf/import'
 import { Icon } from './icons'
 
 interface Props {
   name: string
   wrong: boolean
+  canRemember: boolean
   /** Called once with the password, or null when the user skips the file. */
-  onAnswer: (password: string | null) => void
+  onAnswer: (answer: PasswordAnswer) => void
 }
 
-export function PasswordDialog({ name, wrong, onAnswer }: Props) {
+export function PasswordDialog({ name, wrong, canRemember, onAnswer }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [remember, setRemember] = useState(false)
   const [password, setPassword] = useState('')
   // After submitting, the dialog stays up until the app replaces or removes it.
   const [busy, setBusy] = useState(false)
@@ -24,7 +27,7 @@ export function PasswordDialog({ name, wrong, onAnswer }: Props) {
     if (answered.current) return
     answered.current = true
     setBusy(value !== null)
-    onAnswer(value)
+    onAnswer(value === null ? null : {password:value, remember})
   }
 
   return (
@@ -59,6 +62,11 @@ export function PasswordDialog({ name, wrong, onAnswer }: Props) {
             {tr("Das Passwort stimmt nicht. Versuch es noch einmal.")}
           </p>
         ) : null}
+        {canRemember && <label className="remember-password">
+          <input type="checkbox" checked={remember} disabled={busy} onChange={event=>setRemember(event.target.checked)}/>
+          {tr("Passwort für dieses Fenster merken")}
+        </label>}
+        <p>{tr("Änderungen an geschützten PDFs werden nicht automatisch als Entwurf gespeichert.")}</p>
         <div className="dialog-actions">
           <span />
           <button type="button" className="button" disabled={busy} onClick={() => dialog.current!.close()}>
