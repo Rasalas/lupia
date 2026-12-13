@@ -16,6 +16,7 @@ import { openMessages } from './model/openMail'
 import { Highlights } from './components/Highlights'
 import { CodeHints } from './components/CodeTarget'
 import { codeHintKey } from './model/codeHints'
+import { SignatureWarning, useSignatureCheck } from './components/SignatureCheck'
 import { CertificateDialog } from './components/CertificateDialog'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { Bookmarks } from './components/Bookmarks'
@@ -1480,6 +1481,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const currentIndex = pages.findIndex((p) => p.id === state.current)
 
   const source = state.sources[pages[currentIndex]?.sourceId]
+  const signatureCheck = useSignatureCheck(source?.signed ? source.bytes ?? undefined : undefined)
   const currentPage=pages[currentIndex]
   const readText=currentPage && (currentPage.correctedText ?? state.ocr[currentPage.sourceId]?.[currentPage.index])
   const codeHints = useMemo(()=>({
@@ -1743,6 +1745,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       {compact && !browsing && !empty && !previewOnly ? taskStatus : null}
       {markupOpen && !focus && !empty && !compact ? markupBar : null}
       {!quick && !focus && !inlineInvoice && invoice && <InvoiceBar file={invoice} open={invoiceOpen} onToggle={() => setInvoiceOpen((open) => !open)} />}
+      {source?.signed && !quick && !focus && <SignatureWarning check={signatureCheck} open={()=>setCertificateOpen(true)}/>}
       {redacted && !focus ? (
         <div className="redaction-note" role="status">
           <Icon name="shield" width={16} />
@@ -1988,7 +1991,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         close={i=>{setPresenting(undefined);dispatch({type:'scrolledTo',id:pages[i].id});setScrollRequest(n=>n+1)}}/>}
       {proof && <PrintDialog source={proof} onClose={()=>setProof(undefined)} />}
       {certificateOpen && !empty && <CertificateDialog
-        original={source?.signed ? source.bytes ?? undefined : undefined}
+        key={source?.id} check={signatureCheck} signed={!!source?.signed}
         changed={!originalPdf(pages, state.sources, state.fields) && (hasInvoice || pages.some((p) => state.sources[p.sourceId].signed))}
         prepare={async () => originalPdf(pages, state.sources, state.fields) ??
           (await import('./pdf/export')).buildPdf(pages, state.sources, state.title, undefined, { fields: state.fields, ocr: state.ocr, flatten: redacted, keepText: true })}

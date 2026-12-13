@@ -1470,7 +1470,16 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
   .area-frame button span { display:none; }
 }
 .area-instruction { position: fixed; bottom: 18px; z-index: 10; justify-self: center; display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; background: var(--chrome-solid); box-shadow: var(--menu-shadow); border-radius: var(--control-radius); }
-.certificate-dialog { width: min(460px, 96vw); }
+.certificate-dialog { width:min(550px,96vw); max-height:90dvh; overflow:auto; overflow-wrap:anywhere; }
+.certificate-warning { display:flex; align-items:center; justify-content:center; gap:10px; padding:6px 12px; background:var(--surface); border-bottom:1px solid var(--hairline); }
+.certificate-warning svg, .certificate-dialog .is-rejected { color:var(--danger); flex:none; }
+.certificate-dialog .is-confirmed { color:var(--accent-strong); }
+.certificate-print { display:block; font-size:12px; line-height:1.55; margin:9px 0; user-select:all; }
+.certificate-item { background:var(--control); padding:14px; margin:8px 0 14px; }
+.certificate-item .button { margin:4px 6px 0 0; }
+.certificate-dialog .certificate-confirm { display:flex; align-items:center; gap:8px; }
+.certificate-history summary { cursor:pointer; font-weight:550; color:var(--accent-strong); }
+.certificate-dialog > header { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
 .certificate-dialog label { display: grid; gap: 5px; margin-bottom: 12px; }
 .certificate-dialog input { padding: 8px; background: var(--control); border: 0; border-radius: var(--control-radius); color: inherit; }
 .certificate-dialog footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

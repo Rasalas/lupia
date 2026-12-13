@@ -1,4 +1,4 @@
-import { tr } from '../locale'
+import type { Inspection } from '../model/certificates'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber } from 'pdf-lib'
 import { ContentInfo, SignedData } from 'pkijs'
 import { fromBER } from 'asn1js'
@@ -7,7 +7,7 @@ import { fromBER } from 'asn1js'
 // An earlier revision can have intact signed bytes and unsigned changes after them.
 export async function inspectSignatures(bytes: Uint8Array) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false })
-  const results: string[] = []
+  const results: Inspection[] = []
   const name = PDFName.of
   for (const [, dict] of doc.context.enumerateIndirectObjects()) {
     if (!(dict instanceof PDFDict) || !dict.has(name('ByteRange'))) continue
@@ -26,12 +26,18 @@ export async function inspectSignatures(bytes: Uint8Array) {
       data.set(bytes.subarray(0, length))
       data.set(bytes.subarray(offset, offset + rest), length)
       const result = await cms.verify({ signer: 0, data: data.buffer, checkChain: false, extendedMode: true })
-      const subject = result.signerCertificate?.subject.typesAndValues.find((item) => item.type === '2.5.4.3')
-      const who = subject?.value.valueBlock.value || tr("Zertifikat ohne Namen")
-      results.push(result.signatureVerified
-        ? who + (offset + rest === bytes.length ? tr(" · Signierte Daten unverändert") : tr(" · Frühere Fassung signiert, spätere Änderungen vorhanden"))
-        : tr("Signatur stimmt nicht mit den Daten überein."))
-    } catch { results.push(tr("Signatur ungültig oder Format nicht unterstützt.")) }
+      const signer = result.signerCertificate
+      if (result.signatureVerified !== true || !signer) {
+        results.push({status:'invalid'})
+        continue
+      }
+      const subject = signer.subject.typesAndValues.find(item => item.type === '2.5.4.3')
+      const commonName = String(subject?.value.valueBlock.value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()
+      const hash = await crypto.subtle.digest('SHA-256', signer.toSchema().toBER(false))
+      const fingerprint = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
+      results.push({status:offset + rest === bytes.length ? 'intact' : 'earlier',
+        certificate:{name:commonName, fingerprint}})
+    } catch { results.push({status:'unsupported'}) }
   }
   return results
 }

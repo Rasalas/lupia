@@ -1,33 +1,27 @@
+import { SignatureCheck, type useSignatureCheck } from './SignatureCheck'
 import { tr } from '../locale'
-import { FileSignature } from 'lucide-react'
+import { FileSignature, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 interface Props {
-  original?: Uint8Array
+  check: ReturnType<typeof useSignatureCheck>
+  signed: boolean
   changed: boolean
   prepare: () => Promise<Uint8Array>
   save: (bytes: Uint8Array) => Promise<boolean>
   onClose: () => void
 }
 
-export function CertificateDialog({ original, changed, prepare, save, onClose }: Props) {
+export function CertificateDialog({ check, signed, changed, prepare, save, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [results, setResults] = useState<string[]>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => { dialog.current!.showModal() }, [])
-  useEffect(() => {
-    if (!original) return
-    void import('../pdf/certificate').then(({ inspectSignatures }) => inspectSignatures(original))
-      .then(setResults).catch(() => setResults([tr("Prüfung fehlgeschlagen.")]))
-  }, [original])
-  return <dialog className="dialog certificate-dialog" ref={dialog} onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault() }}>
-    <h2>{tr("Digitale Signaturen")}</h2>
-    {original && <>
-      <p>{tr("Geöffnete Originaldatei")}</p>
-      {results ? results.map((text, i) => <p key={i}><strong>{text}</strong></p>) : <p>{tr("Signaturen werden geprüft …")}</p>}
-      <p>{tr("Geprüft werden die signierten Daten. Identität, Vertrauenskette, Gültigkeitszeitraum und Sperrstatus des Zertifikats bleiben ungeprüft.")}</p>
-    </>}
+  return <dialog aria-labelledby="certificate-title" className="dialog certificate-dialog" ref={dialog} onClose={onClose} onCancel={(e) => { if (busy) e.preventDefault() }}>
+    <header><h2 id="certificate-title">{tr("Digitale Signaturen")}</h2>
+      <button type="button" className="tool" aria-label={tr("Schließen")} disabled={busy} onClick={onClose}><X size={16}/></button>
+    </header>
+    <SignatureCheck check={check} signed={signed} />
     <form onSubmit={async (e) => {
       e.preventDefault()
       const form = e.currentTarget
@@ -56,7 +50,7 @@ export function CertificateDialog({ original, changed, prepare, save, onClose }:
       <label>{tr("Zertifikat mit privatem Schlüssel (.p12 oder .pfx)")}<input name="certificate" required type="file" accept=".p12,.pfx" /></label>
       <label>{tr("Passwort")}<input type="password" autoComplete="off" name="password" /></label>
       {error && <p role="alert">{error}</p>}
-      <footer><button className="button" type="button" disabled={busy} onClick={onClose}>{tr("Schließen")}</button>
+      <footer><button className="button" type="button" disabled={busy} onClick={onClose}>{tr("Abbrechen")}</button>
         <button className="button is-primary" disabled={busy}><FileSignature size={15}/>{busy ? tr("Signiert …") : tr("Signierte Kopie sichern …")}</button></footer>
     </form>
   </dialog>
