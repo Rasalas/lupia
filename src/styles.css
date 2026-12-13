@@ -2188,7 +2188,7 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .eu-result .button { margin-top:8px; }
 .eu-actions { display:flex; flex-wrap:wrap; gap:8px; }
 
-.settings #panel-types { display:flex; flex-direction:column; }
+.settings #panel-types:not([hidden]) { display:flex; flex-direction:column; }
 .settings #panel-types > * { flex:none; }
 .settings #panel-types .type-list { flex:1 0 110px; overflow:auto; overscroll-behavior:contain; }
 .settings .type-groups, .settings .type-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }

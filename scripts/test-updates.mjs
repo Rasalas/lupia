@@ -13,6 +13,7 @@ for(const engine of [chromium,webkit]) {
       window.calls=[]
       window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd,args)=>{
         if(cmd==='quick_preview')return location.search==='?preview'
+        if(cmd==='default_apps')return {mode:'types',list:[]}
         if(['take_opened_files','pinned_items','recent_items'].includes(cmd))return []
         if(cmd!=='signed_update')return
         window.calls.push(args)
@@ -29,6 +30,24 @@ for(const engine of [chromium,webkit]) {
     await page.reload()
     await page.waitForFunction(()=>window.calls.length)
     assert.equal((await calls())[0].version,'99.0.0')
+    await page.keyboard.press('Control+Comma')
+    // Hidden desktop panels must not displace the active panel or its navigation.
+    const settings=page.locator('dialog.settings')
+    for (const [width,height] of [[720,750],[640,480],[950,700]]) {
+      await page.setViewportSize({width,height})
+      for (const tab of ['types','shortcuts','print','info','general']) {
+        await settings.locator('#tab-'+tab).click()
+        const panels=settings.locator('[role=tabpanel]:visible')
+        assert.deepEqual(await panels.evaluateAll(nodes=>nodes.map(el=>el.id)),['panel-'+tab])
+        const nav=await settings.getByRole('tablist').boundingBox()
+        const pane=await panels.boundingBox()
+        assert.ok(pane.x>=nav.x+nav.width-1 && Math.abs(pane.y-nav.y)<1 && pane.width>350)
+        if (tab==='shortcuts') await panels.locator('input').first().click({trial:true})
+      }
+    }
+    await settings.locator('#tab-shortcuts').click()
+    await page.keyboard.press('Escape')
+    await settings.waitFor({state:'detached'})
     await page.keyboard.press('Control+Comma')
     await page.getByText('Installation zurücknehmen').click()
     await page.getByText('Updates im Hintergrund herunterladen').click()
