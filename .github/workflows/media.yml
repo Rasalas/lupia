@@ -1,6 +1,6 @@
 # Regenerates docs/media (screenshots, demo video) and opens a pull request with the result.
-# Start it under Actions → "Bilder und Video" → "Run workflow".
-name: Bilder und Video
+# Start it under Actions → "Screenshots and demo video" → "Run workflow".
+name: Screenshots and demo video
 
 on:
   workflow_dispatch:
@@ -26,7 +26,7 @@ jobs:
       - uses: peter-evans/create-pull-request@v7
         with:
           branch: media/update
-          title: Bilder und Video aktualisieren
+          title: Update screenshots and demo video
           commit-message: Regenerate screenshots and demo video
-          body: Automatisch mit `npm run media` erzeugt. Bitte die Bilder kurz ansehen und dann zusammenführen.
+          body: Generated with `npm run media`. Review the screenshots and video before merging.
           add-paths: docs/media

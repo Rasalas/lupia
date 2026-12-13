@@ -492,9 +492,9 @@ mod tests {
         };
         let scope = app.fs_scope();
         let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join(".t3/Beispieldaten");
-        fs::create_dir_all(dir.join("Weitere")).unwrap();
-        let nested = dir.join("Weitere/test.pdf");
+        let dir = root.path().join(".t3/examples");
+        fs::create_dir_all(dir.join("more")).unwrap();
+        let nested = dir.join("more/test.pdf");
         fs::write(&nested, b"example").unwrap();
         let file = dir.join("01 Mondsee Querformat.pdf");
         fs::write(&file, b"example").unwrap();
@@ -508,7 +508,7 @@ mod tests {
 
         // Exercise the real binary examples as well as a synthetic hidden path.
         let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../Beispieldaten")
+            .join("../examples")
             .canonicalize()
             .unwrap();
         super::allow_selection(&scope, &samples, true).unwrap();

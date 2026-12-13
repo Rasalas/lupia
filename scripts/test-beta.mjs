@@ -4,8 +4,8 @@ import {chromium,webkit} from 'playwright'
 import {readFileSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-const files=readdirSync('Beispieldaten')
-const path=id=>resolve('Beispieldaten',files.find(s=>s.startsWith(id+' ')))
+const files=readdirSync('examples')
+const path=id=>resolve('examples',files.find(s=>s.startsWith(id+' ')))
 for(const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {

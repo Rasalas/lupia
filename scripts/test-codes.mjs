@@ -12,7 +12,7 @@ for (const format of ['Code128','QRCode']) {
   const { image } = await writeBarcode('Test-123', { format, scale: 4 })
   tests.push(Buffer.from(await image.arrayBuffer()))
 }
-for (const name of ['04 QR-Code.png','05 Barcode.png','06 Etikett 10 x 6 cm.png']) tests.push(readFileSync(resolve('Beispieldaten',name)))
+for (const name of ['04 QR-Code.png','05 Barcode.png','06 Etikett 10 x 6 cm.png']) tests.push(readFileSync(resolve('examples',name)))
 for (const path of process.argv.slice(2)) tests.push(readFileSync(path))
 for (const engine of [chromium,webkit]) {
   const browser = await engine.launch()

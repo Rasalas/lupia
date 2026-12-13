@@ -5,8 +5,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { imageTypes,previewTypes } from '../src/model/folder.ts'
 
-const files = readdirSync('Beispieldaten')
-const examples = [...files, ...readdirSync('Beispieldaten/Weitere')]
+const files = readdirSync('examples')
+const examples = [...files, ...readdirSync('examples/more')]
 for (const ext of Object.keys({...imageTypes,...previewTypes})) assert.ok(examples.some(f=>f.endsWith('.'+ext)),ext)
 
 for (const engine of [chromium,webkit]) {
@@ -36,7 +36,7 @@ for (const engine of [chromium,webkit]) {
     })
     const open=async (id,extra)=>{
       await page.goto('http://localhost/')
-      const path=extra || resolve('Beispieldaten',files.find(s=>s.startsWith(id)))
+      const path=extra || resolve('examples',files.find(s=>s.startsWith(id)))
       console.log(engine.name(),id)
       await page.locator('input[type=file]').first().setInputFiles({name:basename(path),mimeType:'application/octet-stream',buffer:readFileSync(path)})
     }

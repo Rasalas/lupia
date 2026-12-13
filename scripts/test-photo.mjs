@@ -24,7 +24,7 @@ for (const engine of [chromium,webkit]) {
       await page.mouse.move(box.x+box.width*b[0],box.y+box.height*b[1],{steps:6})
       await page.mouse.up()
     }
-    await page.locator('input[type=file]').first().setInputFiles(resolve('Beispieldaten/31 Mondsee.png'))
+    await page.locator('input[type=file]').first().setInputFiles(resolve('examples/31 Mondsee.png'))
     await page.locator('.viewer-page:not(.is-loading)').waitFor()
     await click('Bearbeiten')
     await click('Bild anpassen')

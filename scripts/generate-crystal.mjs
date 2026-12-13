@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { Color, Vector3 } from 'three'
 
-const file = ext => new URL('../Beispieldaten/40 Kristall.'+ext,import.meta.url)
+const file = ext => new URL('../examples/40 Kristall.'+ext,import.meta.url)
 const vertices=[], triangles=[]
 const point=(x,y,z)=>vertices.push([x,y,z].map(v=>Math.round(v*1000)/1000))-1
 function join(a,b) {

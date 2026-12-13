@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import QRCode from 'qrcode'
 import {PDFDocument} from 'pdf-lib'
 
-const files=readdirSync('Beispieldaten')
+const files=readdirSync('examples')
 for (const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
@@ -19,7 +19,7 @@ for (const engine of [chromium,webkit]) {
       await page.goto('http://localhost/')
       const name=buffer ? prefix : files.find(s=>s.startsWith(prefix))
       console.log(engine.name(),name)
-      await page.locator('input[type=file]').first().setInputFiles({name,mimeType:'application/octet-stream',buffer:buffer || readFileSync(resolve('Beispieldaten',name))})
+      await page.locator('input[type=file]').first().setInputFiles({name,mimeType:'application/octet-stream',buffer:buffer || readFileSync(resolve('examples',name))})
     }
     const click=name=>page.getByRole('button',{name,exact:true}).click()
     const mark=async selector=>{
@@ -57,7 +57,7 @@ for (const engine of [chromium,webkit]) {
     await click('Reiseplan.msg öffnen')
     const saving=page.waitForEvent('download')
     await click('Am See.pdf sichern')
-    assert.deepEqual(readFileSync(await (await saving).path()),readFileSync('Beispieldaten/01 Mondsee Querformat.pdf'))
+    assert.deepEqual(readFileSync(await (await saving).path()),readFileSync('examples/01 Mondsee Querformat.pdf'))
     await click('Am See.pdf öffnen')
     await page.locator('.viewer-page:not(.is-loading)').first().waitFor()
     await click('Zurück zur E-Mail')

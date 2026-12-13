@@ -1,13 +1,15 @@
-# Schnellansicht im Dateimanager
+# Quick preview in a file manager
 
-`lupia --preview "Dateipfad"` öffnet ein eigenes Fenster. Leertaste oder Escape schließen es wieder. Die Schnellansicht lädt keine letzte Sitzung, speichert keine Arbeitskopie und startet keine automatische Texterkennung.
+Run `lupia --preview "path/to/file"` to open a separate window. Press Space or Esc to close it. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
 
 ## Windows
 
-[AutoHotkey v2](https://www.autohotkey.com/) installieren. [Lupia.ahk](windows/Lupia.ahk) neben `lupia.exe` legen oder in der Zeile mit `viewer :=` den vollständigen Pfad zur App angeben. Im Windows-Paket liegt das Skript bereits neben der App. Das Skript per Doppelklick starten. Im Explorer eine Datei auswählen und die Leertaste drücken. Bei konkurrierenden Tastenkürzeln wie PowerToys Peek nur einen Dienst mit der Leertaste verwenden. Zum Beenden das AutoHotkey-Symbol im Infobereich verwenden.
+Install [AutoHotkey v2](https://www.autohotkey.com/). The Windows package includes [Lupia.ahk](windows/Lupia.ahk) next to `lupia.exe`. If you move the script elsewhere, set the full path to Lupia on the `viewer :=` line.
+
+Double-click the script, select a file in Explorer and press Space. If you also use a tool such as PowerToys Peek, assign Space to only one preview tool. Use the AutoHotkey icon in the notification area to stop the script.
 
 ## Linux
 
-In GNOME Dateien öffnet die Leertaste die systemeigene Vorschau, sofern der Vorschau-Dienst installiert ist. Für diese App das ausführbare [Skript](linux/Lupia) nach `~/.local/share/nautilus/scripts/Lupia` kopieren. Es erscheint im Kontextmenü unter „Skripte“. Der Befehl `lupia` muss im Suchpfad liegen.
+GNOME Files uses Space for its own preview service when installed. To add Lupia to **Scripts** in the context menu, copy the executable [Lupia script](linux/Lupia) to `~/.local/share/nautilus/scripts/Lupia`. The `lupia` command must be on your path.
 
-In Dateimanagern mit frei belegbaren Aktionen wie Thunar eine eigene Aktion mit dem Befehl `lupia --preview %f` für Dateien anlegen und ihr bei Bedarf die Leertaste zuweisen. Welche Tasten frei sind, hängt vom Dateimanager ab. Die App richtet keine systemweiten Tastenkürzel ein.
+In file managers with custom actions, such as Thunar, add `lupia --preview %f` for files. Assign Space if available. Lupia does not register global shortcuts.

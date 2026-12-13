@@ -5,7 +5,7 @@ import {resolve} from 'node:path'
 import {readdirSync,readFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
-const files=readdirSync('Beispieldaten')
+const files=readdirSync('examples')
 for(const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
@@ -40,7 +40,7 @@ for(const engine of [chromium,webkit]) {
     const click=name=>modal.getByRole('button',{name,exact:true}).click()
     const open=async(prefix,selector)=>{
       await page.goto('http://localhost/')
-      await page.locator('input[type=file]').first().setInputFiles(resolve('Beispieldaten',files.find(s=>s.startsWith(prefix))))
+      await page.locator('input[type=file]').first().setInputFiles(resolve('examples',files.find(s=>s.startsWith(prefix))))
       await page.locator(selector).first().waitFor()
       await page.keyboard.press('Meta+p')
       await modal.locator('canvas:visible').first().waitFor()
@@ -71,7 +71,7 @@ for(const engine of [chromium,webkit]) {
       assert.match(text,/Anna/)
       assert.doesNotMatch(text,/never_print_this/)
       console.log(engine.name(),'masked attachment confirmed in PDF')
-      const jpeg=readFileSync(resolve('Beispieldaten',files.find(s=>s.startsWith('32 '))))
+      const jpeg=readFileSync(resolve('examples',files.find(s=>s.startsWith('32 '))))
       const exif=Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000','hex')
       await check('Test.jpg',Buffer.concat([jpeg.subarray(0,2),exif,jpeg.subarray(2)]),'.viewer-page:not(.is-loading)')
       await click('Als PDF sichern …')
@@ -86,7 +86,7 @@ for(const engine of [chromium,webkit]) {
     await modal.getByText(/enthält die eingebettete/).waitFor()
     await click('Als PDF sichern …')
     await modal.waitFor({state:'hidden'})
-    assert.ok((await output('saved')).equals(readFileSync(resolve('Beispieldaten',files.find(s=>s.startsWith('02 '))))))
+    assert.ok((await output('saved')).equals(readFileSync(resolve('examples',files.find(s=>s.startsWith('02 '))))))
     await open('20b ','.mail-files button')
     await shot('mail')
     assert.equal(await modal.locator('.print-files input:checked').count(),0)

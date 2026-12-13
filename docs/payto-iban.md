@@ -1,34 +1,34 @@
-# Überweisungsdaten aus einer Rechnung übernehmen
+# Importing bank transfer details from an invoice
 
-## Vorschlag für eine Banking-App
+## A request for banking app developers
 
-> Beim Lesen einer Rechnung auf demselben Gerät möchte ich Empfänger, IBAN, Betrag und Verwendungszweck gemeinsam in eine neue Überweisung übernehmen. Könnt ihr eure App für `payto` registrieren und beim Öffnen eines `payto://iban/`-Links nach RFC 8905 die Überweisungsdaten vorausfüllen?
+> When I read an invoice on my phone, I’d like to transfer the recipient, IBAN, amount and reference into a new bank transfer. Could your app register for `payto` and fill these fields from a `payto://iban/` link following RFC 8905?
 >
-> Die App sollte die übernommenen Felder zur Prüfung anzeigen. Die Freigabe bleibt im gewohnten Banking-Ablauf.
+> Please show the imported fields for review and keep approval in the usual banking flow.
 
-## Test ohne Überweisung
+## Test without sending money
 
-Die folgende Zeichenfolge enthält ausschließlich Testdaten. Sie ist für einen Parser oder ein Testformular gedacht. Keine Zahlung ausführen.
+Use these fictional details in a parser or test form only. **Do not send a payment.**
 
 ```text
 payto://iban/DE36000000000000000000?amount=EUR:0.01&receiver-name=Testrechnung%20%E2%80%93%20nicht%20bezahlen&message=TEST%20-%20NICHT%20BEZAHLEN
 ```
 
-| Feld | Erwarteter Wert |
+| Field | Expected value |
 | --- | --- |
-| Empfänger | Testrechnung – nicht bezahlen |
+| Recipient | Testrechnung – nicht bezahlen |
 | IBAN | DE36000000000000000000 |
-| Betrag | 0,01 EUR |
-| Verwendungszweck | TEST - NICHT BEZAHLEN |
+| Amount | EUR 0.01 |
+| Reference | TEST - NICHT BEZAHLEN |
 
-Für einen lokalen Test mit einem registrierten Testprogramm öffne [Beispiel 18b](../Beispieldaten/18b%20SEPA-Testrechnung%20%E2%80%93%20nicht%20bezahlen.xml) und klicke auf den QR-Code. Wenn das System eine App für `payto` meldet, erscheint „In … öffnen“. Prüfe den App-Namen. Erst beim Klick auf diese Schaltfläche erhält die App den Link. Ohne Zuordnung bleiben die einzelnen Felder kopierbar. Der QR-Code selbst enthält einen SEPA-Datensatz nach [EPC069-12](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/quick-response-code-guidelines-enable-data-capture-initiation).
+With a test handler registered, open [example 18b](../examples/18b%20SEPA-Testrechnung%20%E2%80%93%20nicht%20bezahlen.xml) and click the QR code. If the system reports a handler for `payto`, check the name on the **Open in …** button. Only clicking that button sends the link to the handler. Individual fields remain copyable without a handler. The QR code itself contains a SEPA record following [EPC069-12](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/quick-response-code-guidelines-enable-data-capture-initiation).
 
-## Was beim Import wichtig ist
+## Import checks
 
-- Nur nach einer ausdrücklichen Nutzeraktion einfügen. Vor jeder Freigabe alle Daten anzeigen. Ein Empfängername aus einem Link belegt keine Identität.
-- Den Pfad als IBAN oder BIC gefolgt von IBAN lesen. Ziel, Währung und Betrag vor dem Übernehmen prüfen. Mehrere Betragsfelder ablehnen, auch wenn sie denselben Wert enthalten.
-- Parameter einzeln dekodieren. Mit `message=A%2BB%20%26amount%3DEUR%3A42` muss der Verwendungszweck wörtlich `A+B &amount=EUR:42` ergeben. Der Betrag bleibt unverändert.
-- Eine strukturierte RF-Referenz behält im SEPA-QR ihr eigenes Feld. Die Vorschau lässt den Link in diesem Fall weg, weil `message` für unstrukturierten Text vorgesehen ist.
-- Bei unlesbaren oder widersprüchlichen Daten das Formular unverändert lassen. Keine vollständigen Zahlungslinks in Telemetrie, Fehlerberichte oder externe Linkverkürzer übernehmen.
+- Require an explicit action to import data. Show all fields before approval. A name in a link cannot prove identity.
+- Parse the path as an IBAN or a BIC followed by an IBAN. Check the destination, currency and amount. Reject duplicate amount fields even when their values match.
+- Decode each parameter separately. For `message=A%2BB%20%26amount%3DEUR%3A42`, the reference must read literally `A+B &amount=EUR:42`. The amount stays unchanged.
+- Keep a structured RF reference in its own SEPA QR field. Lupia omits the link in that case because `message` carries unstructured text.
+- Leave the form untouched if the data is unreadable or contradictory. Keep complete payment links out of telemetry, error reports and external URL shorteners.
 
-Die maßgeblichen Abschnitte von [RFC 8905](https://www.rfc-editor.org/rfc/rfc8905.html) sind [Optionen](https://www.rfc-editor.org/rfc/rfc8905.html#section-5), [IBAN](https://www.rfc-editor.org/rfc/rfc8905.html#section-7.3) und [Sicherheit](https://www.rfc-editor.org/rfc/rfc8905.html#section-8).
+See the sections on [options](https://www.rfc-editor.org/rfc/rfc8905.html#section-5), [IBAN](https://www.rfc-editor.org/rfc/rfc8905.html#section-7.3) and [security](https://www.rfc-editor.org/rfc/rfc8905.html#section-8) in RFC 8905.

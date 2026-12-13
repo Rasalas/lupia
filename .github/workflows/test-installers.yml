@@ -16,7 +16,6 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     outputs:
-      sha: ${{ steps.build.outputs.sha }}
       version: ${{ steps.build.outputs.version }}
     steps:
       - id: build
@@ -32,7 +31,7 @@ jobs:
             .path == ".github/workflows/release.yml" and .conclusion == "success" and
             (.head_branch | test("^v[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$"))
           ' run.json
-          jq -r '"sha=" + .head_sha, "version=" + .head_branch[1:]' run.json >> "$GITHUB_OUTPUT"
+          jq -r '"version=" + .head_branch[1:]' run.json >> "$GITHUB_OUTPUT"
   check:
     needs: verify
     strategy:
@@ -46,9 +45,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.verify.outputs.sha }}
+          # Keep the sample path in sync with this test, even for an older installer.
           persist-credentials: false
-          sparse-checkout: Beispieldaten
+          sparse-checkout: examples
       - uses: actions/download-artifact@v4
         with:
           name: installers-${{ matrix.platform }}
@@ -79,7 +78,7 @@ jobs:
           $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -in 'PDF Preview','Lupia' })
           $apps | Format-Table DisplayName,DisplayVersion
           if ($apps.Count -ne 1 -or $apps[0].DisplayName -ne 'Lupia') { throw 'Expected exactly one installed app' }
-          $pdf = (Resolve-Path 'Beispieldaten/01 Mondsee Querformat.pdf').Path
+          $pdf = (Resolve-Path 'examples/01 Mondsee Querformat.pdf').Path
           $app = Start-Process $exe -ArgumentList "`"$pdf`"" -PassThru
           Start-Sleep 12
           $app.Refresh()
@@ -98,7 +97,7 @@ jobs:
           test "$(dpkg-query -W -f='${Version}' lupia)" = "$VERSION"
           echo '[]' | lupia-eidas-x86_64 verify "$RUNNER_TEMP/empty-lists" | jq -e '.error=="lists"'
           xvfb-run -a dbus-run-session -- bash -ec '
-            lupia "Beispieldaten/01 Mondsee Querformat.pdf" &
+            lupia "examples/01 Mondsee Querformat.pdf" &
             pid=$!
             timeout 40 xdotool search --sync --onlyvisible --name "Lupia"
             sleep 8
@@ -128,7 +127,7 @@ jobs:
             native=x86_64
           fi
           echo '[]' | "$helper-$native" verify "$RUNNER_TEMP/empty-lists" | jq -e '.error=="lists"'
-          "$exe" "$PWD/Beispieldaten/01 Mondsee Querformat.pdf" &
+          "$exe" "$PWD/examples/01 Mondsee Querformat.pdf" &
           pid=$!
           sleep 12
           kill -0 "$pid"

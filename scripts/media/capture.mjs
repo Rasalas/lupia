@@ -55,7 +55,7 @@ async function betaScreenshots() {
     await page.goto(url)
     await page.locator('.app-mark').evaluate(img=>img.decode())
     await shot(page,'start')
-    const open=async name=>page.locator('input[type=file]').first().setInputFiles(join(root,'Beispieldaten',name))
+    const open=async name=>page.locator('input[type=file]').first().setInputFiles(join(root,'examples',name))
     await page.emulateMedia({colorScheme:'dark'})
     await open('20b Postmappe.eml')
     await page.locator('.mail-files button').first().waitFor()
@@ -170,7 +170,7 @@ async function folderScreenshots() {
       '40 Kristall.3mf', '12 Messwerte.csv', '31 Mondsee.png', '01 Mondsee Querformat.pdf',
       '04 QR-Code.png',
     ]) {
-      await copyFile(join(root, 'Beispieldaten', sample), join(folder, sample.replace(/^\d+ /, '')))
+      await copyFile(join(root, 'examples', sample), join(folder, sample.replace(/^\d+ /, '')))
     }
     const page = await mediaPage(context)
     await page.addInitScript(() => localStorage.setItem('sidebarWidth', '264'))

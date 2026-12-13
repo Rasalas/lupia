@@ -20,7 +20,7 @@ for (const engine of [chromium, webkit]) {
       }
     })
     await page.goto('http://localhost/')
-    const open = () => page.locator('input[type=file]').first().setInputFiles(resolve('Beispieldaten/22 Scan mit drei Seiten.pdf'))
+    const open = () => page.locator('input[type=file]').first().setInputFiles(resolve('examples/22 Scan mit drei Seiten.pdf'))
     const save = page.getByRole('button',{name:'Durchsuchbare PDF sichern …'})
     await open()
     await save.waitFor({timeout:90000})

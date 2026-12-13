@@ -155,7 +155,7 @@ for (const engine of [chromium, webkit]) {
     await page.locator('.invoice-paper').waitFor()
     assert.equal(await page.locator('.payment-code').count(),0)
     await page.goto('http://localhost/')
-    await show(await readFile('Beispieldaten/18b SEPA-Testrechnung – nicht bezahlen.xml'))
+    await show(await readFile('examples/18b SEPA-Testrechnung – nicht bezahlen.xml'))
     assert.equal(await readPayment(page),'BCD\n002\n1\nSCT\n\nTestrechnung – nicht bezahlen\nDE36000000000000000000\nEUR0.01\n\n\nTEST - NICHT BEZAHLEN')
     const modal=page.getByRole('dialog',{name:'Zahlungsdaten'})
     const target=page.locator('.payment-target button')
@@ -199,7 +199,7 @@ for (const engine of [chromium, webkit]) {
       }
     })
     await page.goto('http://localhost/')
-    await show(await readFile('Beispieldaten/18b SEPA-Testrechnung – nicht bezahlen.xml'))
+    await show(await readFile('examples/18b SEPA-Testrechnung – nicht bezahlen.xml'))
     await target.scrollIntoViewIfNeeded()
     assert.equal(await page.evaluate(()=>window.lookups.length),0)
     await target.click()

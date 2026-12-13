@@ -5,7 +5,7 @@ import { resolve, basename } from 'node:path'
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 
-const root = resolve('Beispieldaten')
+const root = resolve('examples')
 const files = readdirSync(root).filter(name=>/^(0\d|10) /.test(name)).sort().map(f=>resolve(root,f))
 assert.equal(files.length,11)
 const samples = Object.fromEntries(files.map(path=>[path,readFileSync(path).toString('base64')]))
