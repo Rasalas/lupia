@@ -1,16 +1,24 @@
 import { useEffect, useRef } from 'react'
+import { Updates } from './Updates'
 import { deployment, links, version } from '../config'
-import { isDesktop } from '../desktop'
+import { isDesktop, openExternal } from '../desktop'
 import { BrandIcon, Icon } from './icons'
 
 // Desktop webviews do not open new windows; hand links to the system browser instead.
 const external = (e: React.MouseEvent<HTMLAnchorElement>) => {
   if (!isDesktop) return
   e.preventDefault()
-  void import('../desktop').then((d) => d.openExternal(e.currentTarget.href))
+  void openExternal(e.currentTarget.href)
 }
 
-export function AboutDialog({ onClose }: { onClose: () => void }) {
+interface Props {
+  onShortcuts: () => void
+  onClose: () => void
+  recovery: boolean
+  onRecovery: (enabled: boolean) => void
+}
+
+export function AboutDialog({ onShortcuts, onClose, recovery, onRecovery }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current!.showModal(), [])
 
@@ -21,14 +29,20 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
       </button>
       <img src="./icon.svg" alt="" width="48" height="48" />
       <h2 id="about-title">Vorschau</h2>
-      <p className="about-lead">PDFs kombinieren, sortieren und markieren, direkt im Browser. Version {version}.</p>
+      <p className="about-lead">Dateien ansehen und PDFs bearbeiten, direkt auf deinem Gerät. Version {version}.</p>
 
+      <button className="button" onClick={onShortcuts}>Tastenkürzel …</button>
+      <Updates />
       <h3>Datenschutz</h3>
       <p>
-        Deine Dateien verlassen dieses Gerät nicht: Öffnen, Bearbeiten und Sichern passieren vollständig im Browser.
-        Es gibt keine Cookies, kein Tracking und keine Konten. Das zuletzt bearbeitete Dokument samt erkanntem Text
-        und gezeichnete Unterschriften werden nur lokal in diesem Browser gespeichert.
+        Öffnen, Bearbeiten und Sichern passieren vollständig auf diesem Gerät.
+        Die manuelle Updatesuche verbindet sich mit GitHub. Es gibt kein Tracking und keine Konten. Gespeicherte Unterschriften liegen lokal auf diesem Gerät.
       </p>
+      <label className="recovery-setting">
+        <input type="checkbox" checked={recovery} onChange={(e) => onRecovery(e.target.checked)} />
+        Verlauf, letzten Entwurf, Lesepositionen und Notizen speichern
+      </label>
+      <p>Die Wiederherstellung speichert Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort. Die Liste zuletzt geöffneter Dateien und Ordner enthält lokale Pfade. Ausschalten löscht den Verlauf, lokale Notizen, die Lesepositionen und die gespeicherte Sitzung und lässt das geöffnete Dokument unverändert.</p>
       {deployment.host ? (
         <p>
           Beim Laden der Seite verarbeitet der Betreiber des Hostings ({deployment.host}) technisch notwendige Daten

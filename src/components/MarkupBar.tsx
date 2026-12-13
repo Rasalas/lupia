@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { shortcutLabel, type Bindings } from './Shortcuts'
 import { nibPaths, type MarkupStyle, type Signature, type Tool } from './AnnotationLayer'
 import { Icon, type IconName } from './icons'
 
@@ -7,24 +8,31 @@ export const HIGHLIGHT_COLORS = ['#ffd400', '#7ee36a', '#7cc7ff', '#ff8fc7', '#c
 const WIDTHS = [1, 2, 4]
 const SIZES = [10, 12, 14, 18, 24, 36]
 
+const captions: Partial<Record<Tool, string>> = { highlight: 'Hervorheben', ink: 'Zeichnen', redact: 'Schwärzen', text: 'Text' }
+
+const SHAPES: { tool: Tool; icon: IconName; label: string }[] = [
+  { tool: 'rect', icon: 'square', label: 'Rechteck' },
+  { tool: 'ellipse', icon: 'circle', label: 'Oval' },
+  { tool: 'line', icon: 'line', label: 'Linie' },
+  { tool: 'arrow', icon: 'arrow', label: 'Pfeil' },
+]
+
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
   { tool: 'select', icon: 'cursor', label: 'Auswählen (Text und Markierungen)' },
   { tool: 'highlight', icon: 'marker', label: 'Text hervorheben' },
   { tool: 'ink', icon: 'pen', label: 'Zeichnen' },
   { tool: 'nib', icon: 'nib', label: 'Füller (dünn bei schnellen Strichen, mit Stift nach Druck)' },
-  { tool: 'rect', icon: 'square', label: 'Rechteck' },
-  { tool: 'ellipse', icon: 'circle', label: 'Oval' },
-  { tool: 'line', icon: 'line', label: 'Linie' },
-  { tool: 'arrow', icon: 'arrow', label: 'Pfeil' },
+  { tool: 'redact', icon: 'redact', label: 'Bereich schwärzen' },
   { tool: 'text', icon: 'text', label: 'Text' },
 ]
 
 interface Props {
+  bindings: Bindings
   tool: Tool
   style: MarkupStyle
   highlightColor: string
   /** Kind of the selected annotation, so the bar shows the settings that apply to it. */
-  selectedKind: 'highlight' | 'text' | 'shape' | null
+  selectedKind: 'highlight' | 'text' | 'shape' | 'redact' | null
   signatures: Signature[]
   signature: Signature | null
   onTool: (tool: Tool) => void
@@ -42,6 +50,20 @@ interface Props {
 
 export function MarkupBar(p: Props) {
   const [signatureMenu, setSignatureMenu] = useState(false)
+  const picker = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!signatureMenu) return
+    const outside = (e: PointerEvent) => { if (!picker.current?.contains(e.target as Node)) setSignatureMenu(false) }
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setSignatureMenu(false) }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [signatureMenu])
+  const shape = SHAPES.find((s) => s.tool === p.tool)
+  const showStyle = p.selectedKind || (p.tool !== 'select' && p.tool !== 'signature')
   const highlightMode = p.selectedKind === 'highlight' || (p.selectedKind === null && p.tool === 'highlight')
   const textMode = p.selectedKind === 'text' || (p.selectedKind === null && p.tool === 'text')
 
@@ -49,23 +71,37 @@ export function MarkupBar(p: Props) {
     <div className={`markup-bar${p.compact ? ' is-compact' : ''}`} role="toolbar" aria-label="Markierungswerkzeuge">
       <div className="toolbar-group markup-tools">
         {TOOLS.map((t) => (
-          <button key={t.tool} className="tool" title={t.label} aria-label={t.label} aria-pressed={p.tool === t.tool} onClick={() => p.onTool(t.tool)}>
+          <button key={t.tool} className="tool" title={t.label + ' ' + shortcutLabel(p.bindings[t.tool])} aria-label={t.label} aria-pressed={p.tool === t.tool}
+            onMouseDown={(e) => { if (t.tool === 'highlight' || t.tool === 'redact') e.preventDefault() }}
+            onClick={() => p.onTool(t.tool)}>
             <Icon name={t.icon} />
+            {captions[t.tool] && <span>{captions[t.tool]}</span>}
           </button>
         ))}
-        <div className="signature-picker">
+        <label className="tool shape-picker" data-active={!!shape} title="Formen">
+          <Icon name={shape?.icon ?? 'square'} /><span>{shape?.label ?? 'Formen'}</span><Icon name="down" width={12} />
+          <select aria-label="Formen" value={shape?.tool ?? ''} onChange={(e) => {
+            p.onTool(e.target.value as Tool)
+            e.target.blur()
+          }}>
+            <option disabled value="">Formen</option>
+            {SHAPES.map((s) => <option value={s.tool} key={s.tool}>{s.label}</option>)}
+          </select>
+        </label>
+        <div className="signature-picker" ref={picker}>
           <button
             className="tool"
             title="Unterschrift"
             aria-label="Unterschrift"
             aria-pressed={p.tool === 'signature'}
             aria-haspopup="menu"
+            aria-expanded={signatureMenu}
             onClick={() => setSignatureMenu((o) => !o)}
           >
-            <Icon name="signature" />
+            <Icon name="signature" /><span>Unterschreiben</span>
           </button>
           {signatureMenu ? (
-            <div className="signature-menu" role="menu" onMouseLeave={() => setSignatureMenu(false)}>
+            <div className="signature-menu" role="menu">
               {p.signatures.map((s) => (
                 <div key={s.id} className="signature-item">
                   <button
@@ -130,58 +166,62 @@ export function MarkupBar(p: Props) {
         </div>
       </div>
 
-      {p.compact ? null : <div className="markup-sep" />}
+      {p.compact || !showStyle ? null : <div className="markup-sep" />}
 
       <div className="markup-style">
-      <div className="swatches" role="radiogroup" aria-label="Farbe">
-        {(highlightMode ? HIGHLIGHT_COLORS : COLORS).map((c) => {
-          const active = highlightMode ? p.highlightColor === c : p.style.color === c
-          return (
-            <button
-              key={c}
-              className={`swatch${active ? ' is-active' : ''}`}
-              style={{ background: c }}
-              role="radio"
-              aria-checked={active}
-              aria-label={`Farbe ${c}`}
-              onClick={() => (highlightMode ? p.onHighlightColor(c) : p.onStyle({ color: c }))}
-            />
-          )
-        })}
-      </div>
+      {!showStyle ? null : p.tool === 'redact' || p.selectedKind === 'redact' ? (
+        <strong className="redact-hint">{p.tool === 'redact' ? 'Bereich zum Schwärzen aufziehen' : 'Schwärzung ausgewählt'}</strong>
+      ) : <>
+        <div className="swatches" role="radiogroup" aria-label="Farbe">
+          {(highlightMode ? HIGHLIGHT_COLORS : COLORS).map((c) => {
+            const active = highlightMode ? p.highlightColor === c : p.style.color === c
+            return (
+              <button
+                key={c}
+                className={`swatch${active ? ' is-active' : ''}`}
+                style={{ background: c }}
+                role="radio"
+                aria-checked={active}
+                aria-label={`Farbe ${c}`}
+                onClick={() => (highlightMode ? p.onHighlightColor(c) : p.onStyle({ color: c }))}
+              />
+            )
+          })}
+        </div>
 
-      {highlightMode ? null : (
-        <>
-          <div className="markup-sep" />
-          {textMode ? (
-            <label className="size-select">
-              <span>Größe</span>
-              <select value={p.style.size} onChange={(e) => p.onStyle({ size: Number(e.target.value) })}>
-                {SIZES.map((s) => (
-                  <option key={s} value={s}>
-                    {s} pt
-                  </option>
+        {highlightMode ? null : (
+          <>
+            <div className="markup-sep" />
+            {textMode ? (
+              <label className="size-select">
+                <span>Größe</span>
+                <select value={p.style.size} onChange={(e) => p.onStyle({ size: Number(e.target.value) })}>
+                  {SIZES.map((s) => (
+                    <option key={s} value={s}>
+                      {s} pt
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <div className="widths" role="radiogroup" aria-label="Linienstärke">
+                {WIDTHS.map((w) => (
+                  <button
+                    key={w}
+                    className={`width${p.style.width === w ? ' is-active' : ''}`}
+                    role="radio"
+                    aria-checked={p.style.width === w}
+                    aria-label={`Linienstärke ${w} pt`}
+                    onClick={() => p.onStyle({ width: w })}
+                  >
+                    <span style={{ height: w + 1 }} />
+                  </button>
                 ))}
-              </select>
-            </label>
-          ) : (
-            <div className="widths" role="radiogroup" aria-label="Linienstärke">
-              {WIDTHS.map((w) => (
-                <button
-                  key={w}
-                  className={`width${p.style.width === w ? ' is-active' : ''}`}
-                  role="radio"
-                  aria-checked={p.style.width === w}
-                  aria-label={`Linienstärke ${w} pt`}
-                  onClick={() => p.onStyle({ width: w })}
-                >
-                  <span style={{ height: w + 1 }} />
-                </button>
-              ))}
-            </div>
-          )}
-        </>
-      )}
+              </div>
+            )}
+          </>
+        )}
+      </>}
       {p.compact ? (
         <button className="button is-primary markup-done" onClick={p.onDone}>
           <Icon name="check" width={15} />
@@ -197,8 +237,10 @@ export function MarkupBar(p: Props) {
 
 function hint(tool: Tool, signature: Signature | null): string {
   switch (tool) {
+    case 'redact':
+      return 'Mit Esc zur Auswahl wechseln und Bereiche bearbeiten'
     case 'select':
-      return 'Markierung anklicken zum Bearbeiten, Doppelklick auf Text zum Ändern'
+      return ''
     case 'highlight':
       return 'Text auswählen, um ihn hervorzuheben'
     case 'ink':

@@ -83,3 +83,8 @@ describe('fitPage', () => {
     expect(fitPage(3000, 4000).height).toBeCloseTo(842, 6)
   })
 })
+
+it('recognises AVIF in a compatible brand only inside ftyp', () => {
+  expect(sniffImage(bytes(0, 0, 0, 24, 'ftypmif1', 0, 0, 0, 0, 'mif1avif'))).toBe('avif')
+  expect(sniffImage(bytes(0, 0, 0, 20, 'ftypmif1', 0, 0, 0, 0, 'mif1avif'))).not.toBe('avif')
+})

@@ -51,3 +51,15 @@ export async function decrypt(wasmPath: string, bytes: Uint8Array, passwords: Ui
   }
   return { error: 'password' }
 }
+
+/** PDF 2.0 limits both passwords to 127 bytes. Hex keeps arbitrary input out of qpdf's option parser. */
+export async function encrypt(wasmPath: string, bytes: Uint8Array, password: Uint8Array): Promise<DecryptResult> {
+  if (!password.length || password.length > 127) return { error: 'failed' }
+  const qpdf = await start(wasmPath, [])
+  qpdf.FS.writeFile('/in.pdf', bytes)
+  const owner = crypto.getRandomValues(new Uint8Array(32))
+  const code = qpdf.callMain([
+    '--password-mode=hex-bytes', '--encrypt', hex(password), hex(owner), '256', '--', '/in.pdf', '/out.pdf',
+  ])
+  return code === 0 ? { bytes: qpdf.FS.readFile('/out.pdf') } : { error: 'failed' }
+}

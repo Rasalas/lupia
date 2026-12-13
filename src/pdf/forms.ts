@@ -161,12 +161,13 @@ export interface PageForm {
   interactive: boolean
 }
 
-const forms = new Map<string, Promise<PageForm>>()
+const cache = new WeakMap<Source, Map<number, Promise<PageForm>>>()
 
 /** The form fields of a page of a PDF, cached per page. */
 export function pageForm(source: Source, index: number): Promise<PageForm> {
-  const key = `${source.id}:${index}`
-  let form = forms.get(key)
+  let forms = cache.get(source)
+  if (!forms) cache.set(source, forms = new Map())
+  let form = forms.get(index)
   if (!form) {
     form = (async () => {
       const page = await (await openPdf(source)).getPage(index + 1)
@@ -179,8 +180,8 @@ export function pageForm(source: Source, index: number): Promise<PageForm> {
         interactive: widgets.some(isInteractive),
       }
     })()
-    form.catch(() => forms.delete(key))
-    forms.set(key, form)
+    form.catch(() => forms.delete(index))
+    forms.set(index, form)
   }
   return form
 }

@@ -38,3 +38,17 @@ describe('pageStrings', () => {
     expect(await pageStrings(image, 0)).toEqual([])
   })
 })
+
+describe('textLines', () => {
+  it('finds words across font changes but never across unrelated lines', async () => {
+    const { textLines } = await import('./lines')
+    const items = [
+      { str: 'Ange', hasEOL: false }, { type: 'beginMarkedContent' }, { str: 'bot', hasEOL: true },
+      { str: 'Nr. 4', hasEOL: false },
+    ]
+    const lines = textLines(items, (text) => text).map((line) => line.join(''))
+    expect(countMatches(lines, 'angebot')).toBe(1)
+    expect(countMatches(lines, 'botnr')).toBe(0)
+    expect(textLines(items, (_, i) => i)).toEqual([[0, 1], [2]])
+  })
+})

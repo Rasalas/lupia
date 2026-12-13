@@ -25,6 +25,7 @@ const pagesWord = (n: number) => (n === 1 ? 'Seite' : 'Seiten')
  */
 export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
   const running = useRef(false)
+  const generation = useRef(0)
   const [status, setStatus] = useState<Task | null>(null)
   // Also covers checking the pages first, before any status shows.
   const [busy, setBusy] = useState(false)
@@ -33,16 +34,19 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
     async (pages: Page[], auto = false) => {
       if (running.current) return
       running.current = true
+      const token = generation.current
+      const stale = () => token !== generation.current
       setBusy(true)
       // Checking a long document for text takes a moment; the status only shows if it does.
-      const checking = auto ? undefined : setTimeout(() => setStatus({ label: 'Seiten werden geprüft', progress: null }), 250)
+      const checking = auto ? undefined : setTimeout(() => !stale() && setStatus({ label: 'Seiten werden geprüft', progress: null }), 250)
       try {
         const jobs = await planRecognition(pages, sources, ocr).finally(() => clearTimeout(checking))
+        if (stale()) return
         if (jobs.length === 0) {
           if (!auto) toast(pages.length === 1 ? 'Diese Seite hat schon Text oder ist leer.' : 'Die Seiten haben schon Text oder sind leer.', true)
           return
         }
-        await run(jobs, auto, { dispatch, setStatus, toast })
+        await run(jobs, auto, { dispatch, setStatus, toast, stale })
       } finally {
         running.current = false
         setBusy(false)
@@ -52,21 +56,22 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
     [sources, ocr, dispatch, toast],
   )
 
-  return { recognise, status, running: busy }
+  return { recognise, status, running: busy, stop: () => { generation.current++; setStatus(null) } }
 }
 
 interface RunDeps extends Pick<Deps, 'dispatch' | 'toast'> {
+  stale: () => boolean
   setStatus: (status: Task | null) => void
 }
 
-async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: boolean, { dispatch, setStatus, toast }: RunDeps) {
-  const { recognizePages } = await import('./recognize')
+async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: boolean, { dispatch, setStatus, toast, stale }: RunDeps) {
   let cancelled = false
   let withText = 0
   let empty = 0
   let finished = 0
   let last = 0
   const show = (fraction: number) => {
+    if (stale()) return
     // The engine reports often; the task bar need not follow every step.
     const now = performance.now()
     if (fraction > 0 && fraction < 1 && now - last < 120) return
@@ -80,19 +85,23 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
   }
   setStatus({ label: 'Texterkennung wird vorbereitet', progress: null, cancel })
   try {
+    const { recognizePages } = await import('./recognize')
+    if (stale() || cancelled) return
     const outcome = await recognizePages(jobs, {
-      cancelled: () => cancelled,
+      cancelled: () => cancelled || stale(),
       start: (done) => {
         finished = done
         if (!cancelled) show(0)
       },
       progress: (fraction) => !cancelled && show(fraction),
       page: ({ source, index }, page) => {
+        if (stale()) return
         if (page.lines.length) withText++
         else empty++
         dispatch({ type: 'ocr', sourceId: source.id, index, page })
       },
     })
+    if (stale()) return
     if (outcome.failed.length) {
       toast(outcome.failed.length === 1 ? 'Auf einer Seite ist die Texterkennung fehlgeschlagen.' : `Auf ${outcome.failed.length} Seiten ist die Texterkennung fehlgeschlagen.`)
     }

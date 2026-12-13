@@ -40,8 +40,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Enable signed updates when release keys are configured
+        if: vars.PREVIEW_UPDATE_PUBLIC_KEY != ''
+        shell: bash
+        run: |
+          node -e "const fs=require('fs'),p='src-tauri/tauri.conf.json',c=JSON.parse(fs.readFileSync(p));c.bundle.createUpdaterArtifacts=true;fs.writeFileSync(p,JSON.stringify(c))"
       - uses: tauri-apps/tauri-action@v0
         env:
+          PREVIEW_UPDATE_PUBLIC_KEY: ${{ vars.PREVIEW_UPDATE_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '__VERSION__') }}

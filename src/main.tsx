@@ -2,19 +2,28 @@ import './polyfills'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
-import { loadPdfjs } from './pdf/pdfjs'
+import { isDesktop } from './desktop'
 import './styles.css'
 
-createRoot(document.getElementById('root')!).render(
+// A drag that starts inside the dialog must not close it when released outside.
+let backdrop: HTMLDialogElement | null = null
+const outside = (e: MouseEvent) => {
+  if (!(e.target instanceof HTMLDialogElement) || !e.target.open) return null
+  const b = e.target.getBoundingClientRect()
+  return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom ? e.target : null
+}
+document.addEventListener('pointerdown', (e) => { backdrop = e.button === 0 ? outside(e) : null }, true)
+document.addEventListener('click', (e) => {
+  const dialog = backdrop
+  backdrop = null
+  if (dialog && outside(e) === dialog && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+}, true)
+
+const render = (quick: boolean) => createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App quick={quick} />
   </StrictMode>,
 )
 
-// Fetch the PDF libraries while the user is still choosing files.
-const prefetch = () => {
-  void loadPdfjs()
-  void import('./pdf/export')
-}
-if ('requestIdleCallback' in window) requestIdleCallback(prefetch, { timeout: 3000 })
-else setTimeout(prefetch, 1500)
+if (isDesktop) void import('@tauri-apps/api/core').then(({ invoke }) => invoke<boolean>('quick_preview')).then(render)
+else render(false)

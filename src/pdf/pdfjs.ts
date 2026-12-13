@@ -1,4 +1,5 @@
 import type { AnnotationMode, PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
+import { textLines } from './lines'
 import { rotatedSize } from '../model/pages'
 import type { Rotation, Source } from '../model/types'
 
@@ -29,20 +30,25 @@ const MAX_BITMAP_PIXELS = 4096 * 4096
 // Copied into the build by vite.config.ts. Absolute, because the worker resolves relative URLs against itself.
 const asset = (dir: string) => new URL(`pdfjs/${dir}/`, document.baseURI).href
 
+// Temporary export documents bypass the source cache and are destroyed after rendering.
+export async function loadPdfBytes(data: Uint8Array) {
+  const pdfjs = await loadPdfjs()
+  return pdfjs.getDocument({
+    data,
+    // Loading tasks must not own (and destroy) the shared worker.
+    worker: pdfjs.PDFWorker.create({ port: pdfjs.GlobalWorkerOptions.workerPort! }),
+    wasmUrl: asset('wasm'),
+    iccUrl: asset('iccs'),
+    cMapUrl: asset('cmaps'),
+    standardFontDataUrl: asset('standard_fonts'),
+  }).promise
+}
+
 export function openPdf(source: Pick<Source, 'id' | 'bytes'>): Promise<PDFDocumentProxy> {
   let doc = docs.get(source.id)
   if (!doc) {
     // pdf.js transfers the buffer to its worker, so it gets a copy.
-    doc = loadPdfjs().then(
-      (pdfjs) =>
-        pdfjs.getDocument({
-          data: source.bytes!.slice(),
-          wasmUrl: asset('wasm'),
-          iccUrl: asset('iccs'),
-          cMapUrl: asset('cmaps'),
-          standardFontDataUrl: asset('standard_fonts'),
-        }).promise,
-    )
+    doc = loadPdfBytes(source.bytes!.slice())
     doc.catch(() => docs.delete(source.id))
     docs.set(source.id, doc)
   }
@@ -200,6 +206,18 @@ function copyTo(canvas: HTMLCanvasElement, from: HTMLCanvasElement) {
 
 const thumbs = new Map<string, Promise<string>>()
 
+/** A gallery may visit thousands of files. Drop worker documents and blob URLs when switching. */
+export function releaseSource(id: string) {
+  const doc = docs.get(id)
+  docs.delete(id)
+  void doc?.then((d) => d.loadingTask.destroy()).catch(() => {})
+  for (const [key, url] of thumbs) {
+    if (!key.startsWith(id + ':')) continue
+    thumbs.delete(key)
+    void url.then((value) => URL.revokeObjectURL(value)).catch(() => {})
+  }
+}
+
 /** Returns an object URL for a cached thumbnail. Duplicated pages share one. */
 export function thumbnailUrl(
   source: Source,
@@ -223,7 +241,7 @@ export function thumbnailUrl(
   return url
 }
 
-/** Renders selectable text over a page. Returns the text spans in text-item order. */
+/** Renders selectable text over a page. Groups text spans into lines in text-item order. */
 export async function renderTextLayer(
   container: HTMLDivElement,
   source: Source,
@@ -231,7 +249,7 @@ export async function renderTextLayer(
   rotation: Rotation,
   cssWidth: number,
   signal: AbortSignal,
-): Promise<HTMLElement[]> {
+): Promise<HTMLElement[][]> {
   const page = await (await openPdf(source)).getPage(index + 1)
   if (signal.aborted) return []
   const scale = cssWidth / rotatedSize(source.pages[index], rotation).width
@@ -240,7 +258,9 @@ export async function renderTextLayer(
   target.className = 'textLayer'
   target.style.setProperty('--total-scale-factor', String(scale))
   const { TextLayer } = await loadPdfjs()
-  const layer = new TextLayer({ textContentSource: page.streamTextContent(), container: target, viewport })
+  const content = await page.getTextContent()
+  if (signal.aborted) return []
+  const layer = new TextLayer({ textContentSource: content, container: target, viewport })
   const abort = () => layer.cancel()
   signal.addEventListener('abort', abort)
   try {
@@ -252,7 +272,7 @@ export async function renderTextLayer(
     signal.removeEventListener('abort', abort)
   }
   container.replaceChildren(target)
-  return layer.textDivs
+  return textLines(content.items, (_, i) => layer.textDivs[i]).map((line) => line.filter(Boolean))
 }
 
 /** Renders a page as displayed into a new canvas that is exactly `pixelWidth` pixels wide, whatever the screen's pixel ratio. */

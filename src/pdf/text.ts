@@ -1,34 +1,36 @@
 import { ocrStrings, type OcrPage } from '../model/ocr'
 import type { Source } from '../model/types'
+import { textLines } from './lines'
 import { openPdf } from './pdfjs'
 
-const strings = new Map<string, Promise<string[]>>()
+const cache = new WeakMap<Source, Map<number, Promise<string[]>>>()
 
 /**
- * The text items of a page in the order pdf.js's TextLayer renders them,
+ * The lines of a page in the order pdf.js's TextLayer renders them,
  * so match counts here line up with highlights in the text layer.
  * Recognised text, if there is any, replaces the page's own: one item per line.
  */
 export function pageStrings(source: Source, index: number, ocr?: OcrPage): Promise<string[]> {
   if (ocr) return Promise.resolve(ocrStrings(ocr))
   if (source.kind !== 'pdf') return Promise.resolve([])
-  const key = `${source.id}:${index}`
-  let result = strings.get(key)
+  let strings = cache.get(source)
+  if (!strings) cache.set(source, strings = new Map())
+  let result = strings.get(index)
   if (!result) {
     result = (async () => {
       const page = await (await openPdf(source)).getPage(index + 1)
       const { items } = await page.getTextContent()
-      return items.flatMap((item) => ('str' in item ? [item.str] : []))
+      return textLines(items, (text) => text).map((line) => line.join(''))
     })()
-    result.catch(() => strings.delete(key))
-    strings.set(key, result)
+    result.catch(() => strings.delete(index))
+    strings.set(index, result)
   }
   return result
 }
 
 export const normalizeQuery = (q: string) => q.trim().toLocaleLowerCase('de')
 
-/** Start/end offsets of case-insensitive matches. Matches spanning two text items are not found. */
+/** Start/end offsets of case-insensitive matches. Offsets refer to the original line. */
 export function matchRanges(text: string, query: string): [number, number][] {
   if (!query) return []
   const hay = text.toLocaleLowerCase('de')

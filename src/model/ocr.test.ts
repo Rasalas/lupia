@@ -96,6 +96,17 @@ describe('pageFromRecognition', () => {
     expect(pageFromRecognition(null, 1, size, 0).lines).toEqual([])
   })
 
+  it('keeps reliable headings next to misread icons and the line below them', () => {
+    const heading: RawLine = { confidence: 35, words: [
+      word('e:)', 0, 0, 16, 20, 0), word('Spracheinstellungen', 20, 0, 160, 20, 92), word('Y', 170, 0, 190, 20, 18),
+    ] }
+    const detail: RawLine = { confidence: 31, words: [
+      word('™', 0, 25, 16, 45, 5), word('Tonhöhe', 20, 25, 80, 45, 93), word('Geschwindigkeit', 85, 25, 190, 45, 96),
+    ] }
+    expect(ocrStrings(pageFromRecognition(block(heading, detail), 1, size, 0)))
+      .toEqual(['Spracheinstellungen', 'Tonhöhe Geschwindigkeit'])
+  })
+
   it('keeps nothing from a page the engine is unsure about throughout, like one read sideways', () => {
     const sure = (text: string, x: number) => word(text, x, 0, x + 40, 20, 92)
     const unsure = (text: string, x: number) => word(text, x, 0, x + 40, 20, 62)

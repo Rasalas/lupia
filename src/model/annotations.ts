@@ -10,6 +10,7 @@ export function bounds(a: Annotation, measure: Measure): Rect {
   switch (a.type) {
     case 'highlight':
       return union(a.rects)
+    case 'redact':
     case 'rect':
     case 'ellipse':
     case 'page':
@@ -32,6 +33,7 @@ export function translate(a: Annotation, dx: number, dy: number): Annotation {
   switch (a.type) {
     case 'highlight':
       return { ...a, rects: a.rects.map((r) => ({ ...r, x: r.x + dx, y: r.y + dy })) }
+    case 'redact':
     case 'rect':
     case 'ellipse':
     case 'text':
@@ -51,6 +53,7 @@ export function resize(a: Annotation, from: Rect, to: Rect): Annotation {
   const sy = from.h ? to.h / from.h : 1
   const p = ([x, y]: Point): Point => [to.x + (x - from.x) * sx, to.y + (y - from.y) * sy]
   switch (a.type) {
+    case 'redact':
     case 'rect':
     case 'ellipse':
     case 'page':

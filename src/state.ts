@@ -29,6 +29,7 @@ export interface State {
 export type Action =
   /** Inserts before the page `before`, or at the end if it is null or gone. */
   | { type: 'import'; sources: Source[]; before: string | null }
+  | { type: 'switchDocument'; document: State }
   | { type: 'remove' }
   | { type: 'move'; gap: number }
   | { type: 'nudge'; delta: -1 | 1 }
@@ -47,11 +48,13 @@ export type Action =
   | { type: 'selectNone' }
   | { type: 'step'; delta: number; extend: boolean }
   | { type: 'scrolledTo'; id: string }
+  | { type: 'bookmarks'; pageId: string; titles: string[] }
   | { type: 'title'; title: string }
   | { type: 'restore'; title: string; pages: Page[]; sources: Sources; fields?: FieldValues; ocr?: OcrResults }
   | { type: 'ocr'; sourceId: string; index: number; page: OcrPage }
   /** Sets a field of a source; a null value drops the entry so the field shows the PDF's value again. */
   | { type: 'field'; sourceId: string; name: string; value: FieldValue | null }
+  | { type: 'markSelection'; marks: Map<string, Annotation[]> }
   | { type: 'annotate'; pageId: string; annotation: Annotation; select?: boolean }
   | { type: 'updateAnnotation'; pageId: string; annotation: Annotation }
   | { type: 'removeAnnotation'; pageId: string; id: string }
@@ -76,19 +79,21 @@ export function reducer(state: State, action: Action): State {
   const selected = new Set(state.selection)
 
   switch (action.type) {
+    case 'switchDocument':
+      return { ...action.document, markup: null }
     case 'import': {
       const sources = { ...state.sources }
       const added: Page[] = []
       for (const source of action.sources) {
         sources[source.id] = source
-        source.pages.forEach((_, index) => added.push({ id: newId(), sourceId: source.id, index, rotation: 0 }))
+        source.pages.forEach((_, index) => added.push({ id: newId(), sourceId: source.id, index, rotation: 0, bookmarks: source.bookmarks?.[index], ...(source.highlights?.[index] && { annotations: source.highlights[index] }) }))
       }
       if (added.length === 0) return state
-      const title = state.title || (pages.length === 0 ? baseName(action.sources[0].name) : '')
+      const title = pages.length === 0 ? baseName(action.sources[0].name) : state.title
       const next = { ...state, sources, title }
       const anchor = action.before ? pages.findIndex((p) => p.id === action.before) : -1
       const at = anchor < 0 ? pages.length : anchor
-      return withSelection(edit(next, insertPages(pages, added, at)), added.map((p) => p.id))
+      return withSelection(edit(next, insertPages(pages, added, at)), pages.length ? added.map((p) => p.id) : [added[0].id])
     }
     case 'remove': {
       if (selected.size === 0) return state
@@ -216,8 +221,15 @@ export function reducer(state: State, action: Action): State {
       // Like Preview: scrolling moves a single selection along, but never discards a multi-selection.
       if (state.selection.length > 1) return { ...state, current: action.id }
       return { ...state, current: action.id, selection: [action.id], anchor: action.id }
+    case 'bookmarks':
+      return edit(state, pages.map((p) => p.id === action.pageId ? { ...p, bookmarks: action.titles } : p))
     case 'title':
       return { ...state, title: action.title }
+    case 'markSelection':
+      return edit(state, pages.map((p) => {
+        const marks = action.marks.get(p.id)
+        return marks ? { ...p, annotations: [...(p.annotations ?? []), ...marks] } : p
+      }))
     case 'annotate': {
       const next = editPage(state, action.pageId, (list) => [...list, action.annotation])
       return action.select ? { ...next, markup: { pageId: action.pageId, id: action.annotation.id } } : next
@@ -235,6 +247,7 @@ export function reducer(state: State, action: Action): State {
     case 'field':
       return setField(state, action.sourceId, action.name, action.value)
     case 'ocr':
+      if (!state.sources[action.sourceId]) return state
       return { ...state, ocr: { ...state.ocr, [action.sourceId]: { ...state.ocr[action.sourceId], [action.index]: action.page } } }
     case 'restore':
       return withSelection(

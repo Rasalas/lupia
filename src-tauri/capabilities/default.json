@@ -5,16 +5,19 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-set-fullscreen",
     "dialog:allow-save",
-    {
-      "identifier": "fs:allow-read-file",
-      "allow": [{ "path": "**" }]
-    },
+    "dialog:allow-open",
+    "fs:allow-read-file",
     {
       "identifier": "fs:allow-write-file",
       "allow": [{ "path": "$TEMP/**" }]
     },
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://*" }]
+    },
+    "opener:allow-reveal-item-in-dir",
     {
       "identifier": "opener:allow-open-path",
       "allow": [{ "path": "$TEMP/**" }]

@@ -2,7 +2,7 @@ import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { isEncryptedError, loadForExport } from './export'
 import { passwordCandidates } from './decrypt'
-import { classify, decrypt } from './qpdf'
+import { classify, decrypt, encrypt } from './qpdf'
 
 // A file: URL, which the Emscripten glue reads from disk when it runs in Node.
 const wasm = new URL('../../node_modules/@neslinesli93/qpdf-wasm/dist/qpdf.wasm', import.meta.url).href
@@ -89,11 +89,31 @@ describe('decrypt', () => {
 
 describe('import detection', () => {
   it('recognises the error pdf-lib raises for encrypted files', async () => {
-    await expect(loadForExport('encrypted', await fixture('aes-128'))).rejects.toSatisfy(isEncryptedError)
-    await expect(loadForExport('encrypted-owner', await fixture('rc4-40'))).rejects.toSatisfy(isEncryptedError)
+    await expect(loadForExport(await fixture('aes-128'))).rejects.toSatisfy(isEncryptedError)
+    await expect(loadForExport(await fixture('rc4-40'))).rejects.toSatisfy(isEncryptedError)
   })
   it('does not mistake other errors for it', () => {
     expect(isEncryptedError(new Error('Failed to parse PDF document'))).toBe(false)
     expect(isEncryptedError('encrypted')).toBe(false)
+  })
+})
+
+describe('encrypt', () => {
+  it('creates an AES-256 copy that only opens with the supplied password', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([410, 555])
+    const password = '--Grüße aus 日本'
+    const result = await encrypt(wasm, await doc.save(), passwordCandidates(password)[0])
+    if (!('bytes' in result)) throw new Error(result.error)
+    expect(new TextDecoder().decode(result.bytes)).toContain('/AESV3')
+    for (const wrong of ['', 'falsch']) {
+      expect(await decrypt(wasm, result.bytes, passwordCandidates(wrong))).toEqual({ error: 'password' })
+    }
+    const plain = await decrypt(wasm, result.bytes, passwordCandidates(password))
+    if (!('bytes' in plain)) throw new Error(plain.error)
+    expect((await PDFDocument.load(plain.bytes)).getPage(0).getWidth()).toBe(410)
+  })
+  it('refuses empty or overlong passwords', async () => {
+    for (const n of [0, 128]) expect(await encrypt(wasm, new Uint8Array(), new Uint8Array(n))).toEqual({ error: 'failed' })
   })
 })

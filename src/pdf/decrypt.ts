@@ -22,6 +22,14 @@ export function passwordCandidates(password: string): Uint8Array[] {
  * that only restrict permissions.
  */
 export function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  return runQpdf(bytes, { passwords: passwordCandidates(password) })
+}
+
+export function encryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Array> {
+  return runQpdf(bytes, { encrypt: new TextEncoder().encode(password) })
+}
+
+function runQpdf(bytes: Uint8Array, request: { passwords: Uint8Array[] } | { encrypt: Uint8Array }): Promise<Uint8Array> {
   const worker = new Worker(new URL('./qpdf.worker.ts', import.meta.url), { type: 'module' })
   return new Promise((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<DecryptResult>) => {
@@ -35,6 +43,6 @@ export function decryptPdf(bytes: Uint8Array, password: string): Promise<Uint8Ar
       worker.terminate()
       reject(new Error(e.message))
     }
-    worker.postMessage({ bytes, passwords: passwordCandidates(password) })
+    worker.postMessage({ bytes, ...request })
   })
 }
