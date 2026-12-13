@@ -16,12 +16,22 @@ const labels = (s: State) => pagesOf(s).map((p) => `${p.sourceId}${p.index + 1}`
 describe('reducer', () => {
   it('imports a second file between pages as one undo step', () => {
     let s = run({ type: 'import', sources: [source('a', 2)], before: null })
+    expect(s.selection).toEqual([pagesOf(s)[0].id])
     s = reducer(s, { type: 'import', sources: [source('b', 2)], before: pagesOf(s)[1].id })
     expect(labels(s)).toBe('a1 b1 b2 a2')
     expect(s.selection).toHaveLength(2)
     expect(s.title).toBe('a')
     s = reducer(s, { type: 'undo' })
     expect(labels(s)).toBe('a1 a2')
+  })
+
+  it('undoes a selection across multiple pages in one step', () => {
+    const s = run({ type: 'import', sources: [source('a', 2)], before: null })
+    const pages = pagesOf(s)
+    const marks = new Map(pages.map((p) => [p.id, [{ type: 'redact' as const, id: p.id + '-mark', x: 0, y: 0, w: 1, h: 1 }]]))
+    const marked = reducer(s, { type: 'markSelection', marks })
+    expect(pagesOf(marked).every((p) => p.annotations?.length === 1)).toBe(true)
+    expect(pagesOf(reducer(marked, { type: 'undo' }))).toEqual(pages)
   })
 
   it('lays pages onto a new sheet where the first was, undoably', () => {
@@ -282,6 +292,7 @@ describe('crop', () => {
   it('gives other pages the same rectangle relative to their size', () => {
     let s = run({ type: 'import', sources: [sized('a', [100, 200], [200, 400], [200, 100])], before: null })
     const [p1, p2, p3] = pagesOf(s)
+    s = reducer(s, { type: 'selectAll' })
     s = reducer(s, { type: 'rotate', delta: 90 })
     s = reducer(s, { type: 'crop', pageId: p1.id, crop: rect, also: [p2.id] })
     const [a, b, c] = pagesOf(s)
@@ -295,4 +306,16 @@ describe('crop', () => {
     const s = run({ type: 'import', sources: [sized('a', [100, 200])], before: null })
     expect(reducer(s, { type: 'crop', pageId: 'nope', crop: rect })).toBe(s)
   })
+})
+
+it('keeps bookmarks with the page when moving and undoing', () => {
+  const a = { ...source('a', 2), bookmarks: { 0: ['Inhalt'] } }
+  let s = run({ type: 'import', sources: [a], before: null })
+  const id = pagesOf(s)[0].id
+  s = reducer(s, { type: 'select', id, mode: 'single' })
+  s = reducer(s, { type: 'bookmarks', pageId: id, titles: ['Neuer Titel'] })
+  s = reducer(s, { type: 'move', gap: 2 })
+  expect(pagesOf(s)[1].bookmarks).toEqual(['Neuer Titel'])
+  s = reducer(reducer(s, { type: 'undo' }), { type: 'undo' })
+  expect(pagesOf(s)[0].bookmarks).toEqual(['Inhalt'])
 })

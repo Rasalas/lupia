@@ -9,6 +9,7 @@
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build:desktop"
   },
+  "plugins": { "updater": { "pubkey": "" } },
   "app": {
     "windows": [
       {
@@ -21,18 +22,52 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": null,
+      "assetProtocol": { "enable": true, "scope": [] }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "category": "Productivity",
-    "shortDescription": "PDFs kombinieren, sortieren und markieren",
+    "shortDescription": "Dateien ansehen, Ordner durchblättern und PDFs bearbeiten",
     "copyright": "© 2026 Torben Buck, MIT-Lizenz",
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "fileAssociations": [
-      { "ext": ["pdf"], "mimeType": "application/pdf", "description": "PDF-Dokument", "role": "Viewer" }
+      { "ext": ["pdf"], "mimeType": "application/pdf", "description": "PDF-Dokument", "role": "Viewer" },
+      {"ext": ["jpg", "jpeg", "jpe", "jfif"], "mimeType": "image/jpeg", "contentTypes": ["public.jpeg"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["png"], "mimeType": "image/png", "contentTypes": ["public.png"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["avif"], "mimeType": "image/avif", "contentTypes": ["public.avif"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["webp"], "mimeType": "image/webp", "contentTypes": ["org.webmproject.webp"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["heic"], "mimeType": "image/heic", "contentTypes": ["public.heic"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["heif"], "mimeType": "image/heif", "contentTypes": ["public.heif"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["tif", "tiff"], "mimeType": "image/tiff", "contentTypes": ["public.tiff"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["gif"], "mimeType": "image/gif", "contentTypes": ["com.compuserve.gif"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["bmp"], "mimeType": "image/bmp", "contentTypes": ["com.microsoft.bmp"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["svg"], "mimeType": "image/svg+xml", "contentTypes": ["public.svg-image"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["mp4", "m4v"], "mimeType": "video/mp4", "contentTypes": ["public.mpeg-4"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["mov"], "mimeType": "video/quicktime", "contentTypes": ["com.apple.quicktime-movie"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["webm"], "mimeType": "video/webm", "contentTypes": ["org.webmproject.webm"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["mp3"], "mimeType": "audio/mpeg", "contentTypes": ["public.mp3"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["wav"], "mimeType": "audio/wav", "contentTypes": ["com.microsoft.waveform-audio"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["m4a"], "mimeType": "audio/mp4", "contentTypes": ["public.mpeg-4-audio"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["ogg", "oga"], "mimeType": "audio/ogg", "contentTypes": ["org.xiph.ogg-audio"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["flac"], "mimeType": "audio/flac", "contentTypes": ["org.xiph.flac"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["pptx"], "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["odp"], "mimeType": "application/vnd.oasis.opendocument.presentation", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["stl"], "mimeType": "model/stl", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["3mf"], "mimeType": "model/3mf", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["obj"], "mimeType": "model/obj", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["ply"], "mimeType": "model/ply", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["glb"], "mimeType": "model/gltf-binary", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["eml"], "mimeType": "message/rfc822", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["msg"], "mimeType": "application/vnd.ms-outlook", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["epub"], "mimeType": "application/epub+zip", "contentTypes": ["org.idpf.epub-container"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["md", "markdown", "mdown"], "mimeType": "text/markdown", "contentTypes": ["net.daringfireball.markdown"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["txt", "log", "env", "ini", "conf", "toml", "yaml", "yml", "js", "jsx", "mjs", "cjs", "ts", "tsx", "css", "py", "rs", "sh", "bash", "go", "java", "sql", "html", "htm", "jsonc", "c", "h", "cpp", "hpp", "cs", "swift", "php", "rb", "kt", "dart"], "mimeType": "text/plain", "contentTypes": ["public.plain-text"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["json"], "mimeType": "application/json", "contentTypes": ["public.json"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["xml"], "mimeType": "application/xml", "contentTypes": ["public.xml"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["csv", "tsv"], "mimeType": "text/csv", "contentTypes": ["public.comma-separated-values-text"], "role": "Viewer", "rank": "Alternate"}
     ],
     "macOS": { "minimumSystemVersion": "11.0" }
   }

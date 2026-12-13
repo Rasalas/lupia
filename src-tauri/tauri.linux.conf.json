@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../integrations/linux/Vorschau": "nautilus/Vorschau"
+    }
+  }
+}

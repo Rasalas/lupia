@@ -1,0 +1,165 @@
+import pdfMake from 'pdfmake/build/pdfmake'
+import fonts from 'pdfmake/build/vfs_fonts'
+import type { Content, ContentText, TDocumentDefinitions } from 'pdfmake/interfaces'
+import { printTables } from '../model/table'
+import { previewType } from '../model/folder'
+
+pdfMake.addVirtualFileSystem(fonts)
+pdfMake.setUrlAccessPolicy(() => false)
+
+function fail(message: string): never {
+  const error = new Error(message)
+  error.name = 'PreviewPrintError'
+  throw error
+}
+
+function table(rows: string[][], heading: boolean): Content[] {
+  const count = rows.reduce((max, row) => Math.max(max, row.length), 0)
+  if (rows.length * count > 90000) fail('Die Tabelle ist für den Druck zu groß. Bitte wähle einen kleineren Ausschnitt.')
+  const blocks: Content[] = []
+  // Split wide sheets into readable column bands, never omit the offscreen rows.
+  for (let start = 0; start < count; start += 8) {
+    const length = Math.min(8, count - start)
+    if (count > 8) blocks.push({ text: `Spalten ${start + 1}–${start + length}`, bold: true, margin: [0, 5] })
+    const body = rows.map((row, i) => Array.from({ length }, (_, j) => ({
+      text: row[start+j] ?? '', bold: heading && !i, fillColor: heading && !i ? '#e5ebf4' : i % 2 ? '#f5f7fa' : '#ffffff',
+    })))
+    blocks.push({
+      table: { body, widths: Array(length).fill('*'), headerRows: heading ? 1 : 0, dontBreakRows: true,
+        keepWithHeaderRows: heading && rows.length > 1 ? 1 : 0 },
+      fontSize: length > 5 ? 8 : 9.5, layout: 'lightHorizontalLines', margin: [0, 5, 0, 10],
+      unbreakable: rows.length < 24 && body.every(row => row.every(cell => cell.text.length < 110 / length)),
+    })
+  }
+  return blocks
+}
+
+async function picture(source: HTMLVideoElement | HTMLCanvasElement | HTMLImageElement | SVGSVGElement): Promise<Content> {
+  if (source instanceof SVGSVGElement) {
+    // Only the app's own projected geometry reaches this path.
+    const image = new Image()
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(source))
+    source = image
+  }
+  if (source instanceof HTMLImageElement) {
+    if (!/^(blob:|data:image\/)/i.test(source.src)) return source.alt
+    try { await source.decode() } catch { return source.alt || 'Bild nicht verfügbar' }
+  }
+  const [w,h] = source instanceof HTMLVideoElement ? [source.videoWidth,source.videoHeight]
+    : source instanceof HTMLImageElement ? [source.naturalWidth,source.naturalHeight] : [source.width,source.height]
+  if (!w || !h) fail('Das Bild ist noch nicht verfügbar.')
+  const scale = Math.min(1, 2200 / Math.max(w, h))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, w * scale)
+  canvas.height = Math.max(1, h * scale)
+  canvas.getContext('2d')!.drawImage(source, 0, 0, canvas.width, canvas.height)
+  return { image: canvas.toDataURL(), fit: [Math.min(w * .75, 498), 660], alignment: 'center', margin: [0, 6, 0, 10] }
+}
+
+// Reflow rendered content into native PDF text. Only read an inert copy of
+// the cleaned srcdoc, never import mail markup or styles into the workspace.
+async function blocks(root: ParentNode): Promise<Content[]> {
+  const result: Content[] = []
+  let spans: ContentText[] = []
+  const flush = () => {
+    if (spans.some(s => String(s.text).trim())) result.push({ text: spans, margin: [0, 0, 0, 7] })
+    spans = []
+  }
+  async function visit(node: Node, bold = false, italics = false): Promise<void> {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent?.replace(/\s+/g,' ')
+      if (text && (text.trim() || spans.length)) spans.push({ text, bold, italics })
+      return
+    }
+    const el = node as HTMLElement
+    const tag = el.tagName
+    if ((tag === 'DETAILS' && !el.hasAttribute('open')) || !tag || /^(STYLE|HEAD|BUTTON|INPUT|SELECT|SCRIPT|TEMPLATE|SVG)$/.test(tag)) return
+    if (tag === 'BR') { spans.push({ text: '\n' }); return }
+    const block = /^(H[1-6]|P|DIV|IMG|PRE|LI|TABLE|TR|TD|TH|SECTION|ARTICLE|BLOCKQUOTE|HR)$/.test(tag)
+    if (block) flush()
+    if (/^H[1-6]$/.test(tag)) {
+      const level = Number(tag[1])
+      result.push({ text: el.textContent ?? '', fontSize: [21,17,14,12,11,11][level-1], bold: true, margin: [0,9,0,6], headlineLevel: level })
+    } else if (tag === 'IMG') {
+      const image = new Image()
+      image.alt = el.getAttribute('alt') ?? ''
+      const src = el.getAttribute('src') ?? ''
+      if (/^(?:blob:|data:image\/(?:png|jpeg|gif|webp|avif);base64,)/i.test(src)) image.src = src
+      result.push(await picture(image))
+    } else if (tag === 'PRE') {
+      result.push({ text: el.textContent ?? '', fontSize: 10, preserveLeadingSpaces: true, margin: [0, 4, 0, 10] })
+    } else if (tag === 'TABLE' && !el.querySelector('table,img') && el.getAttribute('role') !== 'presentation') {
+      const rows = Array.from((el as HTMLTableElement).rows, row => Array.from(row.cells, cell => cell.textContent?.trim() || ''))
+      result.push(...table(rows, !!el.querySelector('thead,th')))
+    } else {
+      if (tag === 'LI') {
+        const list = el.parentElement!
+        spans.push({ text: list.tagName === 'OL' ? (Array.from(list.children).indexOf(el) + 1) + '.  ' : '•  ' })
+      }
+      for (const child of Array.from(el.childNodes)) await visit(child, bold || /^(STRONG|B)$/.test(tag), italics || /^(EM|I)$/.test(tag))
+    }
+    if (block) flush()
+  }
+  for (const node of Array.from(root.childNodes)) await visit(node)
+  flush()
+  return result
+}
+
+async function printContent(file: File): Promise<Content[]> {
+  const workspace = document.querySelector('main.workspace')!
+  const type = previewType(file.name)
+  if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail('Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt.')
+  const media = workspace.querySelector<HTMLVideoElement | HTMLCanvasElement | SVGSVGElement | HTMLImageElement>(
+    '.media-preview > video, .media-preview > img, .model-stage canvas, .model-stage svg')
+  if (media) return [{ text: file.name, bold: true, fontSize: 15 }, await picture(media)]
+  if (type.startsWith('audio/')) return [{ text: workspace.querySelector('.track-info')?.textContent || file.name, fontSize: 16 }]
+  const grid = workspace.querySelector<HTMLTableElement>('.table-preview table')
+  if (grid) {
+    const data = printTables.get(grid)!
+    return [...(data.title ? [{ text:data.title, bold:true, fontSize:16 }] : []), ...table(data.rows,data.heading)]
+  }
+  const output: Content[] = []
+  const mail = workspace.querySelector('.mail-preview header')
+  if (mail) {
+    output.push({ text: mail.querySelector('h1')!.textContent!, bold: true, fontSize: 18, margin: [0,0,0,10] })
+    for (const row of mail.querySelectorAll('dl div')) output.push({
+      columns: [{ text: row.querySelector('dt')!.textContent!, width: 58, color: '#52617b' }, { text: row.querySelector('dd')!.textContent! }],
+      margin: [0,0,0,3],
+    })
+    const names = Array.from(mail.querySelectorAll('button span'), el => el.textContent)
+    if (names.length) output.push({ text: 'Anhänge · ' + names.join(', '), fontSize: 9, color: '#52617b' })
+    output.push({ canvas: [{ type: 'line', x1: 0, x2: 498, y1: 0, y2: 0, lineWidth: 0.6, lineColor: '#c4ccd7' }], margin: [0,12] })
+  }
+  const frame = workspace.querySelector<HTMLIFrameElement>('iframe.html-preview')
+  if (frame) {
+    const template = document.createElement('template')
+    template.innerHTML = frame.srcdoc
+    output.push(...await blocks(template.content))
+  } else if (mail) {
+    output.push({ text: workspace.querySelector('.mail-preview pre')?.textContent ?? '' })
+  } else if (workspace.querySelector('.schema-board')) {
+    for (const node of workspace.querySelectorAll('.schema-node')) {
+      output.push({ text: node.querySelector('strong')!.textContent!, bold: true, margin: [0, 8, 0, 4] })
+      output.push(...table(Array.from(node.querySelectorAll<HTMLElement>(':scope > span'), span =>
+        [span.querySelector('span')?.textContent || span.textContent || '', span.querySelector('small')?.textContent || '', span.title]), false))
+    }
+  } else {
+    const article = workspace.querySelector('.text-preview article, .source-code, .book-content article, .source-preview .table-scroll')
+    if (article) output.push(...await blocks(article))
+  }
+  return output
+}
+
+export async function previewPdf(file: File) {
+  const content = await printContent(file)
+  if (!content.length) fail('Noch kein druckbarer Inhalt verfügbar.')
+  const doc: TDocumentDefinitions = {
+    info: { title: file.name }, pageSize: 'A4', pageMargins: [48, 48, 48, 52],
+    defaultStyle: { fontSize: 11, lineHeight: 1.24, color: '#162338' },
+    content,
+    pageBreakBefore: (node, query) => !!node.headlineLevel && !query.getFollowingNodesOnPage().length &&
+      !!query.getNodesOnNextPage().length && !!query.getPreviousNodesOnPage().length,
+    footer: (n, total) => total < 2 ? '' : { text: n + ' / ' + total, alignment: 'right', fontSize: 9, color: '#52617b', margin: [0, 12, 48, 0] },
+  }
+  return new Uint8Array(await pdfMake.createPdf(doc).getBuffer())
+}

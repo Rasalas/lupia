@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2">
+  <ID>TEST-001</ID>
+  <IssueDate>2026-10-20</IssueDate>
+  <InvoiceTypeCode>380</InvoiceTypeCode>
+  <DocumentCurrencyCode>EUR</DocumentCurrencyCode>
+  <AccountingSupplierParty><Party><PartyName><Name>Testrechnung – nicht bezahlen</Name></PartyName></Party></AccountingSupplierParty>
+  <AccountingCustomerParty><Party><PartyName><Name>Mustermann</Name></PartyName></Party></AccountingCustomerParty>
+  <PaymentMeans>
+    <PaymentMeansCode>58</PaymentMeansCode>
+    <PaymentID>TEST - NICHT BEZAHLEN</PaymentID>
+    <PayeeFinancialAccount><ID>DE36000000000000000000</ID></PayeeFinancialAccount>
+  </PaymentMeans>
+  <LegalMonetaryTotal>
+    <TaxInclusiveAmount currencyID="EUR">0.01</TaxInclusiveAmount>
+    <PayableAmount currencyID="EUR">0.01</PayableAmount>
+  </LegalMonetaryTotal>
+</Invoice>

@@ -27,10 +27,13 @@ import {
 } from 'pdf-lib'
 import { LINE_HEIGHT, TEXT_ASCENT, arrowHead, lineEnd, userSpaceMatrix } from '../model/annotations'
 import type { FieldValue, FieldValues } from '../model/forms'
+import { hasRedactions } from '../model/redactions'
 import { nibOutline } from '../model/nib'
 import type { OcrResults } from '../model/ocr'
 import type { Annotation, Page, Point, Rect, Source, Sources } from '../model/types'
 import { collectImages, compressImages, subProgress, type CompressStats } from './compress'
+import { writeHighlight } from './highlights'
+import { writeBookmarks } from './bookmarks'
 import { applyCrop } from './crop'
 import { encodable } from './encodable'
 import { fillForm } from './fill'
@@ -38,27 +41,32 @@ import { convertJbig2 } from './jbig2'
 import { drawImage, embedImage, type EmbeddedImage } from './images'
 import { drawOcrText } from './ocr-text'
 
-const loaded = new Map<string, Promise<PDFDocument>>()
+const loaded = new WeakMap<Uint8Array, Promise<PDFDocument>>()
 
 /** pdf-lib is compiled to ES5, where `instanceof` fails for its error subclasses. */
 export const isEncryptedError = (e: unknown) => e instanceof Error && e.message === new EncryptedPDFError().message
 
 /** Rejects for encrypted files (see isEncryptedError); import unlocks them first. */
-export function loadForExport(id: string, bytes: Uint8Array): Promise<PDFDocument> {
-  let doc = loaded.get(id)
+export function loadForExport(bytes: Uint8Array): Promise<PDFDocument> {
+  let doc = loaded.get(bytes)
   if (!doc) {
     doc = PDFDocument.load(bytes, { updateMetadata: false })
-    doc.catch(() => loaded.delete(id))
-    loaded.set(id, doc)
+    doc.catch(() => loaded.delete(bytes))
+    loaded.set(bytes, doc)
   }
   return doc
 }
 
 /** The source as a pdf-lib document, with the user's form entries written in and flattened if there are any. */
 async function documentFor(source: Source, entered: Record<string, FieldValue> | undefined): Promise<PDFDocument> {
-  if (!entered || Object.keys(entered).length === 0) return loadForExport(source.id, source.bytes!)
+  if (!source.invoice && (!entered || Object.keys(entered).length === 0)) return loadForExport(source.bytes!)
   // Flattening changes the document, so it must not touch the cached one.
   const doc = await PDFDocument.load(source.bytes!, { updateMetadata: false })
+  if (source.invoice) {
+    const { removeInvoiceAttachments } = await import('./invoice')
+    removeInvoiceAttachments(doc)
+  }
+  if (!entered || Object.keys(entered).length === 0) return doc
   const skipped = await fillForm(doc, entered)
   if (skipped.length) console.warn(`Felder in „${source.name}“ nicht übernommen:`, skipped)
   return doc
@@ -75,6 +83,9 @@ export interface BuildOptions {
   onCompressed?: (stats: CompressStats) => void
   /** Rewrite JBIG2 images losslessly as Flate, for programs that refuse JBIG2. */
   withoutJbig2?: boolean
+  /** Also flatten unmarked pages in a selection or split from a redacted document. */
+  flatten?: boolean
+  keepText?: boolean
 }
 
 export async function buildPdf(
@@ -84,6 +95,27 @@ export async function buildPdf(
   onProgress?: (done: number, total: number) => void,
   options: BuildOptions = {},
 ): Promise<Uint8Array> {
+  if (options.flatten || hasRedactions(pages)) {
+    // Even unmarked pages can share resources or link back to a redacted page.
+    const out = await PDFDocument.create()
+    let font: PDFFont | undefined
+    for (const [i, page] of pages.entries()) {
+      const { data, width, height, layers } = await exportImage(page, sources, options, options.keepText)
+      const image = options.compress ? await out.embedJpg(data) : await out.embedPng(data)
+      const target = out.addPage([width, height])
+      target.drawImage(image, { width, height })
+      for (const layer of layers) {
+        font ??= await out.embedFont(StandardFonts.Helvetica)
+        drawOcrText(out, target, 0, layer, { width, height }, font)
+      }
+      onProgress?.(i + 1, pages.length)
+    }
+    return out.save()
+  }
+  return compose(pages, sources, title, onProgress, options)
+}
+
+async function compose(pages: Page[], sources: Sources, title: string, onProgress: ((done: number, total: number) => void) | undefined, options: BuildOptions) {
   // Compressing is the slow part, so building the pages takes only the first tenth of the bar.
   const reportPage = options.compress ? subProgress(onProgress, 0, 0.1) : onProgress
   const out = await PDFDocument.create()
@@ -163,7 +195,16 @@ export async function buildPdf(
   }
   // Last, so compression still sizes images by the whole page, which they keep covering.
   for (const { page, rotate, crop } of cropped) applyCrop(page, rotate, crop)
+  writeBookmarks(out, pages)
   return out.save()
+}
+
+export async function exportImage(page: Page, sources: Sources, options: BuildOptions, keepText = false) {
+  const { pageImage } = await import('./flatten')
+  // Nested pages still go through buildPdf's redaction check before embedding.
+  const unmasked = { ...page, annotations: page.annotations?.filter((a) => a.type !== 'redact') }
+  const bytes = await compose([unmasked], sources, '', undefined, { fields: options.fields })
+  return pageImage(bytes, page, sources, !!options.compress, keepText, options.ocr?.[page.sourceId]?.[page.index])
 }
 
 interface DrawTools {
@@ -207,9 +248,14 @@ async function drawAnnotations(
       page.drawImage(await picture(a.src), { x: a.x, y: height - a.y - a.h, width: a.w, height: a.h })
       continue
     }
+    if (a.type === 'redact') throw new Error('Redactions require image export')
     const color = hexToRgb(a.color)
     switch (a.type) {
       case 'highlight':
+        if (a.quote || a.note) {
+          writeHighlight(page, a)
+          break
+        }
         for (const r of a.rects) {
           page.drawRectangle({ x: r.x, y: height - r.y - r.h, width: r.w, height: r.h, color, opacity: 0.4, blendMode: BlendMode.Multiply })
         }

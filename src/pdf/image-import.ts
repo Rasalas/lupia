@@ -1,3 +1,4 @@
+import { physicalSize } from './density'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
 import { ImportError } from './errors'
@@ -43,7 +44,14 @@ export function sniffImage(bytes: Uint8Array): ImageKind | null {
   if ((ascii(0, 2) === 'II' && bytes[2] === 42 && !bytes[3]) || (ascii(0, 2) === 'MM' && !bytes[2] && bytes[3] === 42)) return 'tiff'
   // BigTIFF has its own magic number; the TIFF reader explains why it is refused.
   if ((ascii(0, 2) === 'II' && bytes[2] === 43 && !bytes[3]) || (ascii(0, 2) === 'MM' && !bytes[2] && bytes[3] === 43)) return 'tiff'
-  if (ascii(4, 8) === 'ftyp') return /^(avif|avis)$/.test(ascii(8, 12)) ? 'avif' : /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1|heif)$/.test(ascii(8, 12)) ? 'heic' : null
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12)
+    if (/^(avif|avis)$/.test(brand)) return 'avif'
+    // Some encoders write mif1 as the major brand and avif only as a compatible brand.
+    const end = Math.min(bytes.length, new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0))
+    for (let i = 16; i + 4 <= end; i += 4) if (/^(avif|avis)$/.test(ascii(i, i + 4))) return 'avif'
+    return /^(heic|heix|hevc|hevx|heim|heis|hevm|hevs|mif1|msf1|heif)$/.test(brand) ? 'heic' : null
+  }
   if (/<svg[\s>]/i.test(new TextDecoder().decode(bytes.subarray(0, 4096)))) return 'svg'
   return null
 }
@@ -89,14 +97,23 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
   } catch {
     // Only Safari opens HEIC itself; the others get libheif.
     if (kind === 'heic') return importHeic(name, bytes)
-    throw new ImportError(`Das Bild „${name}“ kann dieser Browser nicht öffnen.`)
+    if (kind !== 'avif') throw new ImportError(`Das Bild „${name}“ konnte nicht geöffnet werden.`)
+    try {
+      const { default: decode } = await import('@jsquash/avif/decode.js')
+      const pixels = await decode(bytes.slice().buffer)
+      if (!pixels) throw new Error('Empty AVIF')
+      bitmap = await createImageBitmap(pixels)
+    } catch {
+      throw new ImportError(`Das AVIF-Bild „${name}“ konnte nicht gelesen werden.`)
+    }
   }
   const { width, height } = bitmap
   const page = fitPage(width, height)
+  const printSize = physicalSize(bytes,width,height)
   if (kind === 'jpeg') {
     bitmap.close()
     // The bytes stay as they are. The browser has applied the EXIF orientation to the size; export does the same.
-    return imageSource(name, { bytes, mime: 'image/jpeg' }, page)
+    return imageSource(name, { bytes, mime: 'image/jpeg' }, page, printSize)
   }
   if (kind === 'png') {
     const png = readPng(bytes)
@@ -104,12 +121,12 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
     // PNGs; the canvas pins preview and export to the same pixels.
     if (png && png.orientation === 1 && (isPassthrough(png) || png.width * png.height <= MAX_PIXELS)) {
       bitmap.close()
-      return imageSource(name, { bytes, mime: 'image/png' }, page)
+      return imageSource(name, { bytes, mime: 'image/png' }, page, printSize)
     }
   }
   const canvas = drawn(bitmap, width, height)
   bitmap.close()
-  return imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page)
+  return imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page, printSize)
 }
 
 async function importHeic(name: string, bytes: Uint8Array): Promise<Source> {
@@ -138,7 +155,7 @@ async function importTiff(name: string, bytes: Uint8Array): Promise<Source[]> {
   const sources: Source[] = []
   try {
     for await (const page of tiffPages(bytes)) {
-      sources.push(imageSource(name, await encodeTiffPage(page, name), page.size ?? fitPage(page.width, page.height)))
+      sources.push(imageSource(name, await encodeTiffPage(page, name), page.size ?? fitPage(page.width, page.height), page.size ?? undefined))
       // A long scan would otherwise freeze the page until the last sheet is done.
       await new Promise((resolve) => setTimeout(resolve))
     }
@@ -157,7 +174,8 @@ async function encodeTiffPage(page: TiffPage, name: string): Promise<Encoded> {
   return encodeCanvas(drawn(await createImageBitmap(pixels), image.width, image.height), true, name)
 }
 
-const imageSource = (name: string, { bytes, mime }: Encoded, page: PageSize): Source => ({
+const imageSource = (name: string, { bytes, mime }: Encoded, page: PageSize, printSize?: PageSize): Source => ({
+  printSize,
   id: newId(),
   name,
   kind: 'image',

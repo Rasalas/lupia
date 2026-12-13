@@ -11,6 +11,7 @@ export default defineConfig({
   plugins: [react(), pdfjsAssets(), libheifAssets(), ocrAssets()],
   // Relative paths, so the same build works on GitHub Pages, GitLab Pages and in the desktop app.
   base: './',
+  resolve: { alias: { buffer: 'buffer/', string_decoder: 'string_decoder/' } },
   worker: { format: 'es' },
   define: { __APP_VERSION__: JSON.stringify(version) },
 })
@@ -36,6 +37,11 @@ function pdfjsAssets(): Plugin {
       })
     },
     generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'avif/LICENSE.txt', source: readFileSync(new URL('./node_modules/@jsquash/avif/LICENSE', import.meta.url)) })
+      for (const name of ['LICENSE', 'LICENSE.pdfium']) {
+        const source = readFileSync(new URL('./node_modules/@embedpdf/pdfium/' + name, import.meta.url))
+        this.emitFile({ type: 'asset', fileName: 'pdfium/' + name, source })
+      }
       for (const file of files) this.emitFile({ type: 'asset', fileName: `pdfjs/${file}`, source: readFileSync(join(root, file)) })
     },
   }

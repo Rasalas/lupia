@@ -1,14 +1,239 @@
+#[cfg(target_os = "macos")]
+mod magnify;
+#[cfg(target_os = "macos")]
+mod menu;
+mod payto;
+#[cfg(target_os = "macos")]
+mod picker;
+#[cfg(target_os = "macos")]
+mod printing;
+mod recent;
+mod video;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_fs::FsExt;
 
 /// Files the OS asked us to open ("Open with", double-click) that the web app has not picked up yet.
 #[derive(Default)]
 struct OpenedFiles(Mutex<Vec<String>>);
 
 #[tauri::command]
-fn take_opened_files(state: tauri::State<OpenedFiles>) -> Vec<String> {
-    std::mem::take(&mut *state.0.lock().unwrap())
+fn take_opened_files(
+    app: AppHandle,
+    state: tauri::State<OpenedFiles>,
+) -> Result<Vec<String>, String> {
+    let paths = std::mem::take(&mut *state.0.lock().unwrap());
+    let scope = app.fs_scope();
+    for path in &paths {
+        allow_selection(&scope, Path::new(path), false)?;
+    }
+    Ok(paths)
+}
+
+// NSOpenPanel and OS file-open events bypass tauri-plugin-dialog's grants.
+// Register the exact selection, including literal dot-prefixed parent names.
+fn allow_selection(scope: &tauri::fs::Scope, path: &Path, directory: bool) -> Result<(), String> {
+    if directory {
+        scope.allow_directory(path, false)
+    } else {
+        scope.allow_file(path)
+    }
+    .map_err(|e| e.to_string())
+}
+
+fn extensions() -> impl Iterator<Item = &'static str> {
+    env!("PREVIEW_EXTENSIONS").split(',')
+}
+
+/// Enumerate siblings, never their contents. Ignore directories, links and hidden files.
+fn folder_files(dir: &Path) -> std::io::Result<Vec<String>> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let Some(ext) = path
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .or_else(|| (path.file_name()?.to_str()? == ".env").then_some("env"))
+        else {
+            continue;
+        };
+        let env = entry
+            .file_name()
+            .to_string_lossy()
+            .eq_ignore_ascii_case(".env");
+        if !extensions().any(|e| ext.eq_ignore_ascii_case(e))
+            || (!env && entry.file_name().to_string_lossy().starts_with('.'))
+            || !entry.file_type()?.is_file()
+        {
+            continue;
+        }
+        if let Some(path) = path.to_str() {
+            files.push(path.to_owned());
+        }
+    }
+    Ok(files)
+}
+
+#[tauri::command]
+async fn list_folder(app: AppHandle, path: PathBuf) -> Result<Vec<String>, String> {
+    let scope = app.fs_scope();
+    tauri::async_runtime::spawn_blocking(move || {
+        if !scope.is_allowed(&path) {
+            return Err("Ordner nicht freigegeben".to_owned());
+        }
+        let dir = if path.is_file() {
+            path.parent().unwrap_or(&path)
+        } else {
+            &path
+        };
+        let files = folder_files(dir).map_err(|e| e.to_string())?;
+        // A selected file grants browsing supported siblings, never subtrees.
+        if path.is_file() {
+            for file in &files {
+                scope.allow_file(file).map_err(|e| e.to_string())?;
+            }
+        }
+        Ok(files)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Read one extra byte so the frontend can tell when a preview was clipped.
+#[tauri::command]
+async fn read_text_preview(path: PathBuf) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        let sql = path
+            .extension()
+            .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"));
+        let limit = if sql { 16 } else { 2 };
+        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        file.take(limit * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Let the WebView seek in the selected media file using byte ranges.
+#[tauri::command]
+fn allow_media(app: AppHandle, path: PathBuf) -> Result<u64, String> {
+    let path = path.canonicalize().map_err(|e| e.to_string())?;
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default();
+    if !path.is_file()
+        || !matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "mp4" | "m4v" | "mov" | "webm" | "mp3" | "wav" | "m4a" | "ogg" | "oga" | "flac"
+        )
+    {
+        return Err("Unsupported media file".into());
+    }
+    let size = path.metadata().map_err(|e| e.to_string())?.len();
+    app.asset_protocol_scope()
+        .allow_file(path)
+        .map_err(|e| e.to_string())?;
+    Ok(size)
+}
+
+/// Random access for embedded artwork, including tags after a large audio stream.
+#[tauri::command]
+async fn read_media_range(
+    app: AppHandle,
+    path: PathBuf,
+    offset: u64,
+    length: u64,
+) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::{Read, Seek, SeekFrom};
+        if length > 1024 * 1024 || !app.asset_protocol_scope().is_allowed(&path) {
+            return Err("Invalid media range".to_string());
+        }
+        let mut file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|e| e.to_string())?;
+        let mut bytes = Vec::new();
+        file.take(length)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Do not load large neighbouring documents just to generate a tiny preview.
+#[tauri::command]
+async fn thumbnail_bytes(path: PathBuf) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::io::Read;
+        const LIMIT: u64 = 24 * 1024 * 1024;
+        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+        let meta = file.metadata().map_err(|e| e.to_string())?;
+        if !meta.is_file() || meta.len() > LIMIT {
+            return Err("Thumbnail unavailable".to_string());
+        }
+        let mut bytes = Vec::new();
+        file.take(LIMIT)
+            .read_to_end(&mut bytes)
+            .map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(bytes))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Always confirm the actual path in a native dialog. Never fall back to unlink.
+#[tauri::command]
+async fn trash_file(app: AppHandle, path: PathBuf) -> Result<bool, String> {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+    if !path.is_absolute()
+        || !path.symlink_metadata().is_ok_and(|m| m.is_file())
+        || !path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|ext| extensions().any(|e| ext.eq_ignore_ascii_case(e)))
+    {
+        return Err("Unsupported file".into());
+    }
+    let confirmed = app
+        .dialog()
+        .message(format!(
+            "Diese Datei in den Papierkorb verschieben?\n\n{}",
+            path.display()
+        ))
+        .title("Datei entfernen")
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "In den Papierkorb".into(),
+            "Abbrechen".into(),
+        ))
+        .blocking_show();
+    if confirmed {
+        trash::delete(path).map_err(|e| e.to_string())?;
+    }
+    Ok(confirmed)
+}
+
+#[tauri::command]
+fn quick_preview() -> bool {
+    std::env::args().nth(1).as_deref() == Some("--preview")
+}
+
+#[tauri::command]
+fn dismiss_preview(window: tauri::WebviewWindow) -> tauri::Result<()> {
+    if quick_preview() {
+        window.close()?;
+    }
+    Ok(())
 }
 
 /// Turns command-line arguments into absolute paths of existing files.
@@ -22,7 +247,11 @@ fn file_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<String> 
             } else {
                 PathBuf::from(a)
             };
-            let path = if path.is_absolute() { path } else { cwd.join(path) };
+            let path = if path.is_absolute() {
+                path
+            } else {
+                cwd.join(path)
+            };
             path.is_file().then(|| path.to_string_lossy().into_owned())
         })
         .collect()
@@ -36,11 +265,68 @@ fn hand_over(app: &AppHandle, paths: Vec<String>) {
     let _ = app.emit("files-opened", ());
 }
 
+#[tauri::command]
+async fn signed_update(app: AppHandle, install: Option<String>) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let Some(key) = option_env!("PREVIEW_UPDATE_PUBLIC_KEY").filter(|s| !s.trim().is_empty())
+    else {
+        return Ok(None);
+    };
+    let endpoint = "https://github.com/Rasalas/pdf-preview/releases/latest/download/latest.json";
+    let updater = app
+        .updater_builder()
+        .pubkey(key.trim())
+        .endpoints(vec![endpoint.parse().unwrap()])
+        .map_err(|e| e.to_string())?
+        .build()
+        .map_err(|e| e.to_string())?;
+    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
+        if let Some(version) = install {
+            if version != update.version {
+                return Err("Version changed".into());
+            }
+            update
+                .download_and_install(|_, _| {}, || {})
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(Some(update.version))
+    } else {
+        Ok(Some(String::new()))
+    }
+}
+
+// A WebKit copy command can arrive via the Edit menu without a web user
+// activation. Send the actual PNG bytes to the system pasteboard in that case too.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn copy_png(request: tauri::ipc::Request<'_>) -> Result<(), &'static str> {
+    use objc2_app_kit::NSPasteboard;
+    use objc2_foundation::{NSData, ns_string};
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("Missing PNG");
+    };
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Err("Invalid PNG");
+    }
+    let data = NSData::with_bytes(bytes);
+    let board = NSPasteboard::generalPasteboard();
+    board.clearContents();
+    board
+        .setData_forType(Some(&data), ns_string!("public.png"))
+        .then_some(())
+        .ok_or("Could not copy PNG")
+}
+
+fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
+    tauri::generate_context!()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
     #[cfg(desktop)]
-    {
+    if !quick_preview() {
         // Must come first: a second launch ("Open with" on Windows/Linux, several selected files)
         // forwards its files to the running window instead of opening another one.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
@@ -51,19 +337,61 @@ pub fn run() {
             }
         }));
     }
+    if let Some(key) = option_env!("PREVIEW_UPDATE_PUBLIC_KEY").filter(|s| !s.trim().is_empty()) {
+        builder = builder.plugin(
+            tauri_plugin_updater::Builder::new()
+                .pubkey(key.trim())
+                .build(),
+        );
+    }
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu::build).on_menu_event(|app, event| {
+        if let Some(command) = event.id().as_ref().strip_prefix("pdf-") {
+            let _ = app.emit("document-command", command);
+        }
+    });
     builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_opener::init())
         .manage(OpenedFiles::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            if let Some(window) = app.get_webview_window("main") {
+                magnify::install(window);
+            }
             // Windows and Linux pass files to open as arguments; macOS uses RunEvent::Opened below.
             let cwd = std::env::current_dir().unwrap_or_default();
             hand_over(app.handle(), file_args(std::env::args().skip(1), &cwd));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![take_opened_files])
-        .build(tauri::generate_context!())
+        .invoke_handler(tauri::generate_handler![
+            take_opened_files,
+            payto::payto_handler,
+            payto::open_payto,
+            recent::recent_items,
+            recent::remember_recent,
+            recent::forget_recent,
+            recent::reopen_recent,
+            list_folder,
+            #[cfg(target_os = "macos")]
+            picker::pick_items,
+            #[cfg(target_os = "macos")]
+            copy_png,
+            #[cfg(target_os = "macos")]
+            printing::print_pdf,
+            allow_media,
+            read_media_range,
+            thumbnail_bytes,
+            trash_file,
+            signed_update,
+            video::export_video,
+            video::video_rate,
+            read_text_preview,
+            quick_preview,
+            dismiss_preview
+        ])
+        .build(app_context())
         .expect("error while building the app")
         .run(|_app, _event| {
             #[cfg(target_os = "macos")]
@@ -80,7 +408,109 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::file_args;
+    use super::{app_context, file_args, folder_files};
+    use std::path::Path;
+
+    #[test]
+    fn native_picker_grants_selected_files_under_hidden_parents() {
+        use tauri::test::{INVOKE_KEY, get_ipc_response, mock_builder};
+        use tauri_plugin_fs::FsExt;
+        let app = mock_builder()
+            .plugin(tauri_plugin_fs::init())
+            .build(app_context())
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let read = |file: &Path| {
+            get_ipc_response(
+                &window,
+                tauri::webview::InvokeRequest {
+                    cmd: "plugin:fs|read_file".into(),
+                    callback: tauri::ipc::CallbackFn(0),
+                    error: tauri::ipc::CallbackFn(1),
+                    url: if cfg!(windows) {
+                        "http://tauri.localhost"
+                    } else {
+                        "tauri://localhost"
+                    }
+                    .parse()
+                    .unwrap(),
+                    body: tauri::ipc::InvokeBody::Json(serde_json::json!({"path":file})),
+                    headers: Default::default(),
+                    invoke_key: INVOKE_KEY.into(),
+                },
+            )
+        };
+        let scope = app.fs_scope();
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join(".t3/Beispieldaten");
+        fs::create_dir_all(dir.join("Weitere")).unwrap();
+        let nested = dir.join("Weitere/test.pdf");
+        fs::write(&nested, b"example").unwrap();
+        let file = dir.join("01 Mondsee Querformat.pdf");
+        fs::write(&file, b"example").unwrap();
+        assert!(read(&file).is_err());
+        super::allow_selection(&scope, &dir, true).unwrap();
+        assert!(scope.is_allowed(&dir));
+        assert!(read(&file).is_ok());
+        assert!(read(&nested).is_err());
+        super::allow_selection(&scope, &nested, false).unwrap();
+        assert!(read(&nested).is_ok());
+
+        // Exercise the real binary examples as well as a synthetic hidden path.
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../Beispieldaten")
+            .canonicalize()
+            .unwrap();
+        super::allow_selection(&scope, &samples, true).unwrap();
+        let paths = folder_files(&samples).unwrap();
+        for n in 1..=9 {
+            let prefix = format!("{n:02} ");
+            let file = paths
+                .iter()
+                .map(Path::new)
+                .find(|path| {
+                    path.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with(&prefix)
+                })
+                .unwrap();
+            let tauri::ipc::InvokeResponseBody::Raw(bytes) = read(file).unwrap() else {
+                panic!("expected binary file")
+            };
+            assert_eq!(bytes, fs::read(file).unwrap());
+        }
+    }
+
+    #[test]
+    fn lists_only_supported_sibling_files() {
+        let dir = std::env::temp_dir().join(format!("pdf-preview-folder-{}", std::process::id()));
+        fs::create_dir_all(dir.join("nested.png")).unwrap();
+        for file in [
+            "Photo.AVIF",
+            "02.pdf",
+            ".hidden.png",
+            "note.txt",
+            "movie.MP4",
+            "skip.xyz",
+            "nested.png/inner.jpg",
+        ] {
+            fs::write(dir.join(file), b"").unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join("Photo.AVIF"), dir.join("link.avif")).unwrap();
+        let mut files = folder_files(&dir).unwrap();
+        files.sort();
+        assert_eq!(
+            files,
+            ["02.pdf", "Photo.AVIF", "movie.MP4", "note.txt"]
+                .map(|file| dir.join(file).to_string_lossy().into_owned())
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+
     use std::fs;
 
     #[test]
@@ -89,10 +519,18 @@ mod tests {
         fs::create_dir_all(dir.join("sub")).unwrap();
         fs::write(dir.join("a.pdf"), b"%PDF").unwrap();
         fs::write(dir.join("sub/b c.pdf"), b"%PDF").unwrap();
-        let uri = tauri::Url::from_file_path(dir.join("sub/b c.pdf")).unwrap().to_string();
+        let uri = tauri::Url::from_file_path(dir.join("sub/b c.pdf"))
+            .unwrap()
+            .to_string();
 
         let found = file_args(
-            ["a.pdf".into(), uri, "--flag".into(), "missing.pdf".into(), "sub".into()],
+            [
+                "a.pdf".into(),
+                uri,
+                "--flag".into(),
+                "missing.pdf".into(),
+                "sub".into(),
+            ],
             &dir,
         );
 

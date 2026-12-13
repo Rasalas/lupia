@@ -110,9 +110,14 @@ export function pageFromRecognition(blocks: RawBlock[] | null, scale: number, si
   for (const block of blocks ?? []) {
     for (const paragraph of block.paragraphs) {
       for (const raw of paragraph.lines) {
-        if (lineConfidence(raw) < MIN_LINE_CONFIDENCE) continue
+        // Icons beside a heading can depress the score for the whole line.
+        // Rescue reliable words only when rejected neighbours explain the low
+        // score. A line the engine doubts as a whole remains noise.
+        const weak = lineConfidence(raw) < MIN_LINE_CONFIDENCE
+        if (weak && !raw.words.some(w => w.confidence < MIN_WORD_CONFIDENCE)) continue
         const words: OcrWord[] = []
         for (const w of raw.words) {
+          if (weak && (w.confidence < 80 || (w.text.match(alphanumeric)?.length ?? 0) < 3)) continue
           const word = toWord(w, raw, scale, size, rotation)
           if (!word) continue
           words.push(word)

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Called by a file manager with one selected file as an argument.
+[ "$#" -eq 1 ] && [ -f "$1" ] || exit 1
+exec pdf-preview --preview "$1"

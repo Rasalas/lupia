@@ -1,3 +1,5 @@
+import type { InvoiceFile } from './invoice'
+
 export type Rotation = 0 | 90 | 180 | 270
 
 /** Size in PDF points with the page's own /Rotate already applied. */
@@ -8,12 +10,19 @@ export interface PageSize {
 
 /** An imported file. Never mutated, so pages can reference it across undo/redo. */
 export interface Source {
+  slideFormat?: 'pptx' | 'odp'
   id: string
   name: string
   kind: 'pdf' | 'image' | 'blank'
   mime: 'application/pdf' | 'image/png' | 'image/jpeg' | null
   bytes: Uint8Array | null
   pages: PageSize[]
+  printSize?: PageSize
+  bookmarks?: Record<number, string[]>
+  invoice?: InvoiceFile
+  fingerprint?: string
+  signed?: boolean
+  highlights?: Record<number, Annotation[]>
   /** Set when a PDF holds JBIG2 images; `symbols` when they may have been coded lossily (see pdf/jbig2.ts). */
   jbig2?: 'lossless' | 'symbols'
 }
@@ -32,7 +41,8 @@ export type Point = [x: number, y: number]
  * own orientation (before the user's rotation), origin top-left.
  */
 export type Annotation =
-  | { id: string; type: 'highlight'; color: string; rects: Rect[] }
+  | ({ id: string; type: 'redact' } & Rect)
+  | { id: string; type: 'highlight'; color: string; rects: Rect[]; quote?: string; note?: string }
   | ({ id: string; type: 'rect' | 'ellipse'; color: string; width: number } & Rect)
   | { id: string; type: 'line'; color: string; width: number; arrow: boolean; p1: Point; p2: Point }
   /** `nib`: drawn with the fountain pen, its width varying along the stroke; `pressures` from a stylus, per point. */
@@ -50,6 +60,7 @@ export interface Page {
   index: number
   rotation: Rotation
   annotations?: Annotation[]
+  bookmarks?: string[]
   /**
    * The visible part of the page, in the same space as annotations (points, own /Rotate applied,
    * before the user's rotation, origin top-left). Missing means the whole page.

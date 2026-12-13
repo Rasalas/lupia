@@ -1,3 +1,4 @@
+import { MarkNote } from './MarkNote'
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   LINE_HEIGHT,
@@ -20,7 +21,7 @@ import type { Annotation, PageSize, Point, Rect, Rotation, Sources } from '../mo
 import { pageEntries } from '../pdf/forms'
 import { thumbnailUrl } from '../pdf/pdfjs'
 
-export type Tool = 'select' | 'highlight' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'ink' | 'nib' | 'text' | 'signature'
+export type Tool = 'redact' | 'select' | 'highlight' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'ink' | 'nib' | 'text' | 'signature'
 
 export interface MarkupStyle {
   color: string
@@ -72,11 +73,32 @@ type Drag = { kind: 'move' | 'resize' | 'p1' | 'p2'; start: Point; original: Ann
 
 export function AnnotationLayer({ annotations, size, rotation, scale, interaction }: Props) {
   const root = useRef<HTMLDivElement>(null)
+  const [popup,setPopup] = useState<{id:string;anchor:DOMRect}>()
+  const marked = popup && annotations.find(a=>a.id===popup.id)
   const [draft, setDraft] = useState<Annotation | null>(null)
   const [preview, setPreview] = useState<Annotation | null>(null)
   const [editing, setEditing] = useState<{ annotation: Annotation & { type: 'text' }; isNew: boolean } | null>(null)
   const tool = interaction?.tool ?? 'select'
   const drawing = interaction && tool !== 'select' && tool !== 'highlight'
+
+  // In highlighter mode text selection must pass through the SVG. Hit-test
+  // a stationary click only, before mouseup consumes a fresh selection.
+  useEffect(()=>{
+    const page = root.current?.closest('.viewer-page')
+    if (tool!=='highlight' || !page || !annotations.some(a=>a.type==='highlight')) return
+    const clicked = (event:Event) => {
+      if (!(event instanceof PointerEvent) || event.button!==0 || !getSelection()?.isCollapsed) return
+      for (const rect of root.current!.querySelectorAll('.ann-highlight rect')) {
+        const anchor = rect.getBoundingClientRect()
+        if (event.clientX<anchor.left || event.clientX>anchor.right || event.clientY<anchor.top || event.clientY>anchor.bottom) continue
+        const id = rect.closest('[data-ann]')?.getAttribute('data-ann')
+        if (id) setPopup({id,anchor})
+        return
+      }
+    }
+    page.addEventListener('pointerup',clicked)
+    return ()=>page.removeEventListener('pointerup',clicked)
+  },[tool,annotations])
 
   const pointAt = (e: { clientX: number; clientY: number }): Point => {
     const r = root.current!.getBoundingClientRect()
@@ -150,6 +172,8 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
     const pressure = pressureOf(e)
     const shape = (p: Point): Annotation => {
       switch (tool) {
+        case 'redact':
+          return { id, type: tool, ...normalize(start, p) }
         case 'rect':
         case 'ellipse':
           return { id, type: tool, color: style.color, width: style.width, ...normalize(start, p) }
@@ -180,6 +204,7 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
       },
       () => {
         setDraft(null)
+        if (current.type === 'redact' && (current.w < 1 || current.h < 1)) return
         interaction.onAdd(withMinimumSize(current))
       },
       () => setDraft(null),
@@ -196,12 +221,14 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
     track(
       e,
       (p) => {
+        if (a.type==='highlight' && result===a && Math.hypot(p[0]-drag.start[0],p[1]-drag.start[1])*scale < 4) return
         result = dragResult(drag, p)
         setPreview(result)
       },
       () => {
         setPreview(null)
         if (result !== a) interaction.onUpdate(result)
+        else if (a.type==='highlight' && e.target instanceof Element) setPopup({id:a.id,anchor:e.target.getBoundingClientRect()})
       },
       () => setPreview(null),
     )
@@ -223,6 +250,8 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
 
   const shown = annotations.map((a) => (preview?.id === a.id ? preview : a)).filter((a) => a.id !== editing?.annotation.id)
   if (draft) shown.push(draft)
+  // A redaction covers every other layer, including annotations added later.
+  shown.sort((a, b) => Number(a.type === 'redact') - Number(b.type === 'redact'))
   const selected = interaction?.selectedId ? shown.find((a) => a.id === interaction.selectedId) : undefined
   const hitWidth = 10 / scale
 
@@ -248,6 +277,8 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
         ))}
         {selected && !draft ? <Handles a={selected} scale={scale} onDrag={startDrag} /> : null}
       </svg>
+      {interaction && popup && marked?.type==='highlight' && <MarkNote anchor={popup.anchor} note={marked.note ?? ''}
+        onSave={note=>interaction.onUpdate({...marked,note})} onClose={()=>setPopup(undefined)} />}
       {editing ? <TextEditor annotation={editing.annotation} scale={scale} onDone={commitText} /> : null}
     </div>
   )
@@ -263,6 +294,8 @@ function Shape({ a }: { a: Annotation }) {
           ))}
         </g>
       )
+    case 'redact':
+      return <rect x={a.x} y={a.y} width={a.w} height={a.h} fill="black" />
     case 'rect':
       return <rect x={a.x} y={a.y} width={a.w} height={a.h} fill="none" stroke={a.color} strokeWidth={a.width} />
     case 'ellipse':
@@ -340,6 +373,7 @@ function HitArea({ a, hitWidth }: { a: Annotation; hitWidth: number }) {
       return <line x1={a.p1[0]} y1={a.p1[1]} x2={a.p2[0]} y2={a.p2[1]} {...common} strokeWidth={a.width + hitWidth} />
     case 'ink':
       return <path d={inkPath(a.paths)} {...common} strokeWidth={a.width + hitWidth} strokeLinecap="round" />
+    case 'redact':
     case 'text':
     case 'page':
     case 'image': {

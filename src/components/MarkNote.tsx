@@ -1,0 +1,55 @@
+import { useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, MessageSquare, Trash2 } from 'lucide-react'
+
+interface Props {
+  label?:string
+  onRemove?:()=>void
+  anchor: DOMRect
+  note: string
+  onSave: (note: string) => void
+  onClose: () => void
+}
+
+export function MarkNote({anchor,note,onSave,onClose,label,onRemove}: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const finish = (explicit=false) => {
+    const value = field.current!.value.trim()
+    if (value !== note || (explicit && label)) onSave(value)
+    onClose()
+  }
+  useLayoutEffect(() => {
+    const el = box.current!
+    const {width,height} = el.getBoundingClientRect()
+    el.style.left = Math.max(8,Math.min(innerWidth-width-8,anchor.left+anchor.width/2-width/2))+'px'
+    const top = anchor.bottom+8+height <= innerHeight-8 ? anchor.bottom+8 : anchor.top-height-8
+    el.style.top = Math.max(8,Math.min(innerHeight-height-8,top))+'px'
+    field.current!.focus({preventScroll:true})
+  },[anchor])
+  useLayoutEffect(() => {
+    const outside = (e:Event) => { if (!box.current?.contains(e.target as Node)) finish() }
+    document.addEventListener('pointerdown',outside,true)
+    document.addEventListener('scroll',outside,true)
+    const resize = ()=>finish()
+    window.addEventListener('resize',resize)
+    return () => {
+      document.removeEventListener('pointerdown',outside,true)
+      document.removeEventListener('scroll',outside,true)
+      window.removeEventListener('resize',resize)
+    }
+  })
+  return createPortal(<div ref={box} className="mark-note" role="dialog" aria-label="Kommentar zur Markierung"
+    onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
+      e.stopPropagation()
+      if (e.key==='Escape') onClose()
+      if (e.key==='Enter' && (e.metaKey || e.ctrlKey)) finish(true)
+    }}>
+    <header><MessageSquare size={15}/><span>{label || 'Kommentar'}</span>
+      {onRemove && <button className="tool" aria-label="Markierung entfernen" title="Entfernen" onClick={()=>{onRemove();onClose()}}><Trash2 size={15}/></button>}
+      <button className="tool" aria-label="Kommentar übernehmen" title="Übernehmen" onClick={()=>finish(true)}><Check size={17}/></button>
+    </header>
+    <textarea ref={field} rows={Math.min(8, Math.max(2, note.split('\n').reduce((n,s)=>n+Math.max(1, Math.ceil(s.length/36)),0)))}
+      aria-label="Kommentar zur Markierung" placeholder="Kommentar hinzufügen …" defaultValue={note} />
+  </div>,document.body)
+}

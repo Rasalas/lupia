@@ -2,33 +2,119 @@
 
 # Vorschau
 
-**PDFs kombinieren, Seiten sortieren und markieren – direkt im Browser, ohne Upload.**
+**Dateien ansehen, Ordner durchblättern und PDFs bearbeiten. Alles lokal, ohne Konto oder Upload.**
 
-Eine Web-App nach dem Vorbild der macOS-App Vorschau. Dateien werden ausschließlich auf deinem Gerät verarbeitet, es gibt keine Konten, kein Tracking und keinen Server, der Dokumente sieht.
+Vorschau läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
 
-**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Apps herunterladen](https://github.com/Rasalas/pdf-preview/releases/latest) · [Demo-Video (MP4)](docs/media/demo.mp4)
+**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Apps herunterladen](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
 
-![Vorschau mit einem markierten Angebot, Seitenleiste mit Miniaturen und Markierungswerkzeugen](docs/media/hero.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/dark.png">
+  <img src="docs/media/hero.png" alt="Ein Angebot in Vorschau mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
+</picture>
+
+Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
+
+## Schnellstart
+
+Öffne eine PDF mit ⌘O oder ziehe sie ins Fenster. Markiere Text und wähle direkt an der Auswahl „Hervorheben“ oder „Schwärzen“. „Bearbeiten“ öffnet die Leiste zum Zeichnen, Unterschreiben und Schwärzen. Auf kleinen Bildschirmen öffnet der Stift die Leiste. Die Prozentanzeige bündelt die Zoomstufen, „Mehr“ enthält unter anderem Drucken und Texterkennung. Über „Datei hinzufügen“ lassen sich weitere Seiten anhängen. Das Original bleibt beim Bearbeiten unverändert.
+
+### Ordner und Schnellansicht
+
+Zum Ausprobieren den Ordner [Beispieldaten](Beispieldaten) öffnen. [Hier starten](Beispieldaten/00%20Hier%20starten.md) führt durch die Beispiele. Das Haussymbol oben links bringt dich zur Startseite. Mit ⌘O oder Strg+O öffnest du eine andere Datei. Unter macOS kannst du im selben Dialog einen Ordner wählen. Für zusätzliche Seiten im aktuellen Dokument verwende **Dateien einfügen …**.
+
+Öffne in der Desktop-App ein Bild und blättere mit ← und → durch die Bilder im selben Ordner. „Alle Dateien“ schließt alle weiteren unterstützten Dateitypen ein. Links zeigt **Dateien** den Ordner mit Dateinamen und Miniaturen. **Seiten** zeigt die nummerierten Seiten des aktuellen Dokuments und die Werkzeuge zum Sortieren und Bearbeiten. In schmalen Fenstern öffnet der Knopf links oben diese Leiste. Unter macOS wählst du über „Öffnen …“ Dateien und Ordner im selben Dialog. Im Browser, unter Windows und unter Linux findest du „Ordner öffnen …“ am Pfeil neben „Öffnen …“. Ein geöffneter Ordner startet mit allen unterstützten Dateien. Unterordner werden ausgelassen. Für ein gemeinsames Dokument mehrere Bilder oder PDFs auf das leere Fenster ziehen.
+
+- Die Bildvorschau unterstützt unter anderem AVIF, HEIC, WebP, JPEG, PNG, GIF, TIFF und SVG. Die Bildbearbeitung erzeugt PDF-Kopien. Animierte Bilder werden als Standbild geöffnet.
+- Videos wie MP4, MOV und WebM sowie Audiodateien wie MP3, WAV, FLAC und M4A nutzen die verfügbaren Codecs der Webansicht und des Betriebssystems. Videos zeigen ein Standbild, Musik zeigt das eingebettete Cover, sofern vorhanden. Ohne Cover dreht sich eine Schallplatte. Der Tonarm wandert mit der Wiedergabeposition nach innen. Mit dem Lesezeichen setzt du Zeitmarken und kannst sie kommentieren. Ein Klick auf eine Marke springt dorthin. Die geöffnete Datei startet automatisch, soweit das System es erlaubt. Nach einer Pause bleiben weitere Dateien beim Blättern stumm und angehalten, bis du wieder auf Play drückst. ← und → wechseln weiter die Datei. Die Leertaste pausiert und startet. ⇧ mit ← oder → springt fünf Sekunden, Alt mit ← oder → zehn. Horizontales Wischen spult. Komma und Punkt gehen im Video ein Bild zurück oder vor. Bei variabler Bildrate sind diese Schritte Näherungen.
+- **Einfügen und Ablegen** funktioniert auch ohne Datei. Füge mit ⌘V oder Strg+V Text oder Bilder ein. Bei Text schlägt die App ein Format vor, etwa Markdown, JSON, HTML, SQL oder CSV. Die Auswahl oben ändert die Darstellung und behält den Text. In Eingabefeldern bleibt Einfügen eine normale Texteingabe. Bilder lassen sich auch als weitere Seiten an offene Dokumente anhängen.
+- **E-Mails** im Format EML oder Outlook MSG zeigen den Betreff, die Beteiligten, das Datum und den Nachrichtentext. Klicke auf den Dateinamen eines unterstützten Anhangs, um ihn direkt zu öffnen. Auch angehängte E-Mails können wieder Anhänge enthalten. Der Pfeil führt eine Ebene zurück. Ein geöffnetes PDF lässt sich separat drucken. Der Downloadknopf sichert den Anhang. Bei HTML-Mails wechselt **Lesen und markieren** zur Textansicht. HTML ist isoliert. Externe Bilder und Skripte bleiben gesperrt. Eingebettete Rasterbilder können über ihre Content-ID angezeigt werden. Die Vorschau liest Nachrichten bis 64 MiB mit Text- oder HTML-Inhalt. Reine RTF-Nachrichten und verschlüsselte Nachrichten werden nicht entschlüsselt oder konvertiert.
+- **3D-Modelle** als STL, 3MF, OBJ, PLY oder GLB lassen sich durch Ziehen drehen, mit dem Mausrad vergrößern und über die Schaltfläche unten wieder einpassen. Für Netze gibt es eine Drahtgitteransicht. Die Vorschau lädt ausschließlich eingebettete Ressourcen und öffnet Modelle bis 96 MiB. Ohne WebGL 2 können einfache Netze mit bis zu 25.000 Dreiecken angezeigt werden.
+- Markdown lässt sich formatiert oder als Quelltext lesen. Externe Bilder und Links bleiben inaktiv. Die Textvorschau liest bis zu 2 MiB. Markdown bis 262.144 Zeichen unterstützt aufklappbare YAML-Dokumentinfos und Hinweisblöcke wie `> [!important]`. Nach der Textauswahl erscheinen Kopieren, Hervorheben (H) und Notiz (N). Umschalt+N öffnet die lokal gespeicherten Markierungen und Kommentare. Große Quelltexte erscheinen abschnittsweise. Gedruckt wird der sichtbare Abschnitt.
+- CSV und TSV öffnen als sortierbare, durchsuchbare Tabelle mit automatischer Titel- und Kopfzeilenerkennung, bis zu 100 Spalten und 100 Datenzeilen pro Ansicht. Klicke auf den Spaltennamen für aufsteigende und absteigende Sortierung. Ein dritter Klick stellt die Dateireihenfolge wieder her. Über das Filtersymbol lässt sich pro Spalte ein Wert wählen. Die Suche gilt zusätzlich für alle Spalten. Das Codesymbol zeigt die ursprünglichen Daten. Eine fortlaufende erste Indexspalte ersetzt die zusätzliche Nummerierung, auch bei Lücken. Die Kopfzeilenerkennung lässt sich korrigieren.
+- JSON, XML und viele Programmiersprachen erhalten Syntaxfarben. Bis zu 1 MiB JSON wird eingerückt. In Umgebungsdateien und bei erkannten Schlüsseln wie `client_secret` werden Werte verdeckt. Ein Klick auf die Punkte zeigt den einzelnen Wert und eine Kopierfunktion. Esc verdeckt ihn wieder. Das ist eine Anzeigehilfe. Ungewöhnliche Namen und Inhalte können sichtbar bleiben. HTML öffnet in einer isolierten Vorschau mit lokalen Stilen, ohne Skripte und externe Ressourcen. Der Quelltext ist separat verfügbar.
+- Bei SQL zeigt die Vorschau erkannte `CREATE TABLE`-Definitionen, Schlüssel und bis zu 50 Beispielzeilen pro Tabelle aus einfachen `INSERT INTO … VALUES`-Anweisungen. Die ersten 16 MiB werden ausgewertet. Die Tabellen erscheinen als Reiter neben Beziehungen und Quelltext. Symbole in den Spaltenköpfen kennzeichnen Datentypen und Schlüssel. Klicke auf eine Spalte für Details und Verweise zur Zieltabelle. Das Diagramm ist auf 160 Tabellen, 4.800 Spalten und 320 Verweise begrenzt. Die Vorschau führt kein SQL aus und kann dialektspezifische Konstrukte auslassen.
+- Bearbeitungen bleiben beim Blättern pro Datei im Arbeitsspeicher. Die Dateiliste kennzeichnet Entwürfe mit „bearbeitet“. Vor dem Beenden jede bearbeitete Datei separat sichern. Die Wiederherstellung umfasst höchstens einen Entwurf. Durchblättern und automatische Texterkennung erzeugen keinen Entwurf. Die Desktop-Startseite zeigt zusätzlich bis zu sechs zuletzt geöffnete Ordner und sechs Dateien. Einzelne Einträge oder den ganzen Verlauf kannst du dort löschen.
+- Außerhalb der Medienwiedergabe schaltet die Leertaste die Fokusansicht um. Escape beendet sie. Für die Schnellansicht aus dem Dateimanager gibt es [optionale Anbindungen für Windows und Linux](integrations/README.md).
+
+### Lesen, zitieren und drucken
+
+- **Präsentieren** startet PPTX und ODP ab der sichtbaren Folie. Für PDFs und Folien gilt standardmäßig F5 ab Anfang und Umschalt+F5 ab der aktuellen Seite. Unten lassen sich automatische Wechsel nach 5, 10, 15 oder 30 Sekunden einstellen. Die Leertaste pausiert den automatischen Wechsel oder blättert im manuellen Modus vor. Esc kehrt zur zuletzt gezeigten Seite zurück. Die vereinfachte Vorschau für PPTX und ODP übernimmt Text, eingebettete PNG- und JPEG-Bilder und einfache Flächen. Layout, Schriftarten und Farben können abweichen. Animationen, Folienmaster und komplexe Diagramme fehlen.
+- Auf Bildern, PDFs, in Markdown, Text und im SQL-Diagramm mit zwei Fingern zoomen oder beim Scrollen ⌘ oder Strg gedrückt halten.
+
+- DRM-freie EPUBs öffnen im Lesemodus. Kapitelwahl, Kapitelanzahl und Schriftgröße stehen über dem Text. Die App merkt sich die Schriftgröße pro Buch, wenn die Wiederherstellung aktiv ist. Die App merkt sich die Lesestelle in EPUBs und unveränderten PDF-Seitenfolgen, wenn die Wiederherstellung aktiv ist. Die Schnellansicht schreibt keine Leseposition.
+- Über **Mehr → Bild kopieren** oder **Seite als Bild kopieren** gelangt das Bild als PNG in die Zwischenablage. Auf einer freien Stelle ein Rechteck aufziehen und ⌘C oder Strg+C drücken. Beginnt das Ziehen auf einem Wort, wird Text ausgewählt. Mit ⌥ oder Alt lässt sich auch dort ein Bildausschnitt aufziehen. Alternativ **Mehr → Bereich kopieren …** wählen. Bei der Texterkennung leuchten erkannte Wörter einmal blau auf, sofern reduzierte Bewegung ausgeschaltet ist.
+- **QR-Codes und Strichcodes** erkennt Vorschau in Bildern, PDFs und den ersten 32 eingebetteten Rasterbildern einer HTML-Datei oder E-Mail. Beim ersten Ansehen am Tag läuft eine dezente Welle über den Code, danach leuchten die Ecken kurz auf. Bei reduzierter Bewegung entfällt die Animation. Den Mauszeiger über den Code führen, um seinen Inhalt zu sehen. Ein Klick hält das Fenster zum Kopieren offen. Lange Adressen lassen sich im Hinweis scrollen und werden vollständig kopiert. HTTP- und HTTPS-Links lassen sich mit **Öffnen** im Browser aufrufen.
+- Text auswählen und **Notiz** anklicken. Ein Klick auf eine Hervorhebung in PDF, EPUB, Markdown, Text, der Mail-Leseansicht oder einer XML-Rechnung öffnet den Kommentar direkt an der Stelle. Außerhalb von PDFs bleiben Markierungen und Notizen lokal. In CSV und TSV öffnet ein Doppelklick auf eine Zelle die Notiz. Über **Markierte Zeilen** findest du sie auch nach dem Sortieren wieder. Mit dem Häkchen oder einem Klick daneben übernimmst du Änderungen, Esc verwirft sie. **Markierungen und Notizen** durchsucht Zitate und Kommentare und springt zur Seite. Mit **Übernehmen** wird eine Notiz Teil des Dokuments. Die App schreibt diese Hervorhebungen als PDF-Annotationen und liest sie aus normalen, unsignierten PDF-Kopien wieder ein. Geschwärzte Kopien enthalten keine Kommentare.
+- **⌘P oder Strg+P** bereitet die aktuelle Ansicht für den Druck vor. **⌘S oder Strg+S** sichert bei Texten, E-Mails und Modellen die Druckfassung als PDF. Die Druckvorschau zeigt alle Seiten vor der Ausgabe. Auf dem Mac öffnet „Drucken …“ dann den Systemdruckdialog direkt in der App. Windows und Linux übergeben das bestätigte PDF an den Systembetrachter. Die Originaldatei bleibt unverändert.
+- Für Text, Markdown, HTML und Mails entsteht eine A4-Fassung mit auswählbarem Text. Der Druck übernimmt die Struktur und eingebettete Bilder, vereinfacht aber komplexe HTML-Layouts. E-Mails enthalten auch den Kopf und die Namen der Anhänge. Kurze Tabellen bleiben nach Möglichkeit zusammen. Lange Tabellen wiederholen die Kopfzeile und trennen zwischen den Zeilen. Sehr hohe Zellen können über mehrere Seiten laufen. Bei CSV und TSV berücksichtigt der Druck die sortierten und gefilterten Zeilen bis zur Grenze von 90.000 Tabellenzellen, auch wenn gerade nur ein Ausschnitt sichtbar ist. Breite Tabellen werden in Gruppen von acht Spalten aufgeteilt. Die Druckgrenze für Textdateien liegt bei 2 MiB.
+- Bei EPUB wird das aktuelle Kapitel gedruckt, bei 3D die aktuelle Perspektive, bei Video ein Standbild und bei Musik das Cover oder die Titelangabe.
+- **Drucken** öffnet für Bilder das Drucklayout. Bei PDFs führt **Mehr → Drucklayout** zur selben Ansicht. Die Originalgröße richtet sich nach den Maßangaben der Datei. Ohne Maßangabe schätzt die App mit 96 dpi und begrenzt die lange Seite auf 14,8 cm. Die blaue Randhilfe erscheint nur in der Vorschau. Für genaue Maße die Breite in Zentimetern einstellen und in der Systemdruckansicht 100 % wählen. Für mehrere Bilder alle gewünschten Dateien zusammen öffnen. Papierformat, Ausrichtung, Bilder pro Blatt, Ränder und Schnittmarken lassen sich vor dem Druck einstellen. Das Drucklayout ist eine bildbasierte Kopie.
+- Die Desktop-App kann Dateien nach einer Rückfrage in den Papierkorb verschieben. Bearbeitete Dateien bleiben geschützt. Für **Video bearbeiten** benötigt sie lokal FFmpeg und FFprobe mit H.264-Encoder. Das Ergebnis ist eine neue MP4. Abdeckungen sind ortsfest und gelten für die gesamte Laufzeit. Die Tonspur lässt sich beibehalten, stummschalten oder durch eine Mikrofonaufnahme bis 16 MiB ersetzen.
+
+### Digitale Signaturen
+
+**Mehr → Digitale Signaturen** erstellt mit einem eigenen PKCS#12-Zertifikat samt privatem Schlüssel eine signierte PDF-Kopie. Sichtbar gezeichnete Unterschriften sind davon unabhängig. Die Prüfung umfasst die signierten Daten und erkennt spätere Änderungen. Sie prüft weder die Vertrauenskette noch Sperrstatus, Identität oder Zeitstempel. Bei einer unveränderten signierten PDF ohne Exportoptionen bleibt der ursprüngliche Inhalt erhalten.
+
+### XRechnung, ZUGFeRD und Factur-X
+
+Bei separaten Rechnungsdateien in UBL und CII erscheint zuerst eine lesbare Rechnung. **XML-Quelltext** zeigt den Originaltext. Das Rechnungssymbol öffnet die Seitenleiste zum Prüfen und Sichern der XML. Die Textvorschau erfasst XML-Dateien bis 2 MiB.
+
+Für EUR-Rechnungen mit eindeutigem Überweisungskonto und positivem Zahlbetrag erscheint ein lokal erzeugter SEPA-QR-Code. Er enthält den offenen Betrag, den Zahlungsempfänger, die IBAN und die Zahlungsreferenz oder Rechnungsnummer. Klicke auf den Code für eine größere Ansicht und einzeln kopierbare Zahlungsdaten. Ist eine App für [payto](https://www.rfc-editor.org/rfc/rfc8905.html) registriert, zeigt die Desktop-Vorschau bei unstrukturiertem Verwendungszweck deren Namen an. Erst ein Klick auf „In … öffnen“ übergibt die Zahlungsdaten. Prüfe vorher, ob du der genannten App vertraust. Die App startet keine Überweisung. Vor der Freigabe in der Banking-App mit der Rechnung abgleichen. Die App prüft die IBAN-Prüfsumme, kann die Identität des Kontoinhabers aber nicht bestätigen. Das Beispiel 18b verwendet fiktive Kontodaten und dient nur zur Anzeige. [Testfall für den Import in einer anderen App](docs/payto-iban.md)
+
+Öffne die PDF wie jede andere Datei. Bei einer erkannten E-Rechnung zeigt **Rechnungsdaten** neben der Seite die Angaben aus der eingebetteten XML. Je nach Profil sind Rechnungsnummer, Datum, Verkäufer, Käufer, Positionen, Beträge und Zahlungsdaten enthalten. **XML sichern** speichert die eingebettete Datei unverändert auf deinem Gerät. Vergleiche die Angaben mit der sichtbaren PDF. Die App prüft weder die Übereinstimmung noch die formale Gültigkeit.
+
+- Die App liest eingebettete CII-Rechnungen und ältere ZUGFeRD-1.0-Dokumente. Unterstützt sind UTF-8-XML-Dateien bis 8 MiB, unkomprimiert oder mit Flate-Komprimierung. Unlesbare Standardanhänge und mehrere erkannte Rechnungsdateien führen zu einem Hinweis.
+- Bei einer vollständigen, unveränderten Rechnung speichert die App die eingelesenen PDF-Bytes mit XML, Metadaten und Anhängen. Bei verschlüsselten Eingaben ist dies die beim Öffnen entschlüsselte Fassung. Die automatische OCR verändert diese Kopie nicht.
+- Bearbeitete, geteilte, zusammengefügte, komprimierte oder neu verschlüsselte Kopien werden als normale PDF ohne Rechnungs-XML exportiert. Das Original für die Buchhaltung aufbewahren. Sobald es eine Schwärzung gibt, blendet die App die Rechnungsdaten aus und übernimmt keine Anhänge in die Ausgabe. Die lokale Wiederherstellung kann weiterhin das Original samt XML enthalten.
+- Das Erstellen neuer ZUGFeRD-Rechnungen und die Validierung gegen XSD, Schematron oder PDF/A sind hier nicht enthalten.
+
+### Exportieren und schützen
+
+- Unter **Sichern** (⇧⌘S) alle Seiten, die aktuelle Auswahl oder einen Bereich wie `1–3, 5, 8` angeben. Die Reihenfolge gilt für die gemeinsame PDF. Einzel-PDFs und mehrere PNGs werden in einem ZIP mit den ursprünglichen Seitennummern gespeichert. Eine einzelne PNG-Datei lässt sich direkt sichern.
+- **Mit Passwort schützen** verschlüsselt jede exportierte PDF lokal mit AES-256. Das Passwort gilt für diesen Export. Das ZIP selbst und die Dateinamen bleiben lesbar. PNG unterstützt keinen Passwortschutz. Über „Passwort erzeugen“ lässt sich ein zufälliges Passwort erstellen. Vor dem Sichern im Passwortmanager ablegen und zur Bestätigung erneut einfügen. Apple Vorschau kann Passwörter mit Umlauten oder anderen Nicht-ASCII-Zeichen ablehnen.
+- Zum **Schwärzen** Text auswählen oder mit „Schwärzen“ einen Bereich aufziehen. Mit Esc zurück zur Auswahl wechseln, um die Bereiche zu verschieben, zu skalieren oder zu löschen. Jede sichtbare Kopie derselben Information einzeln markieren.
+- **Text außerhalb der Schwärzungen behalten** ist beim Sichern einer PDF voreingestellt. Die App erstellt aus der vorhandenen Textebene eine neue, ohne die Texterkennung erneut auszuführen. Bei eingebettetem PDF-Text entfallen berührte Zeichen, bei der lokalen Texterkennung ganze berührte Wörter. Bei ungewöhnlichen Schriftarten können Zeichen fehlen. Eine verschobene oder ungenaue Textebene kann sensible Angaben außerhalb der markierten Fläche enthalten. Vor der Weitergabe die Kopie prüfen, auch mit Suche und Kopieren. Im Zweifel die Option unter „Sichern“ ausschalten. Dann enthält die Kopie nur Bilder.
+- Sobald das Dokument eine Schwärzung enthält, rendert die App alle ausgegebenen Seiten neu und überschreibt die markierten Pixel. Auch beim Aufteilen und Exportieren einer Auswahl werden keine ursprünglichen PDF-Objekte, Lesezeichen, interaktiven Felder oder Dateianhänge übernommen. Druck und PNG bleiben reine Bildausgaben. Die Auflösung beträgt bis zu 216 dpi, mit Komprimierung bis zu 144 dpi. Eine normale Form oder ein Beschnitt hat diese Wirkung nicht.
+- Die **Arbeitskopie** enthält weiterhin den ungeschwärzten Inhalt. Die lokale Wiederherstellung ist standardmäßig aktiv. Unter **Über und Datenschutz** lässt sie sich abschalten. Dabei wird die gespeicherte Sitzung gelöscht. Separat gespeicherte Unterschriften bleiben erhalten.
 
 ## Was die App kann
 
-- **Zusammenstellen:** PDFs und Bilder (JPEG, PNG, TIFF, HEIC, WebP, GIF, BMP, AVIF, SVG) hineinziehen, gezielt zwischen zwei Seiten einfügen, Seiten per Drag & Drop umsortieren, drehen, duplizieren, löschen und leere Seiten einfügen. Neben einer Miniatur erscheinen Drehen, „Mehr“ und Löschen, zwischen zwei Miniaturen ein „+“ zum Einfügen, unten in der Seitenleiste der Knopf „Hinzufügen“ für Dateien oder eine leere Seite. **Bilder auf ein Blatt:** Ein Bild aus der Seitenleiste auf ein anderes ziehen legt beide neben- oder untereinander auf ein neues A4-Blatt, ohne dass sie sich überdecken; weitere Bilder auf das Blatt ziehen ordnet alle neu an, und wo man loslässt, bestimmt die Reihenfolge (mit ⌥ bleibt das gezogene Bild als Kopie in der Liste). Auf einer PDF-Seite bleibt eine gezogene Seite dort liegen, wo man sie loslässt, etwa als Stempel. Aufgelegte Seiten lassen sich anklicken, verschieben und an der Ecke skalieren. Ohne Ziehen geht es über das Seitenmenü: „Auf ein A4-Blatt legen“ (auch für ein einzelnes Bild, das man verkleinern möchte), „Mit nächster Seite auf ein A4-Blatt legen“ oder bei mehreren ausgewählten Seiten etwa „Seiten 1 und 2 auf ein A4-Blatt legen“.
+- **Zusammenstellen:** PDFs und Bilder (JPEG, PNG, TIFF, HEIC, WebP, GIF, BMP, AVIF, SVG) hineinziehen, gezielt zwischen zwei Seiten einfügen, Seiten per Drag & Drop umsortieren, drehen, duplizieren, löschen und leere Seiten einfügen. Neben einer Miniatur erscheinen Drehen, „Mehr“ und Löschen, zwischen zwei Miniaturen ein „+“ zum Einfügen, unten in der Seitenleiste „Datei hinzufügen“. Bei mehreren ausgewählten Seiten erscheint dort „Auswahl sichern“. **Bilder auf ein Blatt:** Ein Bild aus der Seitenleiste auf ein anderes ziehen legt beide neben- oder untereinander auf ein neues A4-Blatt, ohne dass sie sich überdecken; weitere Bilder auf das Blatt ziehen ordnet alle neu an, und wo man loslässt, bestimmt die Reihenfolge (mit ⌥ bleibt das gezogene Bild als Kopie in der Liste). Auf einer PDF-Seite bleibt eine gezogene Seite dort liegen, wo man sie loslässt, etwa als Stempel. Aufgelegte Seiten lassen sich anklicken, verschieben und an der Ecke skalieren. Ohne Ziehen geht es über das Seitenmenü: „Auf ein A4-Blatt legen“ (auch für ein einzelnes Bild, das man verkleinern möchte), „Mit nächster Seite auf ein A4-Blatt legen“ oder bei mehreren ausgewählten Seiten etwa „Seiten 1 und 2 auf ein A4-Blatt legen“.
 - **Beschneiden:** Seiten auf einen Ausschnitt zuschneiden, etwa den Tisch um ein fotografiertes Dokument oder breite Scanränder. „Beschneiden …“ im Seitenmenü oder ⌘K, Rahmen ziehen, mit ↩ übernehmen. Mit mehreren ausgewählten Seiten gilt derselbe Ausschnitt für alle; Widerrufen und Zurücksetzen gehen jederzeit.
 - **Bilder:** Mehrseitige TIFF-Scans (Fax- und Scanner-Kompression) werden zu einer Seite je Blatt, die Auflösung bestimmt die Seitengröße, ein 300-dpi-Scan wird also A4. iPhone-Fotos (HEIC) öffnen auch in Chrome und Firefox. Die Drehung aus den Fotodaten (EXIF) gilt in der Vorschau und im gesicherten PDF gleich, JPEGs bleiben dabei unverändert.
 - **Markieren:** Text hervorheben, frei zeichnen, mit dem Füller schreiben (dünn bei schnellen Strichen, mit Stift nach Druck), Rechtecke, Ovale, Linien, Pfeile, Textfelder und die eigene Unterschrift. Alles lässt sich verschieben, skalieren und umfärben. Unterschriften schreibt man in Schwarz, Dunkelblau oder Königsblau, nimmt sie als Datei in einen anderen Browser mit oder importiert sie aus einem Scan oder Foto (PNG, JPEG), wobei das Papier durchsichtig wird. Auf Tablet und Smartphone zeichnet beim Markieren ein Finger, zwei Finger verschieben und zoomen; nach dem ersten Strich mit einem Stift verschiebt auch ein Finger nur.
-- **Lesen:** Text auswählen und kopieren, im ganzen Dokument suchen, Treffer pro Seite in der Seitenleiste. Passwortgeschützte PDFs öffnen nach Eingabe des Passworts.
+- **Lesen:** Text auswählen und kopieren, im ganzen Dokument auch über Schriftwechsel hinweg suchen, Treffer pro Seite in der Seitenleiste. Die Ansicht „Ganze Seite“ passt die Darstellung an Breite und Höhe an. In der Desktop-Seitenleiste eine Seitenzahl eingeben oder über das Lesezeichensymbol zu einem Kapitel springen. Eigene Lesezeichen hinzufügen und löschen. Interne PDF-Lesezeichen werden als flache Liste in Seitenreihenfolge übernommen und beim Sichern den neuen Seiten zugeordnet. Passwortgeschützte PDFs öffnen nach Eingabe des Passworts.
 - **Texterkennung:** Scans und Fotos ohne Textebene lesbar machen, auf Deutsch und Englisch, ganz auf dem Gerät. Am Computer beginnt sie nach dem Öffnen von selbst mit den Seiten ohne Text, im Hintergrund und jederzeit abzubrechen. Auf dem Smartphone startet sie erst auf Wunsch, um Daten und Akku zu schonen: „Text erkennen …“ steht im Seitenmenü, im Menü „Mehr“ und als Hinweis in der Suche. Erkannter Text lässt sich auswählen, kopieren, hervorheben und durchsuchen und steht unsichtbar im gesicherten PDF, das so auch in anderen Programmen durchsuchbar ist.
 - **Ausfüllen:** Formulare direkt in der App ausfüllen: Textfelder (auch mehrzeilig und als Kästchenreihe), Ankreuzfelder, Optionen, Auswahllisten. Ein Feld, das auf mehreren Seiten vorkommt, zeigt überall denselben Wert. Eingaben überstehen ein Neuladen und stehen beim Sichern und Drucken im PDF.
-- **Sichern:** als neues PDF oder nur die ausgewählten Seiten, außerdem Drucken. Originalseiten bleiben unverändert erhalten, Text bleibt durchsuchbar. „Kleiner sichern“ rechnet Fotos und Scans auf etwa 150 dpi herunter und komprimiert sie neu, damit das PDF durch Upload-Formulare und Mailserver passt; Text, Schriften und Vektorgrafiken bleiben unangetastet. Enthält ein PDF Scans im Format JBIG2, das manche Programme und Portale ablehnen, schreibt „Ohne JBIG2 sichern“ sie Bildpunkt für Bildpunkt in ein Format um, das jedes Programm liest. Wurde der Scan mit Mustererkennung komprimiert, weist die App vorher darauf hin, dass dabei schon beim Scannen Zeichen vertauscht worden sein können.
+- **Sichern:** als neues PDF oder nur die ausgewählten Seiten, außerdem Drucken. Ohne Schwärzungen bleiben Originalseiten und durchsuchbarer Text erhalten. „Bilder komprimieren“ rechnet Fotos und Scans auf etwa 150 dpi herunter und komprimiert sie neu, damit das PDF durch Upload-Formulare und Mailserver passt; Text, Schriften und Vektorgrafiken bleiben unangetastet. Enthält ein PDF Scans im Format JBIG2, das manche Programme und Portale ablehnen, schreibt „Ohne JBIG2 sichern“ sie Bildpunkt für Bildpunkt in ein Format um, das jedes Programm liest. Wurde der Scan mit Mustererkennung komprimiert, weist die App vorher darauf hin, dass dabei schon beim Scannen Zeichen vertauscht worden sein können.
 - **Sicher arbeiten:** Widerrufen für jeden Schritt, und nach einem versehentlichen Neuladen lässt sich das Dokument wiederherstellen.
 
-![Kurze Vorführung: Dateien ablegen, Seiten umsortieren, markieren, unterschreiben, suchen und sichern](docs/media/demo.gif)
+## Einblicke
 
-| Seiten umsortieren | Suchen | Dunkles Erscheinungsbild |
-| --- | --- | --- |
-| ![Zwei ausgewählte Seiten werden in der Seitenleiste verschoben](docs/media/reorder.png) | ![Suchtreffer im Dokument und in der Seitenleiste](docs/media/search.png) | ![Die App im dunklen Modus](docs/media/dark.png) |
+Öffne den Ordner [Beispieldaten](Beispieldaten) und blättere mit ← und → durch die Dateien. Ein Klick auf eine Aufnahme öffnet sie in voller Größe.
 
-Auf dem Smartphone ordnet die App Werkzeuge in Reichweite des Daumens an: Seitenaktionen unten, Markieren als eigener Modus, die Seitenübersicht als Raster mit Auswahlmodus.
+| Startseite | Bilder im Ordner durchblättern |
+| --- | --- |
+| [![Startseite mit dem Vorschau-Symbol und den Aktionen Öffnen und Leeres Dokument](docs/media/start.png)](docs/media/start.png) | [![Mondsee bei Nacht und Dateiliste in der dunklen Ansicht](docs/media/folder.png)](docs/media/folder.png) |
+| **E-Mail mit Anhang lesen** | **Adresse im QR-Code prüfen** |
+| [![Einladung mit eingebettetem Bild im Dunkelmodus](docs/media/mail.png)](docs/media/mail.png) | [![QR-Code mit eingeblendeter Zieladresse und Aktionen zum Kopieren und Öffnen](docs/media/code.png)](docs/media/code.png) |
+| **Markdown lesen** | **CSV nach Temperatur sortieren** |
+| [![Beobachtungsbuch mit Zeitplan, Treffpunkt und Tipp](docs/media/markdown.png)](docs/media/markdown.png) | [![Messwerte mit Datum, Standort, Temperatur und Bewölkung](docs/media/table.png)](docs/media/table.png) |
+| **Aufnahme abspielen** | **3D-Modell betrachten** |
+| [![Musikplayer mit Schallplatte und Tonarm](docs/media/audio.png)](docs/media/audio.png) | [![Mehrfarbiges Kristallmodell im 3MF-Format](docs/media/model.png)](docs/media/model.png) |
+
+### PDFs bearbeiten
+
+![Dateien ablegen, Seiten umsortieren, markieren, unterschreiben, suchen und sichern](docs/media/demo.gif)
+
+| Seiten umsortieren | Im Dokument suchen |
+| --- | --- |
+| [![Zwei ausgewählte Seiten und die Einfügemarke in der Seitenleiste](docs/media/reorder.png)](docs/media/reorder.png) | [![Suchtreffer im Dokument und in der Seitenleiste](docs/media/search.png)](docs/media/search.png) |
+
+### Auf dem Smartphone
+
+„Mehr“ öffnet die Seitenaktionen. Beim Markieren oder bei einer Seitenauswahl erscheinen passende Werkzeuge am unteren Rand.
 
 <p>
   <img src="docs/media/phone-markup.png" width="260" alt="Smartphone: hervorgehobener Text, Markierungswerkzeuge am unteren Rand">
@@ -37,20 +123,29 @@ Auf dem Smartphone ordnet die App Werkzeuge in Reichweite des Daumens an: Seiten
 
 ## Desktop-Apps
 
-Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/pdf-preview/releases/latest). Sie funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
+Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/pdf-preview/releases/latest). Unter macOS stehen die Befehle auch in der Menüleiste unter „Ablage“, „Darstellung“ und „Werkzeuge“. Die Apps funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
 
 Die Apps sind noch nicht signiert. Unter macOS beim ersten Start in *Systemeinstellungen → Datenschutz & Sicherheit* „Dennoch öffnen“ wählen, unter Windows bei SmartScreen „Weitere Informationen → Trotzdem ausführen“.
 
+**Info → Nach Updates suchen** prüft auf Wunsch die neuesten GitHub-Releases. Builds ohne hinterlegten öffentlichen Update-Schlüssel bieten den manuellen Download an. Bei signierten Updatepaketen kann die Desktop-App das Paket nach Bestätigung installieren.
+
 ## Datenschutz
 
-Öffnen, Bearbeiten und Sichern passieren vollständig im Browser; Dateien werden nirgends hochgeladen. Das zuletzt bearbeitete Dokument samt erkanntem Text und gezeichnete Unterschriften liegen nur lokal im Browser (IndexedDB bzw. `localStorage`) und lassen sich dort jederzeit verwerfen. Auch die Texterkennung läuft auf dem Gerät: Programm und Sprachdaten (rund 7 MB, erst geladen, wenn die App zum ersten Mal einen Scan liest) kommen von derselben Adresse wie die App, nicht von Dritten, und liegen in den Desktop-Apps gleich bei. Passwörter für geschützte PDFs werden nur zum Entschlüsseln im Browser verwendet und nicht gespeichert; das Dokument selbst liegt danach wie jedes andere unverschlüsselt in der lokalen Sitzung. Beim Aufruf der Seite verarbeitet allein der jeweilige Hoster technisch notwendige Daten; die App nennt ihn unter „Über und Datenschutz“.
+Nur die manuell gestartete Updatesuche kontaktiert GitHub für Versionsinformationen. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Vorschau lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
+
+Öffnen, Bearbeiten und Sichern passieren vollständig im Browser; Dateien werden nirgends hochgeladen. Das zuletzt bearbeitete Dokument samt erkanntem Text und gezeichnete Unterschriften liegen nur lokal im Browser (IndexedDB bzw. `localStorage`) und lassen sich dort jederzeit verwerfen. Auch die Texterkennung läuft auf dem Gerät: Programm und Sprachdaten (rund 7 MB, erst geladen, wenn die App zum ersten Mal einen Scan liest) kommen von derselben Adresse wie die App, nicht von Dritten, und liegen in den Desktop-Apps gleich bei. Passwörter werden nur zum Entschlüsseln oder Verschlüsseln verwendet und von der App nicht gespeichert. Bei aktiver Wiederherstellung liegt das Original unverschlüsselt in der lokalen Sitzung. Beim Aufruf der Seite verarbeitet allein der jeweilige Hoster technisch notwendige Daten; die App nennt ihn unter „Über und Datenschutz“.
 
 ## Tastenkürzel
 
+Unter **Info → Tastenkürzel** lassen sich Werkzeugkürzel und weitere Befehle ändern. Standardmäßig aktiviert H den Textmarker, N öffnet eine Notiz zur Auswahl, ⇧N zeigt die Übersicht und ⇧⌘C startet die Bereichsauswahl. Unter Windows und Linux ersetzt Strg die Befehlstaste.
+
 | Kürzel | Aktion |
 | --- | --- |
-| ⌘O | Dateien einfügen |
+| ⌘O | Andere Datei oder auf macOS auch einen Ordner öffnen |
+| ← / → | Vorherige oder nächste Datei im Ordner |
+| Leertaste | Fokusansicht ein- oder ausblenden |
 | ⌘S | Als PDF sichern |
+| ⇧⌘S | Exportformat, Seitenbereich und Passwort wählen |
 | ⌘P | Drucken |
 | ⌘F | Suchen |
 | ⌘G / ⇧⌘G, ↩ / ⇧↩ | Nächster / vorheriger Treffer |
@@ -76,16 +171,16 @@ Aktuelle Versionen von Chrome, Edge, Firefox und Safari (macOS und iPadOS). Gete
 
 ## Bekannte Grenzen
 
-- Geschützte PDFs werden beim Import entschlüsselt (RC4 40/128 Bit, AES-128, AES-256). Mit Öffnen-Passwort fragt die App danach; PDFs, die nur Einschränkungen wie „Drucken verboten“ tragen, öffnen ohne Abfrage. Die Einschränkungen gelten in der App nicht, und gesicherte Kopien sind weder passwortgeschützt noch eingeschränkt. Mit Zertifikat oder DRM geschützte PDFs lassen sich nicht öffnen.
-- Die Suche findet keine Begriffe, die in der PDF auf zwei Textstücke verteilt sind (bei erkanntem Text: auf zwei Zeilen); Scans ohne Textebene sind erst nach der Texterkennung durchsuchbar.
+- Geschützte PDFs werden beim Import entschlüsselt (RC4 40/128 Bit, AES-128, AES-256). Mit Öffnen-Passwort fragt die App danach; PDFs, die nur Einschränkungen wie „Drucken verboten“ tragen, öffnen ohne Abfrage. Gesicherte Kopien übernehmen weder das alte Passwort noch Nutzungseinschränkungen. Beim Export lässt sich ein neues Passwort setzen. Mit Zertifikat oder DRM geschützte PDFs lassen sich nicht öffnen.
+- Die Suche arbeitet zeilenweise. Scans ohne Textebene sind erst nach der Texterkennung durchsuchbar.
 - Texterkennung: Gelesen wird gedruckter Text in Deutsch und Englisch, keine Handschrift. Die Seite wird so gelesen, wie sie angezeigt wird; seitlich eingescannte Seiten also vorher aufrichten, sonst bleibt die Seite ohne Text. Eine A4-Seite braucht wenige Sekunden. Saubere Scans und Fotos werden nahezu fehlerfrei gelesen, bei Schatten, Unschärfe und schrägem Winkel fehlen einzelne Umlaute und Wörter.
 - Erkannter Text gehört zur Seite des Originals, Kopien einer Seite teilen ihn. Er lässt sich nicht bearbeiten und nicht mit „Widerrufen“ zurücknehmen. Beim Sichern fehlt erkannter Text außerhalb des Beschnitts, und Zeichen außerhalb des westeuropäischen Zeichensatzes werden durch „?“ ersetzt.
-- Markierungen werden beim Sichern fest in den Seiteninhalt geschrieben und sind danach in anderen Programmen nicht mehr einzeln bearbeitbar.
+- Zeichnungen, Formen und sichtbare Unterschriften werden fest in die Seite geschrieben. Hervorhebungen mit ausgewähltem Text bleiben in normalen PDF-Kopien als Annotationen erhalten.
 - Animierte GIF- und WebP-Dateien zeigen nur das erste Bild. Bilder, die erst umgewandelt werden müssen (alles außer JPEG und PNG), werden ab etwa 16 Megapixeln verkleinert; BigTIFF und TIFF mit seltener Kompression werden abgelehnt.
 - Textfelder und Formulareingaben nutzen Helvetica; Zeichen außerhalb des westeuropäischen Zeichensatzes werden beim Sichern durch „?“ ersetzt.
 - Formulare: Unterstützt sind PDF-Formulare nach AcroForm. XFA-Formulare, JavaScript in PDFs (Berechnungen, Prüfungen) und Signaturfelder fehlen. Gefüllt wird nur, solange kein Markierungswerkzeug aktiv ist. Beim Sichern und Drucken werden die Eingaben fest in die Seiten geschrieben, das Formular lässt sich danach nicht mehr ausfüllen. Kennwortfelder bleiben leer. „Widerrufen“ der App nimmt Eingaben nicht zurück (im Feld gilt das Widerrufen des Browsers), und die Suche findet sie nicht.
-- Beschneiden blendet nur aus: Die gesicherte Datei behält Inhalt und Text außerhalb des Ausschnitts, und andere Programme können den Rand wieder aufdecken. Wer etwas unlesbar machen muss, kann es so nicht schwärzen. In der App findet die Suche auch Text außerhalb des Ausschnitts (der Treffer ist dann nicht zu sehen), und beim Ziehen über mehrere Zeilen landet verdeckter Text zwischen Anfang und Ende in der Auswahl. „Kleiner sichern“ rechnet Bilder nach der ganzen Seite, nicht nach dem Ausschnitt, damit der sichtbare Teil nicht unschärfer wird.
-- „Kleiner sichern“ fasst nur Bilder an (JPEG sowie Flate in RGB oder Grau) und ersetzt sie nur, wenn das Ergebnis spürbar kleiner ist. Bilder in CMYK, Indexed, JBIG2, CCITT oder JPEG 2000 und Bilder mit Farbschlüsselmaske bleiben unverändert. Das Ergebnis hängt vom Browser ab, weil jeder JPEGs anders schreibt; Safari vor 16.4 rechnet nur JPEG-Bilder neu.
+- Beschneiden blendet nur aus: Die gesicherte Datei behält Inhalt und Text außerhalb des Ausschnitts, und andere Programme können den Rand wieder aufdecken. Wer etwas unlesbar machen muss, kann es so nicht schwärzen. In der App findet die Suche auch Text außerhalb des Ausschnitts (der Treffer ist dann nicht zu sehen), und beim Ziehen über mehrere Zeilen landet verdeckter Text zwischen Anfang und Ende in der Auswahl. „Bilder komprimieren“ rechnet Bilder nach der ganzen Seite, nicht nach dem Ausschnitt, damit der sichtbare Teil nicht unschärfer wird.
+- „Bilder komprimieren“ fasst nur Bilder an (JPEG sowie Flate in RGB oder Grau) und ersetzt sie nur, wenn das Ergebnis spürbar kleiner ist. Bilder in CMYK, Indexed, JBIG2, CCITT oder JPEG 2000 und Bilder mit Farbschlüsselmaske bleiben unverändert. Das Ergebnis hängt vom Browser ab, weil jeder JPEGs anders schreibt; Safari vor 16.4 rechnet nur JPEG-Bilder neu.
 
 ## Entwicklung
 
@@ -94,14 +189,24 @@ npm install
 npm run dev     # Entwicklungsserver
 npm test        # Tests
 npm run build   # statische Seite in dist/
+node scripts/test-moved-highlight.mjs # Zitat und Notiz nach dem Verschieben
+node scripts/test-reading.mjs # Verschachtelte Anhänge, Notizen, Zoom und lange QR-Links
+node scripts/test-workspace.mjs # Beispieldateien, Kopieren, OCR, Folien, Notizen und Medien
+node scripts/test-preview.mjs # Ordner, Medien, Textansichten und Desktop-Integration
+node scripts/test-actions.mjs # Werkzeuge und Signaturen mit OpenSSL und pdfsig
+node scripts/test-formats.mjs # Modelle, Mails, Einfügen und Druck mit pdftotext und pdfimages
+node scripts/test-export.mjs  # Export in Chromium und WebKit prüfen (nach dem Build, mit pdftotext aus Poppler)
+node scripts/test-invoice.mjs # ZUGFeRD in Chromium und WebKit prüfen (nach dem Build)
 npm run media   # Screenshots und Demo-Video in docs/media neu erzeugen
 npm run tauri dev     # Desktop-App im Entwicklungsmodus (braucht Rust)
 npm run tauri build   # Desktop-App für das aktuelle System bauen
 ```
 
-`npm run media` baut die App, spielt mit erfundenen Beispieldokumenten einen festen Ablauf in Chromium durch und legt Screenshots, `demo.mp4` und `demo.gif` ab (Video nur mit installiertem `ffmpeg`; `-- --no-video` überspringt es). Dasselbe läuft per Knopfdruck auf GitHub unter *Actions → Bilder und Video → Run workflow* und öffnet einen Pull Request mit den neuen Bildern.
+`npm run media` baut die App, öffnet fiktive Dokumente und ausgewählte [Beispieldaten](Beispieldaten) in Chromium und legt Screenshots, `demo.mp4` und `demo.gif` ab (Video nur mit installiertem `ffmpeg`; `-- --no-video` überspringt es). Dasselbe läuft per Knopfdruck auf GitHub unter *Actions → Bilder und Video → Run workflow* und öffnet einen Pull Request mit den neuen Bildern.
 
 ## Veröffentlichung
+
+Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
 
 Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
 
@@ -115,4 +220,4 @@ Die Builds unterscheiden sich nur in den Angaben zu Hoster, Datenschutz und Impr
 
 ## Lizenz
 
-[MIT](LICENSE) © Torben Buck. Verwendet [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT), [UTIF.js](https://github.com/photopea/UTIF.js) (MIT) und, nur zum Entsperren geschützter PDFs, [qpdf](https://qpdf.sourceforge.io/) (Apache 2.0) als WebAssembly über [@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC). Für HEIC-Fotos in Browsern ohne eigene Unterstützung dient [libheif](https://github.com/strukturag/libheif) mit libde265 (LGPL-3.0, verpackt in [libheif-js](https://github.com/catdad-experiments/libheif-js)). Es liegt unverändert als eigene Datei im Ordner `heif/` der App, wird nur bei Bedarf geladen und lässt sich dort durch eine andere Version ersetzen; der Lizenztext liegt daneben. Für die Texterkennung dient [tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0) mit [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0) als WebAssembly über tesseract.js-core, das auch Leptonica (BSD) sowie libpng, libjpeg, libtiff, giflib und zlib (alle freizügig lizenziert) enthält, dazu die Sprachdaten [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache 2.0). Engine und Sprachdaten liegen unverändert im Ordner `ocr/` der App, die Lizenztexte daneben.
+[MIT](LICENSE) © Torben Buck. Verwendet [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT), [PDFium](https://pdfium.googlesource.com/pdfium/) über [@embedpdf/pdfium](https://github.com/embedpdf/embed-pdf-viewer) (BSD und MIT) für Zeichenpositionen, [UTIF.js](https://github.com/photopea/UTIF.js) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT) für ZIP-Dateien und [qpdf](https://qpdf.sourceforge.io/) (Apache 2.0) als WebAssembly über [@neslinesli93/qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC). Für HEIC-Fotos in Browsern ohne eigene Unterstützung dient [libheif](https://github.com/strukturag/libheif) mit libde265 (LGPL-3.0, verpackt in [libheif-js](https://github.com/catdad-experiments/libheif-js)). Es liegt unverändert als eigene Datei im Ordner `heif/` der App, wird nur bei Bedarf geladen und lässt sich dort durch eine andere Version ersetzen; der Lizenztext liegt daneben. Für die Texterkennung dient [tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0) mit [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0) als WebAssembly über tesseract.js-core, das auch Leptonica (BSD) sowie libpng, libjpeg, libtiff, giflib und zlib (alle freizügig lizenziert) enthält, dazu die Sprachdaten [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache 2.0). Engine und Sprachdaten liegen unverändert im Ordner `ocr/` der App, die Lizenztexte daneben.

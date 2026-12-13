@@ -1,3 +1,4 @@
+import { fileType } from '../model/folder'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
 import { PasswordError, UnsupportedEncryptionError, decryptPdf } from './decrypt'
@@ -14,33 +15,28 @@ export interface ImportOptions {
   notify?: (text: string) => void
 }
 
-export const ACCEPT = 'application/pdf,.pdf,image/*,.heic,.heif,.tif,.tiff,.svg'
-
-// Some systems hand over files without a MIME type, so the extension counts too.
-const IMAGE_TYPES: Record<string, string> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  webp: 'image/webp',
-  gif: 'image/gif',
-  bmp: 'image/bmp',
-  avif: 'image/avif',
-  heic: 'image/heic',
-  heif: 'image/heif',
-  tif: 'image/tiff',
-  tiff: 'image/tiff',
-  svg: 'image/svg+xml',
-}
+export const ACCEPT = 'application/pdf,.pdf,image/*,.avif,.webp,.heic,.heif,.tif,.tiff,.svg,.jfif,.jpe'
 
 /** Most files make one source, a TIFF one per page, and a skipped password-protected PDF none. */
 export async function importFile(file: File, options: ImportOptions = {}): Promise<Source[]> {
-  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
-  if (file.type === 'application/pdf' || ext === 'pdf') {
+  if (/\.(pptx|odp)$/i.test(file.name)) {
+    try {
+      const pdf = await (await import('./slides')).slidesPdf(file)
+      const doc = await importPdf(pdf,options)
+      options.notify?.('Vereinfachte Folienvorschau. Layout und Schriftarten können abweichen. Animationen entfallen.')
+      return doc ? [{...doc, slideFormat:/\.odp$/i.test(file.name)?'odp':'pptx'}] : []
+    } catch (e) {
+      if (e instanceof ImportError) throw e
+      throw new ImportError('Die Präsentation konnte nicht gelesen werden.')
+    }
+  }
+  const byName = fileType(file.name)
+  if (file.type === 'application/pdf' || byName === 'application/pdf') {
     const source = await importPdf(file, options)
     return source ? [source] : []
   }
-  const type = file.type.startsWith('image/') ? file.type : IMAGE_TYPES[ext]
-  if (type) return importImage(file, type)
+  const type = file.type.startsWith('image/') ? file.type : byName
+  if (type.startsWith('image/')) return importImage(file, type)
   if (file.size === 0 && !file.type) throw new ImportError(`„${file.name}“ ist ein Ordner oder leer. Bitte die Dateien darin auswählen.`)
   throw new ImportError(`„${file.name}“ ist weder ein PDF noch ein Bild.`)
 }
@@ -54,7 +50,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
   const { loadForExport, isEncryptedError } = await import('./export')
   let parsed
   try {
-    parsed = await loadForExport(id, bytes)
+    parsed = await loadForExport(bytes)
   } catch (e) {
     if (!isEncryptedError(e)) throw unreadable(file)
     // From here on the source holds the decrypted bytes, so everything else works as for any PDF.
@@ -62,10 +58,32 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
     if (!plain) return null
     bytes = plain
     try {
-      parsed = await loadForExport(id, bytes)
+      parsed = await loadForExport(bytes)
     } catch {
       throw unreadable(file)
     }
+  }
+  const { PDFDict, PDFName } = await import('pdf-lib')
+  const signed = parsed.context.enumerateIndirectObjects().some(([, obj]) => obj instanceof PDFDict && obj.has(PDFName.of('ByteRange')))
+  const { readInvoice } = await import('./invoice')
+  let invoice
+  try {
+    invoice = readInvoice(parsed)
+  } catch {
+    // Malformed PDF attachment dictionaries must not block opening the pages.
+  }
+  let highlights
+  if (!signed && !invoice && parsed.getPages().some((page) => page.node.Annots()?.size())) {
+    try {
+      const { takeHighlights } = await import('./highlights')
+      const original = bytes
+      const working = await (await import('pdf-lib')).PDFDocument.load(original, { updateMetadata: false })
+      const extracted = takeHighlights(working)
+      if (extracted) {
+        bytes = await working.save()
+        highlights = extracted
+      }
+    } catch { /* Leave unfamiliar annotations untouched. */ }
   }
   let doc
   try {
@@ -79,9 +97,11 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
     pages.push({ width, height })
   }
   if (pages.length === 0) throw new ImportError(`„${file.name}“ enthält keine Seiten.`)
+  const { readBookmarks } = await import('./bookmarks')
+  const bookmarks = await readBookmarks(doc).catch(() => undefined)
   const { detectJbig2 } = await import('./jbig2')
   const jbig2 = detectJbig2(parsed.getPages()) ?? undefined
-  return { id, name: file.name, kind: 'pdf', mime: 'application/pdf', bytes, pages, ...(jbig2 && { jbig2 }) }
+  return { id, name: file.name, kind: 'pdf', mime: 'application/pdf', bytes, pages, bookmarks, invoice, signed, highlights, fingerprint: doc.fingerprints[0] + '-' + bytes.length, ...(jbig2 && { jbig2 }) }
 }
 
 /** Returns the unencrypted bytes, or null when the user skips the file. */
@@ -93,7 +113,7 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, notify }: Im
       const plain = await decryptPdf(bytes, password)
       notify?.(
         password
-          ? `„${file.name}“ ist entsperrt. Gesicherte Kopien sind nicht mehr passwortgeschützt.`
+          ? `„${file.name}“ ist entsperrt. Für eine geschützte Kopie unter „Sichern“ ein neues Passwort festlegen.`
           : `„${file.name}“ hat Nutzungsbeschränkungen, etwa gegen Drucken. Gesicherte Kopien enthalten sie nicht mehr.`,
       )
       return plain

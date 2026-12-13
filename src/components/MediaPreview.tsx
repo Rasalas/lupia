@@ -1,0 +1,100 @@
+import { Playback, toggle, usePlayback } from './Playback'
+import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
+import { Film } from 'lucide-react'
+import { VideoEditor } from './VideoEditor'
+import { mediaSource, pathOf } from '../desktop'
+import { previewType } from '../model/folder'
+import { RecordGroove } from './RecordGroove'
+
+interface Props {
+  file: File
+  // Only the main player receives a pause preference. Thumbnails never play.
+  remember?:boolean
+  paused?: RefObject<boolean>
+}
+
+export function MediaPreview({ file, paused, remember=false }: Props) {
+  const video = previewType(file.name).startsWith('video/')
+  const [bytes,setBytes] = useState(file.size)
+  const [url, setUrl] = useState('')
+  const [info, setInfo] = useState<{ cover?: string; title?: string; artist?: string }>({})
+  const [error, setError] = useState(false)
+  const path = pathOf(file)
+  const [editing, setEditing] = useState(false)
+  const editingPause = useRef(false)
+  const player = useRef<HTMLMediaElement>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    let src = ''
+    let cover: string | undefined
+    const source = video || paused || path ? mediaSource(file) : Promise.resolve({ url: '', size: file.size })
+    void source.then(({ url, size }) => {
+      if (signal.aborted) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        return
+      }
+      src = url
+      setBytes(size)
+      setUrl(url)
+      if (!video) {
+        void import('../model/audio').then(({ audioInfo }) => audioInfo(file, size, signal))
+          .then(({ art, title, artist }) => {
+            if (signal.aborted) return
+            cover = art && URL.createObjectURL(art)
+            setInfo({ cover, title, artist })
+          }).catch(() => { /* Missing or malformed tags do not prevent playback. */ })
+      }
+    }).catch(() => { if (!signal.aborted) setError(true) })
+    return () => {
+      controller.abort()
+      if (src.startsWith('blob:')) URL.revokeObjectURL(src)
+      if (cover) URL.revokeObjectURL(cover)
+    }
+  }, [file, video, paused, path])
+
+  useEffect(() => {
+    const el = player.current
+    if (!el || !paused || paused.current) return
+    // A browser may require a click before playing audible media.
+    void el.play().catch(() => { /* Keep native controls available if autoplay is blocked. */ })
+  }, [url, paused])
+
+  usePlayback(player,paused ? url : '',path)
+  const artwork = info.cover
+    ? <img alt="" draggable={false} src={info.cover} onError={() => setInfo({ ...info, cover: undefined })} />
+    : paused ? <RecordGroove player={player}/> : <span className="record" aria-hidden="true"><i/></span>
+  if (!paused) {
+    if (!video) return artwork
+    if (!url || error) return <Film size={22} />
+    return <video tabIndex={-1} muted playsInline preload="metadata" src={url} onLoadedMetadata={(e) => {
+      const el = e.currentTarget
+      if (Number.isFinite(el.duration)) el.currentTime = Math.min(1, el.duration / 10)
+    }} onError={() => setError(true)} />
+  }
+  if (error) return <p className="preview-message" role="alert">Wiedergabe nicht möglich. Die Datei ist beschädigt oder der benötigte Codec fehlt auf diesem Gerät.</p>
+  if (!url) return <p className="preview-message">Wird geladen …</p>
+  const props = {
+    src: url, controls: false, preload: 'auto',
+    onPlay: () => { paused.current = false },
+    onPause: ({ currentTarget: el }: SyntheticEvent<HTMLMediaElement>) => {
+      if (editingPause.current) { editingPause.current = false; return }
+      if (el.isConnected && !el.ended && !el.error) paused.current = true
+    },
+    onError: () => setError(true),
+  }
+  return <div className="media-preview">
+    {video && path && <button className="button edit-video" onClick={() => {
+      editingPause.current = !!player.current && !player.current.paused
+      player.current?.pause()
+      setEditing(true)
+    }}>Video bearbeiten</button>}
+    {editing && path && <VideoEditor url={url} path={path} close={() => setEditing(false)} />}
+    {video ? <video playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} /> : <>
+      {artwork}
+      <div className="track-info"><strong>{info.title || file.name}</strong>{info.artist && <span>{info.artist}</span>}</div>
+      <audio tabIndex={-1} ref={(el) => { player.current = el }} {...props} />
+    </>}
+    <Playback identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
+  </div>
+}
