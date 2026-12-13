@@ -1,3 +1,4 @@
+import { fromCache } from './cache'
 import { toReadingRect, type OcrPage } from '../model/ocr'
 import { rotatedSize } from '../model/pages'
 import type { PageSize, Rotation } from '../model/types'
@@ -47,7 +48,7 @@ export function inkMask(source: HTMLCanvasElement, page: OcrPage, size: PageSize
 
 export function shimmerWhenVisible(root: HTMLElement, box: HTMLElement, source: HTMLCanvasElement,
   page: OcrPage, size: PageSize, rotation: Rotation, seen: () => void) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (fromCache(page) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     seen()
     return
   }

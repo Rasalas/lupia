@@ -27,4 +27,5 @@ jobs:
         run: |
           node scripts/test-interface.mjs
           node scripts/test-beta.mjs
+          node scripts/test-scan.mjs
           node scripts/test-print.mjs

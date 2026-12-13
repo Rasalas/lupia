@@ -39,6 +39,7 @@ import { displayedSize } from './model/crop'
 import { pageNumbers } from './model/pages'
 import { SignatureFileError, exportSignatures, importSignatures } from './model/signatures'
 import type { Page, Point, Rect } from './model/types'
+import { recognitionCache } from './ocr/cache'
 import { isScan } from './ocr/scans'
 import { useRecognition, type Task } from './ocr/useRecognition'
 import { directFormat, diskMatches, originalFormat, saveName } from './model/save'
@@ -189,7 +190,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 7000)
   }, [])
 
-  const { recognise, stop, status: readStatus, running: reading } = useRecognition({ sources: state.sources, ocr: state.ocr, dispatch, toast })
+  const { recognise, stop, recognized, dismissRecognition, status: readStatus, running: reading } = useRecognition({ sources: state.sources, ocr: state.ocr, dispatch, toast })
 
   useEffect(() => {
     const previous = state.sources
@@ -206,6 +207,21 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }, [task, reading])
   const recogniseRef = useRef(recognise)
   recogniseRef.current = recognise
+
+  // Restore immediately, even when automatic recognition is delayed or off.
+  useEffect(() => {
+    let active = true
+    const missing = pages.filter(p => !latest.current.ocr[p.sourceId]?.[p.index])
+    void recognitionCache.restore(missing, state.sources).then(results => {
+      if (!active) return
+      for (const [sourceId, byPage] of Object.entries(results)) {
+        for (const [index, page] of Object.entries(byPage)) {
+          dispatch({ type: 'ocr', sourceId, index: Number(index), page })
+        }
+      }
+    })
+    return () => { active = false }
+  }, [pages, state.sources])
 
   // Scans get their text as soon as they are open; on phones only when asked, for data and battery.
   // Each page and turn is tried once, so a cancelled run does not start again by itself.
@@ -719,6 +735,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     localStorage.setItem('recovery', enabled ? 'on' : 'off')
     setRecovery(enabled)
     if (!enabled) {
+      recognitionCache.clear()
       setSessions([])
       setPersisting(true)
       void saveSessions([]).catch(()=>toast(tr("Entwürfe konnten nicht gelöscht werden.")))
@@ -947,11 +964,26 @@ export default function App({ quick = false }: { quick?: boolean }) {
     { label: tr("Datei öffnen …"), icon: 'file', shortcut: `${MOD}O`, run: () => openFiles(0) },
     { label: tr("Ordner öffnen …"), icon: 'open', run: openFolder },
   ]
+  const searchable = !redacted && !reading && pages.some(p => (p.correctedText ?? state.ocr[p.sourceId]?.[p.index])?.lines.length)
+    && pages.every(p => {
+      const s = state.sources[p.sourceId]
+      return !s.signed && !s.encrypted && !s.invoice && !s.slideFormat && !s.copyOnly
+    })
+  const saveSearchable = () => {
+    dismissRecognition()
+    void exportPdf(pages, tr(" – durchsuchbar"), {}, {
+      format: 'pdf', numbers: pages.map((_, i) => i + 1), compress: false, keepText: true,
+    })
+  }
+  const searchableItem: MenuItem[] = searchable ? [
+    { label: tr("Durchsuchbare PDF sichern …"), icon: 'scanText', run: saveSearchable },
+  ] : []
   const saveMenu = (): MenuItem[] => [
+    ...(inPlace ? searchableItem : []),
     { label:tr("Kopie sichern …"), icon:'duplicate', shortcut:'⇧'+MOD+'S', run:() => setExportMode('pdf') },
     ...(count && count < pages.length ? [{ label:tr("Auswahl sichern …"), icon:'export' as const, run:() => setExportMode('selection') }] : []),
     'separator',
-    ...(inPlace !== 'pdf' ? [{label:tr("Als PDF sichern …"), icon:'blank' as const, run:() => void exportPdf(pages,'',{}, {format:'pdf',numbers:[1],compress:false})}] : []),
+    ...(inPlace !== 'pdf' && !searchable ? [{label:tr("Als PDF sichern …"), icon:'blank' as const, run:() => void exportPdf(pages,'',{}, {format:'pdf',numbers:pages.map((_,i)=>i+1),compress:false})}] : []),
     {label:inPlace === 'pdf' ? tr("Mit Passwort schützen …") : tr("Als geschützte PDF sichern …"), icon:'shield', run:() => setExportMode('protect')},
     ...(pages.length > 1 ? [{label:tr("Einzel-PDFs sichern …"),icon:'split' as const,run:() => setExportMode('split')}] : []),
   ]
@@ -1034,6 +1066,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const documentActions = (): MenuItem[] => [
     paletteItem,
     {label:tr("Dokumente vergleichen …"),icon:'duplicate',run:()=>setComparing(true)},
+    ...(inPlace ? [] : searchableItem),
     ...(readText && !redacted ? [{label:tr("Erkannten Text korrigieren …"), icon:'scanText' as const,run:()=>setCorrecting(true)}] : []),
     ...(source?.kind==='image' ? [{label:tr("Bild anpassen …"),icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}] : []),
     { label:tr("Von Anfang an präsentieren"), icon:'fitPage', shortcut:shortcutLabel(bindings.present), run:()=>setPresenting(0) },
@@ -1989,6 +2022,15 @@ export default function App({ quick = false }: { quick?: boolean }) {
           onClose={() => setMenu(null)} /> : null}
 
       <div className="toasts" aria-live="polite">
+        {!!recognized && searchable && !task && !quick && (
+          <div className="toast is-note ocr-notice">
+            <div>
+              <span>{recognized === 1 ? tr("Text auf einer Seite erkannt") : tr("Text auf {0} Seiten erkannt", recognized)}</span>
+              <button className="toast-action" onClick={saveSearchable}>{tr("Durchsuchbare PDF sichern …")}</button>
+            </div>
+            <button aria-label={tr("Schließen")} onClick={dismissRecognition}><Icon name="close" width={14} height={14}/></button>
+          </div>
+        )}
         {toasts.map((t) => (
           <div key={t.id} className={`toast${t.note ? ' is-note' : ''}`}>
             <span>{t.text}</span>

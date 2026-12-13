@@ -1,4 +1,8 @@
 {
+  " – durchsuchbar": " – searchable",
+  "Durchsuchbare PDF sichern …": "Save searchable PDF …",
+  "Text auf einer Seite erkannt": "Text recognized on one page",
+  "Text auf {0} Seiten erkannt": "Text recognized on {0} pages",
   "Strg+": "Ctrl+",
   "Entwürfe konnten nicht geladen werden. Bitte sichere Änderungen manuell.": "Could not load drafts. Please save your changes manually.",
   "Entwürfe konnten nicht gespeichert werden. Bitte sichere Änderungen manuell.": "Could not save drafts. Please save your changes manually.",

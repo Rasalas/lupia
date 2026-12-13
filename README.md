@@ -6,7 +6,7 @@
 
 PDF Preview läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
 
-**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Beta herunterladen](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.3) · [Stabile Version](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
+**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Beta herunterladen](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.4) · [Stabile Version](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/dark.png">
@@ -15,9 +15,10 @@ PDF Preview läuft im Browser und als Desktop-App für macOS, Windows und Linux.
 
 Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
 
-## Öffentliche Testversion 0.5.0-beta.3
+## Öffentliche Testversion 0.5.0-beta.4
 
 - **Sprache und Darstellung** lassen sich unabhängig vom System wählen. Die App ist auf Deutsch und Englisch verfügbar und folgt auf Wunsch dem hellen oder dunklen Systemdesign.
+- **Durchsuchbare PDF sichern** legt nach der Texterkennung eine Kopie mit Textebene an. Beim erneuten Öffnen im selben Fenster verwendet die App die letzten Ergebnisse für unveränderte Scans und Bilder wieder. Der Zwischenspeicher hält bis zu 128 Seiten im Arbeitsspeicher, schließt verschlüsselte PDFs aus und wird beim Schließen des Fensters geleert.
 - **Befehl suchen** mit ⌘⇧P oder Strg+Umschalt+P. Suche beispielsweise nach „vergleichen“, öffne eine zweite PDF und wechsle zwischen der Gegenüberstellung und einer Ansicht der Bildunterschiede. Der Vergleich ordnet Seiten anhand ihrer Nummer zu.
 - **Erkannten Text korrigieren** bearbeitet einzelne erkannte Wörter. Die Korrektur lässt sich widerrufen und mit dem durchsuchbaren PDF sichern. Sie ändert keine gedruckten Buchstaben im Bild.
 - **Druckvorschau** mit fortlaufenden Seiten, Rändern, Papierformaten und auswählbaren Mailanhängen. Für die vollständige, unveränderte ZUGFeRD-Rechnung bleibt bei Originalpapier auch in der gesicherten PDF-Kopie die eingebettete XML erhalten.
@@ -150,7 +151,7 @@ Für EUR-Rechnungen mit eindeutigem Überweisungskonto und positivem Zahlbetrag 
 
 ## Desktop-Apps
 
-[Öffentliche Testversion](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.3)
+[Öffentliche Testversion](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.4)
 
 Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/pdf-preview/releases/latest). Unter macOS stehen die Befehle auch in der Menüleiste unter „Ablage“, „Darstellung“ und „Werkzeuge“. Die Apps funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
 
@@ -240,7 +241,7 @@ npm run tauri build   # Desktop-App für das aktuelle System bauen
 
 Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Beta-Tags wie `v0.5.0-beta.3` stellt der Desktop-Workflow die Installationspakete sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen als Vorabversion veröffentlicht. Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Beta-Tags wie `v0.5.0-beta.4` stellt der Desktop-Workflow die Installationspakete sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen als Vorabversion veröffentlicht. Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 

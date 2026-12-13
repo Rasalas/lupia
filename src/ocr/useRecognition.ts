@@ -1,8 +1,9 @@
 import { tr } from '../locale'
-import { useCallback, useRef, useState, type Dispatch } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react'
 import type { OcrResults } from '../model/ocr'
 import type { Page, Sources } from '../model/types'
 import type { Action } from '../state'
+import { recognitionCache } from './cache'
 import { planRecognition } from './scans'
 
 export interface Task {
@@ -22,7 +23,7 @@ const pagesWord = (n: number) => (n === 1 ? tr("Seite") : tr("Seiten"))
 
 /**
  * Reads the text of pages, one run at a time, with its own status beside the app's task so that
- * saving or printing can go on meanwhile. Automatic runs stay quiet unless something fails.
+ * saving or printing can go on meanwhile. Only fresh recognition offers a searchable copy.
  */
 export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
   const running = useRef(false)
@@ -30,6 +31,12 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
   const [status, setStatus] = useState<Task | null>(null)
   // Also covers checking the pages first, before any status shows.
   const [busy, setBusy] = useState(false)
+  const [recognized, setRecognized] = useState(0)
+  useEffect(() => {
+    if (!recognized) return
+    const timer = setTimeout(() => setRecognized(0), 9000)
+    return () => clearTimeout(timer)
+  }, [recognized])
 
   const recognise = useCallback(
     async (pages: Page[], auto = false) => {
@@ -37,6 +44,7 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
       running.current = true
       const token = generation.current
       const stale = () => token !== generation.current
+      setRecognized(0)
       setBusy(true)
       // Checking a long document for text takes a moment; the status only shows if it does.
       const checking = auto ? undefined : setTimeout(() => !stale() && setStatus({ label: tr("Seiten werden geprüft"), progress: null }), 250)
@@ -47,7 +55,8 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
           if (!auto) toast(pages.length === 1 ? tr("Diese Seite hat schon Text oder ist leer.") : tr("Die Seiten haben schon Text oder sind leer."), true)
           return
         }
-        await run(jobs, auto, { dispatch, setStatus, toast, stale })
+        const count = await run(jobs, auto, { dispatch, setStatus, toast, stale })
+        if (count && !stale()) setRecognized(count)
       } finally {
         running.current = false
         setBusy(false)
@@ -57,7 +66,8 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
     [sources, ocr, dispatch, toast],
   )
 
-  return { recognise, status, running: busy, stop: () => { generation.current++; setStatus(null) } }
+  return { recognise, status, running: busy, recognized, dismissRecognition: () => setRecognized(0),
+    stop: () => { generation.current++; setStatus(null); setRecognized(0) } }
 }
 
 interface RunDeps extends Pick<Deps, 'dispatch' | 'toast'> {
@@ -87,6 +97,12 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
   setStatus({ label: tr("Texterkennung wird vorbereitet"), progress: null, cancel })
   try {
     const { recognizePages } = await import('./recognize')
+    const keys = new Map<typeof jobs[number], string>()
+    for (const job of jobs) {
+      if (stale() || cancelled) return
+      const key = await recognitionCache.key(job)
+      if (key) keys.set(job, key)
+    }
     if (stale() || cancelled) return
     const outcome = await recognizePages(jobs, {
       cancelled: () => cancelled || stale(),
@@ -95,8 +111,11 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
         if (!cancelled) show(0)
       },
       progress: (fraction) => !cancelled && show(fraction),
-      page: ({ source, index }, page) => {
+      page: (job, page) => {
         if (stale()) return
+        const { source, index } = job
+        const key = keys.get(job)
+        if (key && source.bytes) recognitionCache.put(key, page, source.bytes.length)
         if (page.lines.length) withText++
         else empty++
         dispatch({ type: 'ocr', sourceId: source.id, index, page })
@@ -106,8 +125,7 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
     if (outcome.failed.length) {
       toast(outcome.failed.length === 1 ? tr("Auf einer Seite ist die Texterkennung fehlgeschlagen.") : tr("Auf {0} Seiten ist die Texterkennung fehlgeschlagen.", outcome.failed.length))
     }
-    // Nobody asked for an automatic run, so only failures are worth a word.
-    if (auto) return
+    if (auto) return !cancelled && !outcome.failed.length ? withText : 0
     if (outcome.cancelled) {
       toast(withText ? tr("Abgebrochen. Text auf {0} von {1} {2} erkannt.", withText, jobs.length, pagesWord(jobs.length)) : tr("Abgebrochen."), true)
     } else if (withText) {
