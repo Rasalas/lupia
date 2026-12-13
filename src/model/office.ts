@@ -79,6 +79,7 @@ export async function inspectDocument(file:File):Promise<DocumentView> {
     const strings=files['xl/sharedStrings.xml'] ? elements(xml(files['xl/sharedStrings.xml']),'si').map(el=>el.textContent??'') : []
     const links=new Map(elements(xml(files['xl/_rels/workbook.xml.rels']),'Relationship').map(el=>[attr(el,'Id'),attr(el,'Target')]))
     for (const sheet of elements(xml(files['xl/workbook.xml']),'sheet')) {
+      if (['hidden','veryHidden'].includes(attr(sheet,'state'))) continue
       const target=links.get(attr(sheet,'id'))||''
       const path=target.startsWith('/')?target.slice(1):'xl/'+target
       if (!files[path]) continue
@@ -100,7 +101,12 @@ export async function inspectDocument(file:File):Promise<DocumentView> {
       finish(rows,attr(sheet,'name'))
     }
   } else {
-    for(const table of elements(xml(files['content.xml']),'table')) {
+    const doc=xml(files['content.xml'])
+    const hiddenStyles=new Set(elements(doc,'table-properties')
+      .filter(el=>['false','0'].includes(attr(el,'display')) && el.parentElement)
+      .map(el=>attr(el.parentElement!,'name')))
+    for(const table of elements(doc,'table')) {
+      if (hiddenStyles.has(attr(table,'style-name')) || ['false','0'].includes(attr(table,'display'))) continue
       const rows:string[][]=[]
       for(const r of elements(table,'table-row')) {
         const row:string[]=[]

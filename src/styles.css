@@ -2106,3 +2106,15 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .compare .difference > div { grid-area:1/1; background:white; }
 .compare .difference > div+div { mix-blend-mode:difference; }
 .compare footer { justify-content:center; }
+
+.settings .type-search {
+  width:100%; padding:8px 10px; margin:4px 0 12px; font:inherit; color:inherit;
+  background:var(--field); border:1px solid var(--hairline); border-radius:var(--control-radius);
+}
+.settings .type-row {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  padding:10px 0; gap:6px; border-top:1px solid var(--hairline); overflow-wrap:anywhere;
+}
+.settings .type-row small { display:block; font-size:12px; color:var(--text-2); }
+.settings .type-row > span { display:flex; gap:6px; align-items:center; color:var(--accent-strong); }
+.settings #panel-types [role=alert] { color:var(--danger); }

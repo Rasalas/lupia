@@ -1,3 +1,5 @@
+import {unzipSync,zipSync,strFromU8,strToU8} from 'fflate'
+import {execFileSync} from 'node:child_process'
 import {chromium,webkit} from 'playwright'
 import {readFileSync,readdirSync} from 'node:fs'
 import {resolve} from 'node:path'
@@ -46,6 +48,12 @@ for(const engine of [chromium,webkit]) {
       await settings.waitFor({state:'detached'})
       await page.getByRole('button',{name:open,exact:true}).waitFor()
     }
+    const exportText=async label=>{
+      await page.getByLabel('Mehr',{exact:true}).click()
+      const [file]=await Promise.all([page.waitForEvent('download'),page.getByRole('menuitem',{name:label}).click()])
+      assert.match(file.suggestedFilename(),/\.pdf$/)
+      return execFileSync('pdftotext',['-layout',await file.path(),'-'],{encoding:'utf8'})
+    }
     await open('06')
     const word=page.locator('.ocr-layer span').first()
     await word.waitFor({timeout:45000})
@@ -65,12 +73,34 @@ for(const engine of [chromium,webkit]) {
     for (const [id,label] of [['60','Abend am Mondsee'],['61','Abend am Mondsee'],['64','Mondsee/62 Abendmessung.xlsx'],['65','Steg Nord'],['66','lea@example.org']]){
       await open(id)
       await page.locator('article').getByText(label,{exact:false}).first().waitFor()
+      if (id==='60'||id==='61') assert.match(await exportText('Text als PDF sichern'),/Abend am Mondsee/)
     }
     for(const id of ['62','63']){
       await open(id)
       await page.locator('td').getByText('leicht bewölkt',{exact:true}).first().waitFor()
       await page.getByLabel('Tabellenblatt').selectOption({label:'Im Wald'})
       await page.locator('td').getByText('Lichtung',{exact:true}).first().waitFor()
+      const single=await exportText('Tabellenblatt als PDF sichern')
+      assert.match(single,/Lichtung/)
+      assert.doesNotMatch(single,/leicht bewölkt/)
+      const all=await exportText('Alle sichtbaren Blätter als PDF sichern')
+      assert.match(all,/leicht bewölkt.*\f.*Im Wald.*Lichtung/s)
+
+      // An export of the whole workbook must respect hidden sheets.
+      const archive=unzipSync(readFileSync(path(id)))
+      const xlsx=id==='62'
+      const key=xlsx?'xl/workbook.xml':'content.xml'
+      const xml=strFromU8(archive[key])
+      archive[key]=strToU8(xlsx ? xml.replace('state="visible"','state="veryHidden"') :
+        xml.replace('table:name="Am Steg"','table:name="Am Steg" table:display="false"'))
+      await page.goto('http://localhost/')
+      await page.locator('input[type=file]').first().setInputFiles({
+        name:xlsx?'hidden.xlsx':'hidden.ods', mimeType:'application/octet-stream', buffer:Buffer.from(zipSync(archive)),
+      })
+      await page.locator('td').getByText('Lichtung',{exact:true}).first().waitFor()
+      const visible=await exportText('Alle sichtbaren Blätter als PDF sichern')
+      assert.match(visible,/Lichtung/)
+      assert.doesNotMatch(visible,/leicht bewölkt|Am Steg/)
     }
     await open('01')
     await page.locator('.viewer-page:not(.is-loading)').first().waitFor()

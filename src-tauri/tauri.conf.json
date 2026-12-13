@@ -74,7 +74,8 @@
       {"ext": ["txt", "log", "env", "ini", "conf", "toml", "yaml", "yml", "js", "jsx", "mjs", "cjs", "ts", "tsx", "css", "py", "rs", "sh", "bash", "go", "java", "sql", "html", "htm", "jsonc", "c", "h", "cpp", "hpp", "cs", "swift", "php", "rb", "kt", "dart"], "mimeType": "text/plain", "contentTypes": ["public.plain-text"], "role": "Viewer", "rank": "Alternate"},
       {"ext": ["json"], "mimeType": "application/json", "contentTypes": ["public.json"], "role": "Viewer", "rank": "Alternate"},
       {"ext": ["xml"], "mimeType": "application/xml", "contentTypes": ["public.xml"], "role": "Viewer", "rank": "Alternate"},
-      {"ext": ["csv", "tsv"], "mimeType": "text/csv", "contentTypes": ["public.comma-separated-values-text"], "role": "Viewer", "rank": "Alternate"}
+      {"ext": ["tsv"], "mimeType": "text/tab-separated-values", "contentTypes": ["public.tab-separated-values-text"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["csv"], "mimeType": "text/csv", "contentTypes": ["public.comma-separated-values-text"], "role": "Viewer", "rank": "Alternate"}
     ],
     "macOS": { "minimumSystemVersion": "11.0" }
   }

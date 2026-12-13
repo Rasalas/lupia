@@ -688,7 +688,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     dispatch({ type: 'place', ids: selection.has(dragged) ? state.selection : [dragged], target, at, copy })
 
   const print = () => void outputPrint()
-  const outputPrint = async (save = false) => {
+  const outputPrint = async (save = false, allSheets = false) => {
     if ((!pages.length && !preview) || task || previewError) return
     const title = preview?.name.replace(/\.[^.]+$/, '') || state.title || tr("Dokument")
     const current = preview ? 1 : Math.max(1,currentIndex+1)
@@ -697,18 +697,20 @@ export default function App({ quick = false }: { quick?: boolean }) {
       setProof({photos:true,title,current,selected,pages,sources:state.sources,fields:state.fields})
       return
     }
-    setTask({ label: tr("Druck wird vorbereitet"), progress: null })
+    setTask({ label: save ? tr("PDF wird erstellt") : tr("Druck wird vorbereitet"), progress: null })
     try {
       const original=preview ? undefined : originalInvoice(pages,state.sources,state.fields)
-      const bytes = preview ? await (await import('./pdf/preview-print')).previewPdf(preview)
+      const bytes = preview ? await (await import('./pdf/preview-print')).previewPdf(preview, allSheets)
         : original ?? await (await import('./pdf/export')).buildPdf(pages, state.sources, title, undefined, { fields: state.fields, ocr: state.ocr })
-      if (save) return void await download(bytes, title + tr(" – Druck.pdf"))
+      if (save) return void await download(bytes, title + '.pdf', 'application/pdf', true)
       const document = await (await import('pdf-lib')).PDFDocument.load(bytes)
       const attachments = preview ? openMessages.get(preview)?.attachments ?? [] : []
       setProof({photos:false,title,current,selected,document,bytes,attachments,originalInvoice:!!original,invoice:!preview && containsInvoice(pages,state.sources)})
     } catch (e) {
+      if (e instanceof CopyNameTaken) return toast(tr("Diese Datei gibt es schon. Wähle für die Kopie einen neuen Namen."))
       console.error(e)
-      toast(e instanceof Error && ['PreviewPrintError','UnsupportedGlyph'].includes(e.name) ? e.message : tr("Der Druck konnte nicht vorbereitet werden."))
+      const message = save ? tr("PDF konnte nicht gesichert werden.") : tr("Der Druck konnte nicht vorbereitet werden.")
+      toast(e instanceof Error && ['PreviewPrintError','UnsupportedGlyph'].includes(e.name) ? e.message : message)
     } finally { setTask(null) }
   }
 
@@ -1079,7 +1081,23 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const settingsItem: MenuItem = { label: tr("Einstellungen …"), icon: 'settings', shortcut: shortcutLabel(bindings.settings), run: openSettings }
   const previewMenu = (): MenuItem[] => {
     const actions = fileActions(folder?.current, true)
-    return [paletteItem,...actions,'separator',settingsItem]
+    const items: MenuItem[] = [paletteItem]
+    if (preview && !previewError) {
+      const type = previewType(preview.name)
+      const sheets = /\.(xlsx|ods)$/i.test(preview.name)
+      const label = sheets ? tr("Tabellenblatt als PDF sichern …")
+        : /\.(docx|odt)$/i.test(preview.name) ? tr("Text als PDF sichern …")
+        : type === 'application/epub+zip' ? tr("Kapitel als PDF sichern …")
+        : type === 'application/zip' ? tr("Dateiliste als PDF sichern …")
+        : type.startsWith('video/') ? tr("Aktuelles Bild als PDF sichern …")
+        : type.startsWith('model/') ? tr("Ansicht als PDF sichern …")
+        : tr("Als PDF sichern …")
+      if (!type.startsWith('audio/')) {
+        items.push({label, icon:'export', shortcut:MOD+'S', disabled:!!task, run:()=>void outputPrint(true)})
+        if (sheets) items.push({label:tr("Alle sichtbaren Blätter als PDF sichern …"), icon:'export', disabled:!!task, run:()=>void outputPrint(true,true)})
+      }
+    }
+    return [...items,...actions,'separator',settingsItem]
   }
   const documentMenu = (): MenuItem[] => [
     ...documentActions(),

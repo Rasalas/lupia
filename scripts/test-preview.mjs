@@ -103,6 +103,7 @@ for (const engine of [chromium, webkit]) {
     assert.ok(bounds.y<=20 && page.viewportSize().width-bounds.x-bounds.width<=20)
     await gear.click()
     await page.getByRole('dialog',{name:'Einstellungen'}).waitFor()
+    assert.equal(await page.locator('#tab-types').count(),0)
     await page.keyboard.press('Escape')
     await page.getByText('Leeres Dokument', { exact: true }).click()
     await page.locator('.viewer-page').waitFor()
@@ -364,6 +365,11 @@ for (const engine of [chromium, webkit]) {
         convertFileSrc: (path) => URL.createObjectURL(path.endsWith('.mp4') ? new Blob([movie], { type: 'video/mp4' }) : new Blob([song], { type: 'audio/mpeg' })),
         invoke: async (name, args, ipc) => {
           switch (name) {
+            case 'default_apps': return {mode:'types',list:[
+              {extensions:['pdf'],current:window.assoc?'Lupia':'Preview',active:window.assoc==='pdf'},
+              {extensions:['png'],current:'Photos',active:false},
+            ]}
+            case 'make_default': window.assoc=args.extension; return
             case 'set_interface': return
             case 'replace_document': {
               const {path,digest} = ipc.headers
@@ -441,6 +447,15 @@ for (const engine of [chromium, webkit]) {
       await page.waitForFunction(() => window.testSelection === null)
     }
     await shot('welcome-mac')
+    await gear.click()
+    await page.getByRole('tab',{name:'Dateitypen'}).click()
+    await page.getByRole('searchbox').fill('.PDF')
+    const types=page.locator('#panel-types .type-row')
+    await types.getByText('Preview',{exact:true}).waitFor()
+    assert.equal(await types.count(),1)
+    await types.getByRole('button',{name:'Lupia als Standard für .pdf verwenden'}).click()
+    await types.getByText('Standard',{exact:true}).waitFor()
+    await page.keyboard.press('Escape')
     await pick([])
     assert.equal(await page.locator('.toast').count(), 0)
     await pick([['/Empty', true]])

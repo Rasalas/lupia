@@ -153,8 +153,31 @@ async function printContent(file: File): Promise<Content[]> {
   return output
 }
 
-export async function previewPdf(file: File) {
-  const content = await printContent(file)
+function sheetContent(data: string[][]): Content[] {
+  const head = headerRows(data)
+  const rows = maskedTable(data, head)
+  const title = head === 2 ? [{text:rows.shift()!.join(' ').trim(),bold:true}] : []
+  return [...title, ...table(rows, !!head)]
+}
+
+async function workbookContent(file: File) {
+  const book = await (await import('../model/office')).inspectDocument(file)
+  const content: Content[] = []
+  if (book.kind !== 'sheets') return content
+  let cells = 0
+  for (const sheet of book.sheets) {
+    const { data, columns } = parseTable(sheet.text, true)
+    if (!columns) continue
+    cells += data.length * columns
+    if (cells > 90000) fail(tr("Die Tabelle ist für den Druck zu groß. Bitte wähle einen kleineren Ausschnitt."))
+    content.push({text:sheet.name, bold:true, fontSize:16, margin:[0,0,0,10],
+      pageBreak:content.length ? 'before' : undefined}, ...sheetContent(data))
+  }
+  return content
+}
+
+export async function previewPdf(file: File, allSheets = false) {
+  const content = allSheets ? await workbookContent(file) : await printContent(file)
   if (!content.length) fail(tr("Noch kein druckbarer Inhalt verfügbar."))
   return contentPdf(file.name,content)
 }
@@ -182,9 +205,7 @@ export async function attachmentPdf(file: File) {
   const heading:Content={text:file.name,bold:true,fontSize:15,margin:[0,0,0,10]}
   if (/\.(csv|tsv)$/i.test(file.name)) {
     const {data}=parseTable(text,/\.tsv$/i.test(file.name))
-    const head=headerRows(data)
-    const rows=maskedTable(data,head)
-    return contentPdf(file.name,[heading,...(head===2?[{text:rows.shift()!.join(' ').trim(),bold:true}]:[]),...table(rows,!!head)])
+    return contentPdf(file.name,[heading,...sheetContent(data)])
   }
   return contentPdf(file.name,[heading,{text}])
 }

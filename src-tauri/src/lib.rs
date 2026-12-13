@@ -1,5 +1,6 @@
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod cups;
+mod default_apps;
 #[cfg(target_os = "macos")]
 mod magnify;
 #[cfg(target_os = "macos")]
@@ -414,6 +415,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_interface,
+            default_apps::default_apps,
+            default_apps::make_default,
+            default_apps::open_default_apps,
             set_unsaved,
             exit_after_flush,
             take_opened_files,

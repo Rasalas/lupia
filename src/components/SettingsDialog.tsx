@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { savePreferences, usePreferences, tr, translateLabel, language, type LanguageChoice, type Theme } from '../locale'
-import { Save, Info, Keyboard, SlidersHorizontal, Printer } from 'lucide-react'
+import { Files, Save, Info, Keyboard, SlidersHorizontal, Printer } from 'lucide-react'
 import { marginPresets, papers } from '../model/print'
 import { printDefaults, readPrintDefaults } from '../model/printDefaults'
 import { Shortcuts, commandIds, type Bindings } from './Shortcuts'
+import { DefaultApps } from './DefaultApps'
 import { Updates } from './Updates'
 import { deployment, links, version } from '../config'
 import { isDesktop, openExternal } from '../desktop'
@@ -19,6 +20,7 @@ const external = (e: React.MouseEvent<HTMLAnchorElement>) => {
 
 const tabs = [
   { id: 'general', name: 'Allgemein', icon: SlidersHorizontal },
+  ...(isDesktop ? [{id:'types', name:'Dateitypen', icon:Files} as const] : []),
   { id: 'shortcuts', name: 'Tastenkürzel', icon: Keyboard },
   { id: 'print', name: 'Drucken', icon: Printer },
   { id: 'info', name: 'Info', icon: Info },
@@ -117,6 +119,9 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
         <p>{tr("Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert Lupia Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.")}</p>
         <p>{tr("Wenn du die Option deaktivierst und sicherst, löscht Lupia den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.")}</p>
       </section>
+      {isDesktop && <section role="tabpanel" id="panel-types" aria-labelledby="tab-types" hidden={tab!=='types'}>
+        {tab==='types' && <DefaultApps/>}
+      </section>}
       <section role="tabpanel" id="panel-shortcuts" aria-labelledby="tab-shortcuts" hidden={tab!=='shortcuts'}>
         <Shortcuts values={keys} onChange={setKeys}/>
       </section>
