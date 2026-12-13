@@ -13,7 +13,9 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
-## Neu in Version 0.5.5
+## Neu in Version 0.5.6
+
+- **Tabellen** haben eine einheitliche Filterleiste. Das × oder die Esc-Taste leert den Suchtext. Sortierung und Spaltenfilter bleiben erhalten. Am Tabellensymbol erkennst du, welche Zeilen als Überschrift verwendet werden.
 
 - **Digitale Signaturen** zeigen jetzt die Zertifikatskette, den Gültigkeitszeitraum und verfügbare Sperrinformationen. In der Desktop-App kannst du fehlende Sperrauskünfte beim angezeigten Dienst einzeln anfordern.
 - **Mehr → Digitale Signaturen → Lokal prüfen** wertet in der Desktop-App die europäischen Vertrauenslisten, Siegel und Zeitstempel aus. Beim ersten Mal lädst du die Listen per Klick. Die PDF bleibt auf deinem Gerät. Wenn ausreichende Daten vorliegen, kannst du den Prüfbericht als XML sichern. Die technische Prüfung ist kein qualifizierter Validierungsdienst.
@@ -279,7 +281,7 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.5` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.6` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 

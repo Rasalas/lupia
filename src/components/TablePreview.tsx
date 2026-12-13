@@ -1,6 +1,6 @@
 import { tr, language } from '../locale'
 import { useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpDown, CodeXml, Table2, ListFilter, X, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, CodeXml, Table2, ListFilter, X, ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { privateColumnsOf, cellType, compareCells, hasRowIndex, headerRows, parseTable, printTables } from '../model/table'
 import { usePointNotes } from './usePointNotes'
 import { SecretValue } from './SecretValue'
@@ -44,6 +44,7 @@ export default function TablePreview({ file, text, remember }: { file: File; tex
   const [filters,setFilters] = useState<Record<number,string>>({})
   const [order,setOrder] = useState<{i:number;sign:number}>()
   const scroll = useRef<HTMLDivElement>(null)
+  const search = useRef<HTMLInputElement>(null)
   const { data, columns } = useMemo(() => parseTable(text, /\.tsv$/i.test(file.name)), [file, text])
   const [head,setHead] = useState(() => headerRows(data))
   const indices = Array.from({ length: Math.min(columns,100) },(_,i)=>i)
@@ -74,6 +75,11 @@ export default function TablePreview({ file, text, remember }: { file: File; tex
     return list
   },[data,head,query,order,reveal,privateColumns,filters,onlyNotes,markedRows])
   const move = (offset: number) => { setStart(offset); if (scroll.current) scroll.current.scrollTop = 0 }
+  const clearSearch = () => {
+    setQuery('')
+    move(0)
+    search.current?.focus()
+  }
   const filter = (i:number,value?:string) => {
     const next = {...filters}
     if (value===undefined) delete next[i]
@@ -86,10 +92,32 @@ export default function TablePreview({ file, text, remember }: { file: File; tex
     <div className="table-tools">
       {title && <strong>{title}</strong>}
       {!raw && <>
-        <label className="table-search"><Search size={15}/><input aria-label={tr("Zeilen filtern")} placeholder={tr("Filtern …")} value={query} onChange={e => {setQuery(e.target.value); move(0)}}/></label>
-        <select aria-label={tr("Kopfzeile")} value={head} onChange={e => {setHead(Number(e.target.value));setFilters({});setOrder(undefined);move(0)}}>
-          <option value="0">{tr("Ohne Kopfzeile")}</option><option value="1">{tr("Kopfzeile")}</option>{data.length>1 && <option value="2">{tr("Titel + Kopfzeile")}</option>}
-        </select>
+        <div className="table-search">
+          <label><Search size={15} aria-hidden="true"/>
+            <input ref={search} aria-label={tr("Zeilen filtern")} placeholder={tr("Filtern …")} value={query}
+              onChange={e => {setQuery(e.target.value); move(0)}}
+              onKeyDown={e => {
+                if (e.key==='Escape' && query && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  clearSearch()
+                }
+              }}/>
+          </label>
+          {query && <button className="tool" type="button" aria-label={tr("Filter löschen")} title={tr("Filter löschen")} onClick={clearSearch}><X size={15}/></button>}
+        </div>
+        <label className="table-header-mode">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor">
+            {head>0 && <rect x="1.5" y="2" width="13" height={head*4} fill="var(--accent)" fillOpacity=".45" stroke="none"/>}
+            <rect x="1.5" y="2" width="13" height="12" rx="1.5"/>
+            <path d="M1.5 6H14.5M1.5 10H14.5"/>
+            <path d={head===2?'M8 6V14':'M8 2V14'}/>
+          </svg>
+          <select aria-label={tr("Kopfzeile")} value={head} onChange={e => {setHead(Number(e.target.value));setFilters({});setOrder(undefined);move(0)}}>
+            <option value="0">{tr("Ohne Kopfzeile")}</option><option value="1">{tr("Kopfzeile")}</option>{data.length>1 && <option value="2">{tr("Titel + Kopfzeile")}</option>}
+          </select>
+          <ChevronDown size={14} aria-hidden="true"/>
+        </label>
       </>}
       {!!privateColumns.size && <button className="button" onClick={()=> {setReveal(!reveal);setFilters({});move(0);setRaw(false)}}>{reveal?tr("Werte verbergen"):tr("Verborgene Werte zeigen")}</button>}
       {!raw && !!notes.values.size && <button className="button" aria-pressed={onlyNotes} onClick={()=>{setOnlyNotes(!onlyNotes);move(0)}}>
