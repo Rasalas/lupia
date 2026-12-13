@@ -1741,6 +1741,32 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .presentation nav select { background:#303642; color:#fff; font:inherit; border:0; padding:4px; border-radius:4px; }
 .present-button { gap:6px; margin-left:4px; }
 @media(max-width:850px) { .present-button span { display:none; } .present-button { padding:0 9px; } }
+
+/* The native Mac window buttons share the header. Tauri's deep drag region
+   leaves controls, the editable title and the folder filter interactive. */
+.start-drag-region { position: absolute; inset: 0 64px auto 0; height: 56px; user-select: none; }
+.app:has(.start-drag-region) .start-settings { top: 8px; }
+.toolbar[data-tauri-drag-region] {
+  height: 56px;
+  padding-left: 96px;
+  -webkit-user-select: none;
+}
+.toolbar[data-tauri-drag-region] .title-input { -webkit-user-select: text; }
+@media (max-width: 640px) {
+  .toolbar[data-tauri-drag-region] .tool { width: 28px; }
+  .toolbar[data-tauri-drag-region] .button { min-height: 30px; padding-inline: 8px; }
+  .toolbar[data-tauri-drag-region] .export-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (max-width: 530px) {
+  .toolbar[data-tauri-drag-region]:has(.folder-bar) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    height: auto;
+    padding-block: 9px 6px;
+    row-gap: 6px;
+  }
+  .toolbar[data-tauri-drag-region] .folder-bar { flex-basis: calc(100% - 96px); min-height: 38px; }
+}
 .presentation nav .tool { color:white; }
 
 .media-preview { padding: 18px; gap:18px; overflow:hidden; }
@@ -2161,3 +2187,18 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .eu-result code { font-size:11px; }
 .eu-result .button { margin-top:8px; }
 .eu-actions { display:flex; flex-wrap:wrap; gap:8px; }
+
+.settings #panel-types { display:flex; flex-direction:column; }
+.settings #panel-types > * { flex:none; }
+.settings #panel-types .type-list { flex:1 0 110px; overflow:auto; overscroll-behavior:contain; }
+.settings .type-groups, .settings .type-actions { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.settings .type-groups { margin-bottom:8px; }
+.settings .type-groups .button { font-size:13px; padding-inline:10px; }
+.settings .type-groups small { font-size:12px; color:var(--text-2); font-variant-numeric:tabular-nums; }
+.settings .type-choice { justify-content:flex-start; gap:10px; cursor:pointer; }
+.settings .type-choice:hover { background:var(--control); }
+.settings .type-choice input { accent-color:var(--accent); }
+.settings .type-choice small { margin-left:auto; }
+.settings .type-note, .settings .type-actions span { color:var(--text-2); font-size:13px; }
+.settings .type-actions { border-top:1px solid var(--hairline); padding-top:14px; justify-content:flex-end; }
+.settings .type-actions span { margin-right:auto; }

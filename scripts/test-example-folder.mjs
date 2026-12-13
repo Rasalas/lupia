@@ -21,6 +21,15 @@ for (const engine of [chromium,webkit]) {
     await page.addInitScript(({root,samples})=>{
       Object.defineProperty(navigator,'platform',{value:'MacIntel'})
       window.recents=[]
+      window.changes=[]
+      window.handlers=[
+        {extensions:['pdf'],current:'Preview',preview:true,imageOrPdf:true},
+        {extensions:['jpg','jpeg'],current:'Preview',preview:true,imageOrPdf:true},
+        {extensions:['svg'],current:'Browser',imageOrPdf:true},
+        {extensions:['glb'],current:'Preview',preview:true},
+        {extensions:['mp4'],current:'Player'},
+        {extensions:['tsv'],active:true,current:'Lupia'}
+      ]
       window.codeWaves=0
       document.addEventListener('animationstart',e=>{
         if (e.animationName==='code-wave' && e.target.matches('.qr-codes > button')) window.codeWaves++
@@ -38,6 +47,17 @@ for (const engine of [chromium,webkit]) {
             case 'remember_recent': window.recents.push([args.path,args.path===root]); return
             case 'reopen_recent': window.reopened=args.path; return
             case 'forget_recent': window.recents=[]; return []
+            case 'default_apps': return {mode:'types',list:structuredClone(window.handlers)}
+            case 'make_default': {
+              const row=window.handlers.find(r=>r.extensions[0]===args.extension)
+              window.changes.push(args.extension)
+              if (window.rejectDefault===args.extension) throw Error()
+              row.active=!args.restore
+              if (args.restore) row.current=row.previous
+              else { row.previous=row.current; row.current='Lupia' }
+              row.preview=row.current==='Preview'
+              return
+            }
             case 'quick_preview': return false
             case 'take_opened_files': return []
             case 'plugin:event|listen': return 1
@@ -53,6 +73,31 @@ for (const engine of [chromium,webkit]) {
       }
     },{root,samples})
     await page.goto('http://localhost/')
+    await page.locator('.start-drag-region[data-tauri-drag-region]').waitFor()
+    await page.locator('.start-settings').click()
+    await page.locator('#tab-types').click()
+    const types=page.locator('#panel-types')
+    const group=name=>types.getByRole('button',{name})
+    const change=types.locator('.type-actions .is-primary')
+    await group(/PDFs und Bilder/).click()
+    assert.equal(await types.getByRole('checkbox').count(),3)
+    await group('Abbrechen').click()
+    await group(/Aktuell in Vorschau/).click()
+    assert.equal(await types.getByRole('checkbox').count(),3)
+    await types.getByRole('checkbox',{name:/glb/}).uncheck()
+    assert.deepEqual(await page.evaluate(()=>window.changes),[])
+    await change.click()
+    await group(/Vorherige Apps/).click()
+    assert.deepEqual(await page.evaluate(()=>window.changes),['pdf','jpg'])
+    await change.click()
+    await group(/Alle Dateitypen/).click()
+    assert.equal(await types.getByRole('checkbox').count(),5)
+    await page.evaluate(()=>{window.rejectDefault='jpg'})
+    await change.click()
+    await types.getByRole('alert').waitFor()
+    assert.deepEqual(await page.evaluate(()=>window.changes),['pdf','jpg','pdf','jpg','pdf','jpg'])
+    await page.keyboard.press('Escape')
+    await page.locator('dialog.settings').waitFor({state:'detached'})
     await page.locator('.open-picker button').click()
     for (const [i,file] of files.entries()) {
       if (i) await page.locator('.file-row').filter({hasText:basename(file)}).click()
@@ -62,6 +107,19 @@ for (const engine of [chromium,webkit]) {
       await page.locator(selector).first().waitFor()
       assert.equal(await page.locator('.preview-message[role=alert]').count(),0)
       if (i===0 || i===1) {
+        const toolbar = page.locator('header.toolbar[data-tauri-drag-region="deep"]')
+        for (const width of [380,530,540,821,1250]) {
+          await page.setViewportSize({width,height:800})
+          await page.waitForFunction(compact=>document.querySelector('header.toolbar')?.classList.contains('is-compact')===compact,width<=820)
+          const layout = await toolbar.evaluate(header => ({
+            left:header.firstElementChild.getBoundingClientRect().left,
+            right:header.lastElementChild.getBoundingClientRect().right,
+            title:header.querySelector('.title').getBoundingClientRect().width
+          }))
+          assert.ok(layout.left>=90 && layout.right<=width && layout.title>=80,JSON.stringify({width,layout}))
+        }
+        await toolbar.locator('.folder-filter select').click({trial:true})
+        if (i===1) await toolbar.locator('.title-input').click({trial:true})
         await page.keyboard.press('Meta+p')
         const modal=page.locator('dialog.document-proof[open]')
         await modal.locator('canvas:visible').first().waitFor()

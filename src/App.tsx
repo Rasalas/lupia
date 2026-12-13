@@ -62,6 +62,7 @@ import type { Annotation } from './model/types'
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3, 4]
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
+const macWindow = isDesktop && navigator.platform.startsWith('Mac')
 
 
 interface Toast {
@@ -1642,8 +1643,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
     <PlacedPages value={placed}>
     <div className={`app${quick ? ' quick' : ''}${focus ? ' focus' : ''}`}>
       <div className="chrome">
+      {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
       {!start && (
-      <header className={`toolbar${previewOnly ? ' preview-header' : ''}${compact ? ' is-compact' : ''}`}>
+      <header data-tauri-drag-region={macWindow ? 'deep' : undefined}
+        className={`toolbar${previewOnly ? ' preview-header' : ''}${compact ? ' is-compact' : ''}`}>
         {!quick && !focus && !searchOpen && <ToolButton icon="home" label={tr("Zur Startseite")}
           disabled={!!task || !!cropping} onClick={() => {
             if (edited.size || recoverable) {

@@ -101,9 +101,13 @@ This local technical check has no independent conformity assessment or qualified
 
 ## Desktop installation and updates
 
-Choose the [latest installer](https://github.com/Rasalas/lupia/releases/latest) for macOS, Windows or Linux. Windows users should keep the same installer type when upgrading. The installers lack publisher certificates. The Mac app is ad hoc signed and has no Apple notarization. Your operating system may ask for confirmation.
+Choose the [latest installer](https://github.com/Rasalas/lupia/releases/latest) for macOS, Windows or Linux. Windows users should keep the same installer type when upgrading. Windows installers lack a publisher certificate. Public Mac downloads through 0.5.7 have an ad hoc signature and no Apple notarization. Your operating system may ask for confirmation.
 
-In **Settings → File types**, choose defaults on macOS 12 or later with the bundled app, or on Linux with an installed desktop entry. Windows opens the system default apps settings. See [quick preview in a file manager](../integrations/README.md).
+In **Settings → File types**, change individual defaults or review a group and uncheck exceptions. **All file types** covers the associations available to Lupia on your system. It skips existing Lupia defaults, general plain text and scripts. **PDFs and images** also includes pictures that currently open in other apps.
+
+On macOS 12 or later, use **Currently in Preview** to try Lupia for just the types that Apple Preview opens today. macOS may ask for confirmation for individual types. **Stop** cancels the remaining requests. Lupia remembers the previous app identifier locally after each successful change. **Previous apps** lets you switch back while Lupia is still the default and the previous app is available. These settings affect double-clicking files in Finder. Quick Look stays unchanged.
+
+Linux needs an installed desktop entry. Windows opens the system default apps settings. See [quick preview in a file manager](../integrations/README.md).
 
 Under **Settings → General**, check for updates manually or change daily checks and background downloads independently. Beta releases are optional. Leaving the beta channel waits for a newer stable release. Quick preview skips automatic checks and downloads.
 
