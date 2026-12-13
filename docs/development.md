@@ -47,15 +47,29 @@ npm run tauri build -- --config src-tauri/eidas-bin/bundle.json
 
 For a universal Mac build, install both Rust targets, `aarch64-apple-darwin` and `x86_64-apple-darwin`. Building the Intel helper on Apple Silicon uses Rosetta and a local OpenSSL build prepared by the script. Run `node scripts/build-eidas.mjs --universal` and add `--target universal-apple-darwin` to the Tauri build command.
 
+## Signing on macOS
+
+Use the universal build setup above, Xcode, a Developer ID Application certificate with its private key in Keychain and an App Store Connect team API key. Keep the Apple credentials on the signing Mac. Set up the Keychain profile once.
+
+```sh
+xcrun notarytool store-credentials Lupia-Notary --key /path/to/AuthKey_KEYID.p8 --key-id KEYID --issuer ISSUER_UUID
+security find-identity -v -p codesigning
+```
+
+If several Developer ID Application identities are available, set `LUPIA_SIGNING_IDENTITY` to the certificate's SHA-1 fingerprint. Set `LUPIA_NOTARY_PROFILE` to use another Keychain profile. The release verifier checks the Lupia team ID in [verify-macos.sh](../scripts/verify-macos.sh).
+
+Run `npm run release:mac` for a local build. It signs both validation helpers and the app, submits the app and DMG to Apple, staples the tickets and checks Gatekeeper. The verified DMG and updater archive in `src-tauri/target/notarized/<version>/` contain the same app.
+
 ## Publishing desktop releases
 
 Keep version-specific changes in English on [GitHub Releases](https://github.com/Rasalas/lupia/releases). Keep the README focused on using the app.
 
 1. Check that the version in the app, manifests and lockfiles matches the intended tag. Preserve the public key in [tauri.conf.json](../src-tauri/tauri.conf.json). Existing installations use it to authenticate updates. Back up the private key separately from the repository. Only the signing step needs the Actions secret `TAURI_SIGNING_PRIVATE_KEY` and, for protected keys, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-2. Push a version tag such as `v0.5.7` or `v0.5.8-beta.1`. The [desktop workflow](../.github/workflows/release.yml) builds the packages. A separate job signs the updater packages and version numbers, verifies them and creates a draft with `latest.json` and SHA-256 checksums. Beta tags produce prereleases. Build artifacts remain available for seven days.
-3. Run [Installer checks](../.github/workflows/test-installers.yml) with the numeric run ID of the successful tag build. It upgrades PDF Preview 0.5.1 on Windows and Ubuntu and launches the universal app on macOS. See [the migration notes](lupia.md).
-4. Download the draft assets into a directory. Adjust the tag and directory below. Run the fixture test on macOS to exercise installation in a temporary app copy.
-5. Review the release notes, download links and prerelease status before publishing. Signatures for the in-app updater are separate from publisher certificates and Apple notarization.
+2. Push the release commit to GitHub. From a clean checkout of that commit on the signing Mac, run `npm ci` and `npm run release:mac -- --stage`. This builds the notarized packages and uses the authenticated GitHub CLI to upload both to an unpublished draft. Beta versions create prerelease drafts.
+3. After both uploads succeed, push the matching version tag at the same commit, for example `v0.5.8` or `v0.5.8-beta.1`. The [desktop workflow](../.github/workflows/release.yml) verifies the Mac downloads, builds for Windows and Linux, signs the updater packages and adds the remaining assets, including `latest.json` and SHA-256 checksums. Build artifacts remain available for seven days.
+4. Run [Installer checks](../.github/workflows/test-installers.yml) with the numeric run ID of the successful tag build. It upgrades PDF Preview 0.5.1 on Windows and Ubuntu and launches the universal app on macOS. See [the migration notes](lupia.md).
+5. Download the draft assets into a directory. Adjust the tag and directory below. Run the fixture test on macOS to exercise installation in a temporary app copy.
+6. Replace the placeholder release notes and review download links and prerelease status before publishing. Signatures for the in-app updater are separate from publisher certificates and Apple notarization.
 
 ```sh
 GITHUB_REF_NAME=v0.5.7 node scripts/sign-updates.mjs /path/to/assets --verify

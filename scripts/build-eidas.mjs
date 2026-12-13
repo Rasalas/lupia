@@ -8,6 +8,10 @@ const host = execFileSync('rustc',['-vV'],{encoding:'utf8'}).match(/^host: (.+)$
 const target = universal ? 'universal-apple-darwin' : host
 const dir = resolve('src-tauri/eidas-bin')
 mkdirSync(dir,{recursive:true})
+// PyInstaller packs Python and its native extensions inside the executable.
+// Sign them before compression so hardened runtime can load them after extraction.
+const signing = process.platform === 'darwin' && process.env.LUPIA_SIGNING_IDENTITY
+  ? ['--codesign-identity', process.env.LUPIA_SIGNING_IDENTITY] : []
 const externalBin = []
 for (const arch of universal ? ['aarch64','x86_64'] : [host.split('-')[0]]) {
   const name = 'lupia-eidas-'+arch
@@ -21,7 +25,7 @@ for (const arch of universal ? ['aarch64','x86_64'] : [host.split('-')[0]]) {
   }
   const run = args=>execFileSync('uv',['run','--locked','--python',python,'--project','integrations/eidas',...args],{env,stdio:'inherit'})
   run(['python','-c',`import platform; assert platform.machine().lower().replace('amd64','x86_64').replace('arm64','aarch64') == '${arch}'`])
-  run(['python','-m','PyInstaller','--noconfirm','--onefile','--noupx','--log-level','WARN',
+  run(['python','-m','PyInstaller','--noconfirm','--onefile','--noupx','--log-level','WARN',...signing,
     '--name',name+'-'+target,'--distpath',dir,'--specpath',dir,'--workpath',dir+'/work',
     '--collect-data','pyhanko','--collect-data','signxml','--collect-data','tzdata',
     '--hidden-import','xsdata.formats.dataclass.parsers.handlers.lxml',

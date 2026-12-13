@@ -11,6 +11,7 @@
     "test": "vitest run",
     "media": "node scripts/media/capture.mjs",
     "build:desktop": "tsc -b && vite build --mode desktop",
+    "release:mac": "bash scripts/notarize-macos.sh",
     "tauri": "tauri"
   },
   "dependencies": {

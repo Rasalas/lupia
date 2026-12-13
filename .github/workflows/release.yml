@@ -1,5 +1,4 @@
-# Builds the desktop apps for macOS, Windows and Linux when a version tag is pushed
-# Stage installers for review. Signed updater bundles also go to a draft release.
+# Stage the notarized Mac packages with npm run release:mac -- --stage before pushing a tag.
 name: Desktop-Release
 
 on:
@@ -16,8 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
-            args: --target universal-apple-darwin --config src-tauri/eidas-bin/bundle.json
           - platform: ubuntu-22.04
             args: --config src-tauri/eidas-bin/bundle.json
           - platform: windows-latest
@@ -30,8 +27,6 @@ jobs:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -42,7 +37,7 @@ jobs:
       - run: npm ci
       - uses: astral-sh/setup-uv@v7
       - name: Bundle local EU validation helper
-        run: node scripts/build-eidas.mjs ${{ matrix.platform == 'macos-latest' && '--universal' || '' }}
+        run: node scripts/build-eidas.mjs
       - name: Set numeric MSI build version for beta packages
         if: matrix.platform == 'windows-latest' && contains(github.ref_name, '-beta.')
         shell: bash
@@ -58,41 +53,52 @@ jobs:
           JS
       - name: Build installers
         run: npm run tauri build -- ${{ matrix.args }}
-      - name: Package the same ad hoc signed app for installation and updates
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          cd src-tauri/target/universal-apple-darwin/release/bundle
-          codesign --force --deep --sign - macos/Lupia.app
-          codesign --verify --deep --strict --all-architectures macos/Lupia.app
-          COPYFILE_DISABLE=1 tar -czf "macos/Lupia_${version}_universal.app.tar.gz" -C macos Lupia.app
-          mkdir volume
-          ditto macos/Lupia.app volume/Lupia.app
-          ln -s /Applications volume/Applications
-          dmg="dmg/Lupia_${version}_universal.dmg"
-          hdiutil create -ov -quiet -volname Lupia -format UDZO -fs HFS+ -srcfolder volume "$dmg"
-          hdiutil verify "$dmg"
-          # The DMG has its own copy. Keep artifact discovery out of /Applications.
-          unlink volume/Applications
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.platform }}
           if-no-files-found: error
           retention-days: 7
           path: |
-            src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
-            src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
             src-tauri/target/release/bundle/appimage/*.AppImage
 
+  mac:
+    name: build (macos-latest, notarized packages)
+    if: github.ref_type == 'tag'
+    runs-on: macos-latest
+    # Reading an unpublished release requires push access. No Apple keys are on CI.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Get the notarized downloads staged for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "v$version"
+          gh release view "$GITHUB_REF_NAME" --json isDraft,targetCommitish |
+            jq -e --arg sha "$(git rev-parse HEAD)" '.isDraft and .targetCommitish == $sha'
+          gh release download "$GITHUB_REF_NAME" --dir packages \
+            -p "Lupia_${version}_universal.dmg" -p "Lupia_${version}_universal.app.tar.gz"
+      - name: Verify the publisher, Apple tickets and identical apps
+        run: bash scripts/verify-macos.sh packages "$(node -p "require('./package.json').version")"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-macos-latest
+          path: packages/*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
   sign:
-    needs: build
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [build, mac]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -119,7 +125,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          flags=()
-          [[ "$GITHUB_REF_NAME" != *-beta.* ]] || flags+=(--prerelease)
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft "${flags[@]}" \
-            --title "Lupia ${GITHUB_REF_NAME#v}" --generate-notes assets/*
+          gh release view "$GITHUB_REF_NAME" --json isDraft,targetCommitish |
+            jq -e --arg sha "$(git rev-parse HEAD)" '.isDraft and .targetCommitish == $sha'
+          # Do not replace the two Mac downloads already present in the draft.
+          rm assets/*.dmg assets/*.app.tar.gz
+          gh release upload "$GITHUB_REF_NAME" assets/*
