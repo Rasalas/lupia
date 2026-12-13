@@ -13,6 +13,13 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
+## Neu in Version 0.5.3
+
+- **Passwort für dieses Fenster merken** ist bei geschützten PDFs freiwillig und zunächst ausgeschaltet. Nur eine bytegleiche Datei wird beim erneuten Öffnen automatisch entsperrt. Unter **Einstellungen → Allgemein** kannst du die Passwörter sofort vergessen. Bereits geöffnete Dokumente bleiben entsperrt. Beim Schließen oder Neuladen des Fensters endet die Speicherung. Neue Entwürfe mit entschlüsselten PDFs bleiben im Arbeitsspeicher. Sichere Änderungen vor dem Schließen selbst und vergib bei Bedarf ein Passwort für die Kopie.
+- **Einstellungen → Dateitypen** zeigt unter macOS und Linux die aktuelle Standard-App für unterstützte Formate. Du kannst Lupia einzeln für die gewünschten Dateitypen auswählen. In Windows öffnest du dort die Systemeinstellungen für Standard-Apps.
+- **PDF erstellen** über **Leeres Dokument**, aus mehreren Bildern oder direkt in der Dateivorschau über **Mehr → Als PDF sichern** (⌘S oder Strg+S). Für E-Mails mit ausgewählten Anhängen nutze die Druckvorschau. DOCX und ODT liefern den Text, EPUB das aktuelle Kapitel und Videos das aktuelle Bild. Bei XLSX und ODS kannst du die aktuelle Tabelle mit ihren Filtern oder alle sichtbaren Blätter mit den gespeicherten Werten als eine PDF sichern. Das ursprüngliche Office-Layout und Diagramme werden dabei nicht übernommen.
+- **Unterschriften** behalten beim Einsetzen die zum Schriftzug passende Strichstärke, unabhängig vom zuletzt benutzten Zeichenwerkzeug.
+
 ## Neu in Version 0.5.2
 
 **PDF Preview heißt jetzt Lupia.** Das neue Symbol zeigt einen Fächer. Die [Web-App](https://rasalas.github.io/pdf-preview/), das Repository und die Updatesuche behalten ihre bisherigen Adressen. Bereits mit PDF Preview erstellte Markierungen und Kommentare lassen sich in Lupia weiter bearbeiten.
@@ -25,7 +32,6 @@ Auf dem Mac heißt die App jetzt `Lupia.app`. Wenn du unter Windows die MSI-Vers
 - **Durchsuchbare PDF sichern** legt nach der Texterkennung eine Kopie mit Textebene an. Beim erneuten Öffnen im selben Fenster verwendet die App die letzten Ergebnisse für unveränderte Scans und Bilder wieder. Der Zwischenspeicher hält bis zu 128 Seiten im Arbeitsspeicher, schließt verschlüsselte PDFs aus und wird beim Schließen des Fensters geleert.
 - **Befehl suchen** mit ⌘⇧P oder Strg+Umschalt+P. Suche beispielsweise nach „vergleichen“, öffne eine zweite PDF und wechsle zwischen der Gegenüberstellung und einer Ansicht der Bildunterschiede. Der Vergleich ordnet Seiten anhand ihrer Nummer zu.
 - **Erkannten Text korrigieren** bearbeitet einzelne erkannte Wörter. Die Korrektur lässt sich widerrufen und mit dem durchsuchbaren PDF sichern. Sie ändert keine gedruckten Buchstaben im Bild.
-- **PDF erstellen** über **Leeres Dokument**, aus mehreren Bildern oder direkt in der Dateivorschau über **Mehr → Als PDF sichern** (⌘S oder Strg+S). Für E-Mails mit ausgewählten Anhängen nutze die Druckvorschau. DOCX und ODT liefern den Text, EPUB das aktuelle Kapitel und Videos das aktuelle Bild. Bei XLSX und ODS kannst du die aktuelle Tabelle mit ihren Filtern oder alle sichtbaren Blätter mit den gespeicherten Werten als eine PDF sichern. Das ursprüngliche Office-Layout und Diagramme werden dabei nicht übernommen.
 - **Druckvorschau** mit fortlaufenden Seiten, Rändern, Papierformaten und auswählbaren Mailanhängen. Für die vollständige, unveränderte ZUGFeRD-Rechnung bleibt bei Originalpapier auch in der gesicherten PDF-Kopie die eingebettete XML erhalten.
 - **Testen** mit den [Beispieldaten](Beispieldaten). Rückmeldungen bitte mit Betriebssystem und Dateityp [als Issue](https://github.com/Rasalas/pdf-preview/issues) einreichen. Private Dokumente bitte weglassen.
 - Die App prüft auf Wunsch auf neue stabile Versionen. Die Installation erfolgt manuell. Die Desktop-Pakete sind nicht vom Herausgeber signiert oder von Apple notarisiert.
@@ -248,7 +254,7 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.2` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.3` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 
