@@ -65,7 +65,7 @@ async function offer() {
   text(page, 'Das Angebot gilt bis zum 30. November 2026.', 48, 220, 10, regular, muted)
   text(page, 'Mit freundlichen Grüßen', 48, 180)
   page.drawLine({ start: { x: 48, y: 120 }, end: { x: 220, y: 120 }, thickness: 0.6, color: muted })
-  text(page, 'Jonas Lindner, Studio Lindenhof', 48, 106, 9, regular, muted)
+  text(page, 'Max Mustermann, Studio Lindenhof', 48, 106, 9, regular, muted)
 
   const terms = doc.addPage([595.28, 841.89])
   text(terms, 'Leistungsbeschreibung und Bedingungen', 48, 770, 16, bold)

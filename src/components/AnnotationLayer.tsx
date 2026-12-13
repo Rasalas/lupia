@@ -173,7 +173,8 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
         id,
         type: 'ink',
         color: sig.color ?? SIGNATURE_INK,
-        width: Math.max(1, style.width * 0.75),
+        // Scale the pen with the signature, independent of the last drawing tool.
+        width: Math.min(2.2, 2.2 * k),
         paths: sig.paths.map((path) => path.map(([x, y]): Point => [ox + x * k, oy + y * k])),
         nib: true,
         ...(sig.pressures ? { pressures: sig.pressures } : {}),

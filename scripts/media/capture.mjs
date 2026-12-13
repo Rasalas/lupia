@@ -6,6 +6,7 @@ import { rmSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
+import { click, glide, pointAt, showPointer, sign } from './pointer.mjs'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 import { writeDemoFiles } from './demo-files.mjs'
@@ -215,13 +216,14 @@ async function video(files) {
   await rm(dir, { recursive: true, force: true })
   const size = { width: 1280, height: 800 }
   const context = await browser.newContext({ viewport: size, locale: 'de-DE', recordVideo: { dir, size } })
-  await context.addInitScript(fakeCursor)
+  await context.addInitScript(showPointer)
   const page = await mediaPage(context)
   const pause = (ms) => page.waitForTimeout(ms)
 
   await page.goto(url)
   await page.waitForSelector('.empty h1')
-  await glide(page, 640, 560)
+  await glide(page, 873, 578)
+  await glide(page, 655, 494)
   await pause(1200)
   // Show the drop overlay, then hand over the files as if they were dropped.
   await page.evaluate(() => {
@@ -236,7 +238,7 @@ async function video(files) {
   await pause(1200)
 
   // Move the photo to the end of the document.
-  await page.locator('.thumb').first().click()
+  await click(page, page.locator('.thumb').first())
   await pause(400)
   const photo = page.locator('.thumb').nth(2)
   const from = await photo.boundingBox()
@@ -244,7 +246,7 @@ async function video(files) {
   await photo.click()
   await page.mouse.down()
   const last = await page.locator('.thumb').nth(3).boundingBox()
-  await glide(page, last.x + last.width / 2, last.y + last.height * 0.85, 40)
+  await glide(page, last.x + last.width / 2, last.y + last.height * 0.85, { duration: 590 })
   await page.mouse.up()
   await pause(900)
   await page.keyboard.press('ControlOrMeta+r')
@@ -253,21 +255,21 @@ async function video(files) {
   // Back to page 1 and mark it up.
   const first = await page.locator('.thumb').first().boundingBox()
   await glide(page, first.x + first.width / 2, first.y + first.height / 2)
-  await page.locator('.thumb').first().click()
+  await click(page, page.locator('.thumb').first())
   await pause(600)
   await fitPage(page)
-  await page.locator('.thumb').first().click()
+  await click(page, page.locator('.thumb').first())
   await pause(600)
-  await page.click('button[aria-label="Bearbeiten"]')
+  await click(page, page.locator('button[aria-label="Bearbeiten"]'))
   await annotate(page, { animate: true })
-  await select(page, 'Auswählen (Text und Markierungen)')
+  await select(page, 'Auswählen (Text und Markierungen)', true)
   await pause(800)
 
-  await page.click('button[aria-label="Im Dokument suchen"]')
+  await click(page, page.locator('button[aria-label="Im Dokument suchen"]'))
   await page.keyboard.type('Katalog', { delay: 90 })
   await page.keyboard.press('Enter')
   await pause(1600)
-  await page.click('.search-cancel')
+  await click(page, page.locator('.search-cancel'))
   await page.keyboard.press('Escape')
 
   const save = await page.locator('.export-button').boundingBox()
@@ -287,28 +289,28 @@ async function video(files) {
 /** Highlight, arrow, note and signature on the first page. */
 async function annotate(page, { animate = false } = {}) {
   const pageBox = () => page.locator('.viewer-page').first().boundingBox()
-  const move = (x, y, steps) => (animate ? glide(page, x, y, steps) : page.mouse.move(x, y))
+  const move = (x, y, straight = false) => (animate ? glide(page, x, y, {straight}) : page.mouse.move(x, y))
   const pause = (ms) => (animate ? page.waitForTimeout(ms) : null)
 
-  await select(page, 'Text hervorheben', move)
+  await select(page, 'Text hervorheben', animate)
   const heading = page.locator('.viewer-page').first().locator('.textLayer span', { hasText: 'Angebot Nr.' })
   const h = await heading.boundingBox()
   await move(h.x + 1, h.y + h.height / 2)
   await page.mouse.down()
-  await move(h.x + h.width - 1, h.y + h.height / 2, 30)
+  await move(h.x + h.width - 1, h.y + h.height / 2, true)
   await page.mouse.up()
   await pause(700)
 
-  await select(page, 'Pfeil', move)
-  await select(page, 'Farbe #e5383b', move)
+  await select(page, 'Pfeil', animate)
+  await select(page, 'Farbe #e5383b', animate)
   let box = await pageBox()
   await move(box.x + box.width * 0.7, box.y + box.height * 0.705)
   await page.mouse.down()
-  await move(box.x + box.width * 0.79, box.y + box.height * 0.64, 25)
+  await move(box.x + box.width * 0.79, box.y + box.height * 0.64, true)
   await page.mouse.up()
   await pause(500)
 
-  await select(page, 'Text', move)
+  await select(page, 'Text', animate)
   box = await pageBox()
   await move(box.x + box.width * 0.5, box.y + box.height * 0.735)
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.735)
@@ -317,23 +319,15 @@ async function annotate(page, { animate = false } = {}) {
   await page.keyboard.press('Escape') // deselect the note
   await pause(600)
 
-  await select(page, 'Unterschrift', move)
+  await select(page, 'Unterschrift', animate)
   const existing = page.locator('.signature-item button').first()
-  if (await existing.count()) await existing.click()
+  if (await existing.count()) await click(page, existing, animate)
   else {
-    await page.click('.signature-new')
-    await page.getByRole('radio', { name: 'Dunkelblau' }).click()
-    const pad = await page.locator('.signature-pad').boundingBox()
-    const stroke = [
-      [60, 130], [80, 70], [95, 140], [118, 82], [135, 135], [160, 100], [190, 128], [215, 92], [240, 126],
-      [270, 104], [300, 120], [340, 98], [380, 112],
-    ]
-    await page.mouse.move(pad.x + stroke[0][0], pad.y + stroke[0][1])
-    await page.mouse.down()
-    for (const [x, y] of stroke.slice(1)) await page.mouse.move(pad.x + x, pad.y + y, { steps: animate ? 6 : 2 })
-    await page.mouse.up()
-    await pause(500)
-    await page.click('.dialog button:has-text("Sichern")')
+    await click(page, page.locator('.signature-new'), animate)
+    await click(page, page.getByRole('radio', { name: 'Dunkelblau' }), animate)
+    await sign(page, animate)
+    await pause(450)
+    await click(page, page.locator('.dialog button:has-text("Sichern")'), animate)
   }
   box = await pageBox()
   const spot = [box.x + box.width * 0.2, box.y + box.height * 0.83]
@@ -343,14 +337,13 @@ async function annotate(page, { animate = false } = {}) {
   await pause(800)
 }
 
-async function select(page, label, move = null) {
-  if (label === 'Pfeil') return page.getByLabel('Formen', { exact: true }).selectOption('arrow')
-  const el = page.locator(`.markup-bar button[aria-label="${label}"]`)
-  if (move) {
-    const b = await el.boundingBox()
-    await move(b.x + b.width / 2, b.y + b.height / 2, 18)
+async function select(page, label, animate = false) {
+  if (label === 'Pfeil') {
+    const forms = page.getByLabel('Formen', { exact: true })
+    if (animate) await pointAt(page, forms)
+    return forms.selectOption('arrow')
   }
-  await el.click()
+  await click(page, page.locator(`.markup-bar button[aria-label="${label}"]`), animate)
 }
 
 /** Zooms out until the first page fits the window, so all markup is in view. */
@@ -382,25 +375,6 @@ async function shot(page, name) {
   await page.waitForFunction(() => !document.querySelector('.task'), null, { timeout: 120_000 })
   await page.screenshot({ path: join(out, `${name}.png`) })
   console.log(`docs/media/${name}.png`)
-}
-
-/** Moves the mouse in visible steps, since a recorded cursor would otherwise jump. */
-async function glide(page, x, y, steps = 28) {
-  await page.mouse.move(x, y, { steps })
-}
-
-function fakeCursor() {
-  // Headless browsers do not render the pointer, so the video gets a drawn one.
-  addEventListener('DOMContentLoaded', () => {
-    const el = document.createElement('div')
-    el.innerHTML =
-      '<svg width="22" height="22" viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6 3.6 6.4-2.6 1.4-3.6-6.4L6 18z" fill="#111" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>'
-    Object.assign(el.style, { position: 'fixed', left: '0', top: '0', zIndex: '2147483647', pointerEvents: 'none', transition: 'transform 60ms linear' })
-    document.body.append(el)
-    addEventListener('mousemove', (e) => (el.style.translate = `${e.clientX - 4}px ${e.clientY - 3}px`), true)
-    addEventListener('mousedown', () => (el.style.transform = 'scale(0.85)'), true)
-    addEventListener('mouseup', () => (el.style.transform = ''), true)
-  })
 }
 
 function convert(webm) {
