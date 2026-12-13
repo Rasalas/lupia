@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 
 export const commands = {
+  palette: ['Befehl suchen','Mod+Shift+P'],
   select: ['Auswählen','V'], highlight: ['Hervorheben','H'], note: ['Notiz zur Auswahl','N'],
   notes: ['Markierungen und Notizen','Shift+N'], ink: ['Zeichnen','D'], nib: ['Füller','F'],
   redact: ['Schwärzen','S'], text: ['Text einfügen','T'], rect: ['Rechteck','R'], ellipse: ['Oval','O'],
@@ -9,15 +10,15 @@ export const commands = {
   markup: ['Bearbeiten','Mod+Shift+A'], sidebar: ['Seitenleiste','Mod+Alt+S'],
   left: ['Nach links drehen','Mod+L'], right: ['Nach rechts drehen','Mod+R'],
   duplicate: ['Seiten duplizieren','Mod+D'], blank: ['Leere Seite einfügen','Mod+Shift+B'],
-  split: ['Einzel-PDFs','Shift+E'], protect: ['PDF schützen','Shift+P'], layout: ['Drucklayout','Shift+D'],
+  split: ['Einzel-PDFs','Shift+E'], protect: ['PDF schützen','Shift+P'],
   present: ['Von Anfang an präsentieren','F5'], presentHere: ['Ab aktueller Seite präsentieren','Shift+F5'],
   fit: ['An Breite anpassen','1'], page: ['Ganze Seite','2'], actual: ['Originalgröße','Mod+0'],
-  close: ['Dokument schließen','Mod+Shift+X'], settings: ['Tastenkürzel','Mod+,'],
+  close: ['Dokument schließen','Mod+Shift+X'], settings: ['Einstellungen','Mod+,'],
 } as const
 export type Command = keyof typeof commands
 export type Bindings = Record<Command, string>
 export const commandIds = Object.keys(commands) as Command[]
-const defaults = Object.fromEntries(commandIds.map((id) => [id,commands[id][1]])) as Bindings
+export const defaults = Object.fromEntries(commandIds.map((id) => [id,commands[id][1]])) as Bindings
 const fixed = ['Mod+A','Mod+C','Mod+O','Mod+P','Mod+S','Mod+Shift+S','Mod+F','Mod+G','Mod+Shift+G','Mod+Z','Mod+Shift+Z','Mod+Y','Mod+V','Mod+X','Mod+W','Mod+Q','Mod++','Mod+=','Mod+-']
 export function readBindings(): Bindings {
   try {
@@ -33,15 +34,16 @@ export function chord(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'sh
 export const shortcutLabel = (shortcut: string) => /Mac|iPhone|iPad/.test(navigator.platform)
   ? shortcut.replace('Mod+','⌘').replace('Shift+','⇧').replace('Alt+','⌥') : shortcut.replace('Mod+','Strg+').replace('Shift+','Umschalt+')
 
-export function Shortcuts({ bindings, onSave, onClose }: { bindings: Bindings; onSave: (value: Bindings) => void; onClose: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const [values,setValues] = useState(bindings)
+export function Shortcuts({ values, onChange }: { values: Bindings; onChange: (value: Bindings) => void }) {
   const [message,setMessage] = useState('')
-  useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog className="dialog shortcuts" ref={dialog} onClose={onClose}>
-    <h2>Tastenkürzel</h2>
-    <p>Wähle ein Feld und drücke die gewünschte Kombination. Die Rücktaste entfernt das Kürzel. Standardbefehle wie Kopieren, Sichern und Drucken bleiben reserviert.</p>
-    <div>{commandIds.map((id) => <label key={id}>{commands[id][0]}
+  const [query,setQuery] = useState('')
+  const term = query.trim().toLowerCase()
+  const matches = commandIds.filter(id=>commands[id][0].toLowerCase().includes(term))
+  return <div className="shortcuts">
+    <input type="search" aria-label="Befehl suchen" placeholder="Befehl suchen" value={query} onChange={e=>{setQuery(e.target.value); setMessage('')}} />
+    <p role="status" className={message ? 'conflict' : ''}>{message || 'Feld wählen und Kürzel drücken. Mit der Rücktaste entfernst du es.'}</p>
+    <div>{!matches.length && <p>Kein passender Befehl.</p>}
+    {matches.map((id) => <label key={id}>{commands[id][0]}
       <input aria-label={commands[id][0]} readOnly value={shortcutLabel(values[id])} placeholder="Ohne" onKeyDown={(e) => {
         if (e.key === 'Tab' || e.key === 'Escape') return
         e.preventDefault()
@@ -52,13 +54,9 @@ export function Shortcuts({ bindings, onSave, onClose }: { bindings: Bindings; o
         const used = value && commandIds.find((other) => other !== id && values[other] === value)
         if (used) return setMessage('Bereits belegt für „' + commands[used][0] + '“.')
         setMessage('')
-        setValues({ ...values, [id]: value })
+        onChange({ ...values, [id]: value })
       }} />
     </label>)}</div>
-    <p role="status">{message}</p>
-    <footer><button className="button" onClick={() => { setValues(defaults); setMessage('') }}>Zurücksetzen</button>
-      <button className="button" onClick={onClose}>Abbrechen</button>
-      <button className="button is-primary" onClick={() => { localStorage.setItem('shortcuts', JSON.stringify(values)); onSave(values); onClose() }}>Sichern</button>
-    </footer>
-  </dialog>
+    <button className="button is-quiet" onClick={()=>{onChange(defaults); setMessage(''); setQuery('')}}>Alle Kürzel zurücksetzen</button>
+  </div>
 }

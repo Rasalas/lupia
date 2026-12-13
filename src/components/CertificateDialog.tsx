@@ -1,3 +1,4 @@
+import { FileSignature } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 interface Props {
@@ -55,7 +56,7 @@ export function CertificateDialog({ original, changed, prepare, save, onClose }:
       <label>Passwort<input type="password" autoComplete="off" name="password" /></label>
       {error && <p role="alert">{error}</p>}
       <footer><button className="button" type="button" disabled={busy} onClick={onClose}>Schließen</button>
-        <button className="button is-primary" disabled={busy}>{busy ? 'Signiert …' : 'Signierte Kopie sichern …'}</button></footer>
+        <button className="button is-primary" disabled={busy}><FileSignature size={15}/>{busy ? 'Signiert …' : 'Signierte Kopie sichern …'}</button></footer>
     </form>
   </dialog>
 }

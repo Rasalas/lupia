@@ -21,6 +21,7 @@ const HANDLES: { id: Edge; fx: number; fy: number; label: string }[] = [
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 interface OverlayProps {
+  locked?: boolean
   /** The page's own size, as in its source. */
   size: PageSize
   rotation: Rotation
@@ -32,7 +33,7 @@ interface OverlayProps {
 }
 
 /** Dims what the crop leaves out and offers handles to move and resize it. Covers the whole page. */
-export function CropOverlay({ size, rotation, scale, draft, onChange }: OverlayProps) {
+export function CropOverlay({ size, rotation, scale, draft, onChange, locked }: OverlayProps) {
   const bounds = rotatedSize(size, rotation)
   const view = viewRect(draft, size, rotation)
   const drag = useRef<{ handle: CropHandle; x: number; y: number; start: Rect } | null>(null)
@@ -50,7 +51,7 @@ export function CropOverlay({ size, rotation, scale, draft, onChange }: OverlayP
   }
   const move = (e: PointerEvent) => {
     const d = drag.current
-    if (d) change(dragCrop(d.start, d.handle, (e.clientX - d.x) / scale, (e.clientY - d.y) / scale, bounds))
+    if (d) change(dragCrop(d.start, d.handle, (e.clientX - d.x) / scale, (e.clientY - d.y) / scale, bounds, locked))
   }
   const end = () => {
     drag.current = null
@@ -60,7 +61,7 @@ export function CropOverlay({ size, rotation, scale, draft, onChange }: OverlayP
     if (!arrow || e.metaKey || e.ctrlKey || e.altKey) return
     e.preventDefault()
     const step = e.shiftKey ? 10 : 1
-    change(dragCrop(view, handle, arrow[0] * step, arrow[1] * step, bounds))
+    change(dragCrop(view, handle, arrow[0] * step, arrow[1] * step, bounds, locked))
   }
   const pointer = { onPointerMove: move, onPointerUp: end, onPointerCancel: end }
 
@@ -144,7 +145,6 @@ export function CropBar({ count, hasCrop, onApply, onReset, onCancel }: BarProps
           </button>
         ) : null}
         <button className="button" onClick={onCancel}>
-          <Icon name="close" width={15} />
           Abbrechen
         </button>
         <button className="button is-primary" onClick={() => onApply(everyone)}>

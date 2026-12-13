@@ -7,19 +7,7 @@ import type { Message } from '../model/mail'
 import { download } from '../desktop'
 import HtmlPreview from './HtmlPreview'
 
-// Only resolve content IDs against raster images already present in this mail.
-function embeddedImages(mail?: Message) {
-  const images = new Map<string,string>()
-  let remaining = 16 * 1024 * 1024
-  for (const { bytes, cid, mime } of mail?.attachments ?? []) {
-    if (!cid || !mime || !/^image\/(png|jpeg|gif|webp|avif)$/i.test(mime) || bytes.length > remaining) continue
-    remaining -= bytes.length
-    let data = ''
-    for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i,i+8192))
-    images.set(cid.replace(/^<|>$/g,''), 'data:' + mime + ';base64,' + btoa(data))
-  }
-  return images
-}
+import { embeddedImages, openMessages, readMessage } from '../model/openMail'
 
 // Extract text without creating a live browser document or loading resources.
 function readingText(html:string) {
@@ -50,18 +38,13 @@ export default function MailPreview({file,remember,onAttachment}: {file:File;rem
   const [error, setError] = useState('')
   useEffect(() => {
     if (file.size > 64 * 1024 * 1024) return setError('Die Nachricht ist größer als 64 MiB.')
-    const worker = new Worker(new URL('../model/mail.worker.ts', import.meta.url), { type: 'module' })
-    const finish = (mail?: Message) => {
-      worker.terminate()
-      clearTimeout(timer)
-      if (mail) setMessage(mail)
-      else setError('Die Nachricht konnte nicht gelesen werden.')
-    }
-    const timer = setTimeout(finish, 20000)
-    worker.onmessage = ({ data }) => finish(data)
-    worker.onerror = () => finish()
-    void file.arrayBuffer().then(data => worker.postMessage({ name: file.name, data }, [data])).catch(() => finish())
-    return () => { clearTimeout(timer); worker.terminate() }
+    const controller = new AbortController()
+    void readMessage(file,controller.signal).then(mail=>{
+      if (controller.signal.aborted) return
+      openMessages.set(file,mail)
+      setMessage(mail)
+    }).catch(()=>{ if (!controller.signal.aborted) setError('Die Nachricht konnte nicht gelesen werden.') })
+    return () => { controller.abort(); openMessages.delete(file) }
   }, [file])
   if (!message) return <p className="preview-message">{error || 'Nachricht wird gelesen …'}</p>
   const date = Date.parse(message.date ?? '')

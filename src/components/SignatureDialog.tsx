@@ -116,7 +116,6 @@ export function SignatureDialog({ onSave, onClose }: Props) {
         </button>
         <span />
         <button className="button" onClick={() => dialog.current!.close()}>
-          <Icon name="close" width={15} />
           Abbrechen
         </button>
         <button className="button is-primary" disabled={!paths.length} onClick={save}>

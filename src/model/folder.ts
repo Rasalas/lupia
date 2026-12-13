@@ -15,6 +15,13 @@ export const codeLanguages: Record<string, string> = {
 }
 
 export const previewTypes: Record<string, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  zip: 'application/zip',
+  ics: 'text/calendar',
+  vcf: 'text/vcard',
   pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   odp:'application/vnd.oasis.opendocument.presentation',
   'stl': 'model/stl',

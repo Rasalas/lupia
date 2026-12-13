@@ -56,7 +56,7 @@ function readFiles(paths: string[]) {
   return Promise.all(paths.map(readPath))
 }
 
-const entryForPath = (path: string) => ({ path, name: basename(path), load: () => readPath(path) })
+export const entryForPath = (path: string) => ({ path, name: basename(path), load: () => readPath(path) })
 
 async function listFolder(path: string) {
   const { invoke } = await import('@tauri-apps/api/core')
@@ -88,14 +88,22 @@ export async function onFilesOpened(handler: () => void): Promise<() => void> {
   return listen('files-opened', handler)
 }
 
+export class CopyNameTaken extends Error {}
+
 /** Asks where to save; returns false if the user cancelled. */
-export async function saveWithDialog(bytes: Uint8Array, name: string): Promise<boolean> {
+export async function saveWithDialog(bytes: Uint8Array, name: string, newFile = false): Promise<boolean> {
   const { save } = await import('@tauri-apps/plugin-dialog')
   const { writeFile } = await import('@tauri-apps/plugin-fs')
   const ext = /\.([a-z0-9]{1,16})$/i.exec(name)?.[1].toLowerCase()
   const path = await save({ defaultPath: name, filters: ext ? [{ name: ext.toUpperCase(), extensions: [ext] }] : undefined })
   if (!path) return false
-  await writeFile(path, bytes)
+  // Exclusive creation protects the input even through aliases and hard links.
+  try {
+    await writeFile(path, bytes, { createNew: newFile })
+  } catch (error) {
+    if (newFile && /os error (17|80|183)\b|already exists|file exists/i.test(String(error))) throw new CopyNameTaken()
+    throw error
+  }
   return true
 }
 
@@ -155,9 +163,9 @@ export async function dismissPreview() {
   await invoke('dismiss_preview')
 }
 
-export async function download(bytes: Uint8Array, name: string, type = 'application/pdf') {
+export async function download(bytes: Uint8Array, name: string, type = 'application/pdf', newFile = false) {
   if (isDesktop) {
-    return saveWithDialog(bytes, name)
+    return saveWithDialog(bytes, name, newFile)
   }
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type }))
   const a = document.createElement('a')
@@ -169,6 +177,11 @@ export async function download(bytes: Uint8Array, name: string, type = 'applicat
 }
 
 export type RecentItem = [path:string,directory:boolean]
+
+export async function pinnedItems(toggle?:string) {
+  const {invoke}=await import('@tauri-apps/api/core')
+  return invoke<RecentItem[]>('pinned_items',{toggle:toggle??null})
+}
 
 export async function recentItems() {
   const {invoke} = await import('@tauri-apps/api/core')
@@ -189,4 +202,52 @@ export async function reopenRecent([path,directory]:RecentItem) {
   const {invoke} = await import('@tauri-apps/api/core')
   await invoke('reopen_recent',{path,directory})
   return directory ? folderAt(path) : readPath(path)
+}
+
+export async function fileDigest(file: File) {
+  const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export async function replaceDocument(path: string, digest: string, bytes: Uint8Array) {
+  const { invoke } = await import('@tauri-apps/api/core')
+  return invoke<string>('replace_document', bytes, {headers: {path: encodeURIComponent(path), digest}})
+}
+
+export async function printQueues(): Promise<string[]> {
+  if (!isDesktop || !/Mac|Linux/.test(navigator.platform)) return []
+  const {invoke} = await import('@tauri-apps/api/core')
+  return invoke<string[]>('print_queues')
+}
+
+export async function printerOptions(printer: string) {
+  const {invoke} = await import('@tauri-apps/api/core')
+  return invoke<import('./model/printers').Capabilities>('printer_options', { printer })
+}
+
+export async function printDirect(bytes: Uint8Array, job: import('./model/printers').DirectJob) {
+  const {invoke} = await import('@tauri-apps/api/core')
+  await invoke('print_direct',bytes,{headers:{
+    printer:encodeURIComponent(job.printer), copies:String(job.copies), options:JSON.stringify(job.options),
+  }})
+}
+
+// Called directly from the confirmation click, including Safari's window.open.
+export async function systemPrint(bytes: Uint8Array, title: string) {
+  if (isDesktop) return printDocument(bytes, title + '.pdf')
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type:'application/pdf' }))
+  if (/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent)) {
+    if (!open(url,'_blank')) { URL.revokeObjectURL(url); throw new Error('popup') }
+    setTimeout(()=>URL.revokeObjectURL(url),60_000)
+    return
+  }
+  const frame = document.createElement('iframe')
+  frame.className='print-frame'
+  frame.src=url
+  frame.onload=()=>{
+    try { frame.contentWindow!.focus(); frame.contentWindow!.print() }
+    catch { open(url,'_blank') }
+    setTimeout(()=>{frame.remove();URL.revokeObjectURL(url)},60_000)
+  }
+  document.body.append(frame)
 }

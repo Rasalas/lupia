@@ -81,9 +81,22 @@ export function displayedSize(size: PageSize, page: Shown): PageSize {
 }
 
 /** Moves or resizes a rectangle on the displayed page by a pointer delta, keeping it inside `bounds`. */
-export function dragCrop(start: Rect, handle: CropHandle, dx: number, dy: number, bounds: PageSize): Rect {
+export function dragCrop(start: Rect, handle: CropHandle, dx: number, dy: number, bounds: PageSize, locked = false): Rect {
   if (handle === 'move') {
     return { ...start, x: clamp(start.x + dx, 0, bounds.width - start.w), y: clamp(start.y + dy, 0, bounds.height - start.h) }
+  }
+  if (locked) {
+    // Scale around the opposite corner (or the opposite edge midpoint).
+    const sx = handle.includes('e') ? 1 : handle.includes('w') ? -1 : 0
+    const sy = handle.includes('s') ? 1 : handle.includes('n') ? -1 : 0
+    const x = start.x + (1-sx)*start.w/2, y = start.y + (1-sy)*start.h/2
+    const room = (anchor:number, dir:number, limit:number) =>
+      dir>0 ? limit-anchor : dir<0 ? anchor : 2*Math.min(anchor,limit-anchor)
+    const max = Math.min(room(x,sx,bounds.width)/start.w,room(y,sy,bounds.height)/start.h)
+    const k = 1 + (sx*dx*start.w + sy*dy*start.h)/((sx*start.w)**2+(sy*start.h)**2)
+    const scale = clamp(k,Math.min(max,MIN_CROP/Math.min(start.w,start.h)),max)
+    const w=start.w*scale, h=start.h*scale
+    return {x:x-(1-sx)*w/2,y:y-(1-sy)*h/2,w,h}
   }
   const minW = Math.min(MIN_CROP, bounds.width)
   const minH = Math.min(MIN_CROP, bounds.height)

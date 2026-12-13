@@ -1,0 +1,88 @@
+import {chromium,webkit} from 'playwright'
+import {readFileSync,readdirSync} from 'node:fs'
+import {resolve} from 'node:path'
+import assert from 'node:assert/strict'
+const files=readdirSync('Beispieldaten')
+const path=id=>resolve('Beispieldaten',files.find(s=>s.startsWith(id+' ')))
+for(const engine of [chromium,webkit]) {
+  const browser=await engine.launch()
+  try {
+    const page=await browser.newPage({viewport:{width:1250,height:840}})
+    const errors=[]
+    page.on('pageerror',e=>{errors.push(e.message);console.error(e.message,e.stack?.slice(0,480))})
+    page.on('dialog',dialog=>dialog.type()==='beforeunload'?dialog.accept():dialog.dismiss())
+    page.setDefaultTimeout(10000)
+    await page.route('http://localhost/**',r=>r.fulfill({path:resolve('dist',new URL(r.request().url()).pathname.slice(1)||'index.html')}))
+    const open=async id=>{
+      await page.goto('http://localhost/')
+      await page.locator('input[type=file]').first().setInputFiles(path(id))
+      console.log(engine.name(),id)
+    }
+    for (const [id,label] of [['60','Abend am Mondsee'],['61','Abend am Mondsee'],['64','Mondsee/62 Abendmessung.xlsx'],['65','Steg Nord'],['66','lea@example.org']]){
+      await open(id)
+      await page.locator('article').getByText(label,{exact:false}).first().waitFor()
+    }
+    for(const id of ['62','63']){
+      await open(id)
+      await page.locator('td').getByText('leicht bewölkt',{exact:true}).first().waitFor()
+      await page.getByLabel('Tabellenblatt').selectOption({label:'Im Wald'})
+      await page.locator('td').getByText('Lichtung',{exact:true}).first().waitFor()
+    }
+    await open('01')
+    await page.locator('.viewer-page:not(.is-loading)').first().waitFor()
+    await page.keyboard.press('Control+Shift+p')
+    const search=page.getByRole('combobox',{name:'Befehl suchen'})
+    await search.fill('vergleichen')
+    await page.keyboard.press('Enter')
+    await page.locator('.compare input[type=file]').setInputFiles(path('02'))
+    await page.locator('.compare section canvas').waitFor()
+    await page.getByLabel('Unterschiede hervorheben').check()
+    await page.locator('.compare .difference img').waitFor()
+    await page.keyboard.press('Escape')
+    await page.goto('http://localhost/')
+    await page.locator('input[webkitdirectory]').evaluate((el,base64)=>{
+      const files=['A.png','B.png','C.png'].map(name=>{
+        const file=new File([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],name)
+        Object.defineProperty(file,'webkitRelativePath',{value:'Bilder/'+name})
+        return file
+      })
+      Object.defineProperty(el,'files',{value:files})
+      el.dispatchEvent(new Event('change',{bubbles:true}))
+    },readFileSync(path('04')).toString('base64'))
+    for(const name of ['A.png','B.png']) {
+      await page.locator('.viewer-page:not(.is-loading)').waitFor()
+      await page.getByText(name,{exact:true}).first().waitFor()
+      await page.keyboard.press('Control+r')
+      await page.keyboard.press('ArrowRight')
+      await page.waitForFunction(old=>!document.title.startsWith(old+' '),name[0])
+    }
+    const persisted=()=>page.evaluate(()=>new Promise(resolve=>{
+      const db=indexedDB.open('vorschau-web')
+      db.onsuccess=()=>{
+        const req=db.result.transaction('session').objectStore('session').get('current')
+        req.onsuccess=()=>{db.result.close(); resolve(req.result ? 1+req.result.others.length : 0)}
+      }
+    }))
+    async function waitForDrafts(n){
+      for(let i=0;i<80;i++){
+        if(await persisted()===n) return
+        await page.waitForTimeout(100)
+      }
+      assert.equal(await persisted(),n)
+    }
+    await waitForDrafts(2)
+    await page.reload()
+    await page.locator('.restore').nth(1).waitFor()
+    assert.deepEqual((await page.locator('.restore strong').allTextContents()).sort(),['A','B'])
+    await page.locator('.restore').first().getByText('Verwerfen').click()
+    await page.waitForFunction(()=>document.querySelectorAll('.restore').length===1)
+    await waitForDrafts(1)
+    await page.getByText('Wiederherstellen',{exact:true}).click()
+    await page.locator('.viewer-page:not(.is-loading)').waitFor()
+    await page.reload()
+    await page.locator('.restore').first().waitFor()
+    assert.equal(await page.locator('.restore').count(),1)
+    assert.deepEqual(errors,[])
+    console.log(engine.name(),'office, archive, calendar, contacts, compare, palette, multi-document recovery passed')
+  } finally {await browser.close()}
+}

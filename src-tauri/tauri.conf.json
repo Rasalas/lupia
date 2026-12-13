@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "Vorschau",
+        "title": "PDF Preview",
         "width": 1280,
         "height": 860,
         "minWidth": 720,
@@ -53,6 +53,13 @@
       {"ext": ["m4a"], "mimeType": "audio/mp4", "contentTypes": ["public.mpeg-4-audio"], "role": "Viewer", "rank": "Alternate"},
       {"ext": ["ogg", "oga"], "mimeType": "audio/ogg", "contentTypes": ["org.xiph.ogg-audio"], "role": "Viewer", "rank": "Alternate"},
       {"ext": ["flac"], "mimeType": "audio/flac", "contentTypes": ["org.xiph.flac"], "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["docx"], "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["xlsx"], "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["odt"], "mimeType": "application/vnd.oasis.opendocument.text", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["ods"], "mimeType": "application/vnd.oasis.opendocument.spreadsheet", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["zip"], "mimeType": "application/zip", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["ics"], "mimeType": "text/calendar", "role": "Viewer", "rank": "Alternate"},
+      {"ext": ["vcf"], "mimeType": "text/vcard", "role": "Viewer", "rank": "Alternate"},
       {"ext": ["pptx"], "mimeType": "application/vnd.openxmlformats-officedocument.presentationml.presentation", "role": "Viewer", "rank": "Alternate"},
       {"ext": ["odp"], "mimeType": "application/vnd.oasis.opendocument.presentation", "role": "Viewer", "rank": "Alternate"},
       {"ext": ["stl"], "mimeType": "model/stl", "role": "Viewer", "rank": "Alternate"},

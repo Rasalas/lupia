@@ -27,6 +27,7 @@ const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
 ]
 
 interface Props {
+  onPhoto?: () => void
   bindings: Bindings
   tool: Tool
   style: MarkupStyle
@@ -70,6 +71,9 @@ export function MarkupBar(p: Props) {
   return (
     <div className={`markup-bar${p.compact ? ' is-compact' : ''}`} role="toolbar" aria-label="Markierungswerkzeuge">
       <div className="toolbar-group markup-tools">
+        {p.onPhoto && <button className="tool" aria-label="Bild anpassen" title="Zuschneiden, begradigen und Farben anpassen" onClick={p.onPhoto}>
+          <Icon name="crop"/><span>Bild anpassen</span>
+        </button>}
         {TOOLS.map((t) => (
           <button key={t.tool} className="tool" title={t.label + ' ' + shortcutLabel(p.bindings[t.tool])} aria-label={t.label} aria-pressed={p.tool === t.tool}
             onMouseDown={(e) => { if (t.tool === 'highlight' || t.tool === 'redact') e.preventDefault() }}
@@ -78,7 +82,7 @@ export function MarkupBar(p: Props) {
             {captions[t.tool] && <span>{captions[t.tool]}</span>}
           </button>
         ))}
-        <label className="tool shape-picker" data-active={!!shape} title="Formen">
+        <label className="tool shape-picker" data-active={!!shape} title="Beim Ziehen ⇧ halten für Quadrate, Kreise und Winkel in 45°-Schritten">
           <Icon name={shape?.icon ?? 'square'} /><span>{shape?.label ?? 'Formen'}</span><Icon name="down" width={12} />
           <select aria-label="Formen" value={shape?.tool ?? ''} onChange={(e) => {
             p.onTool(e.target.value as Tool)

@@ -44,3 +44,9 @@ it('erhält den ersten Datensatz bei einem Index ohne Spaltennamen', () => {
   expect(data.slice(head)[0]).toEqual(['1','Mara'])
   expect(headerRows([['1',''],['2','Bonn'],['3','Köln']])).toBe(0)
 })
+
+it('verbirgt Zugangsdaten auch in der Druckfassung von Anhängen',async()=>{
+  const {maskedTable}=await import('./table')
+  const rows=[['Bericht'],['Name','api_key'],['Anna','kein-echter-schluessel']]
+  expect(maskedTable(rows,2)).toEqual([rows[0],rows[1],['Anna','••••••••']])
+})

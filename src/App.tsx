@@ -1,18 +1,22 @@
-import { ArrowLeft, Play } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Play, Save } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
+import { CompareDialog } from './components/CompareDialog'
+import { CommandPalette } from './components/CommandPalette'
+import { CorrectionDialog } from './components/CorrectionDialog'
 import { Presentation } from './components/Presentation'
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useMemo, useReducer, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { detectFormat, formats, snippet, snippets, type Format } from './model/paste'
 import { pagePng } from './components/AreaCopy'
 import { PlacedPages, type MarkupStyle, type Signature, type Tool } from './components/AnnotationLayer'
-import { Shortcuts, readBindings, commandIds, chord, shortcutLabel } from './components/Shortcuts'
-import { PrintDialog, DocumentProof } from './components/PrintDialog'
-import type { PrintSettings } from './model/print'
+import { commands, readBindings, commandIds, chord, shortcutLabel } from './components/Shortcuts'
+import { PrintDialog } from './components/PrintDialog'
+import type { PrintSource } from './pdf/print'
+import { openMessages } from './model/openMail'
 import { Highlights } from './components/Highlights'
 import { CodeHints } from './components/CodeTarget'
 import { codeHintKey } from './model/codeHints'
 import { CertificateDialog } from './components/CertificateDialog'
-import { AboutDialog } from './components/AboutDialog'
+import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { Bookmarks } from './components/Bookmarks'
 import { BottomBar } from './components/BottomBar'
 import { ExportDialog, type ExportMode } from './components/ExportDialog'
@@ -21,6 +25,7 @@ import { containsInvoice, originalInvoice, originalPdf, type InvoiceFile } from 
 import { hasRedactions } from './model/redactions'
 import { EmptyState } from './components/EmptyState'
 import { MarkupBar } from './components/MarkupBar'
+import { PhotoEditor } from './components/PhotoEditor'
 import { Jbig2Dialog } from './components/Jbig2Dialog'
 import { PasswordDialog } from './components/PasswordDialog'
 import { SignatureDialog } from './components/SignatureDialog'
@@ -35,24 +40,24 @@ import { SignatureFileError, exportSignatures, importSignatures } from './model/
 import type { Page, Point, Rect } from './model/types'
 import { isScan } from './ocr/scans'
 import { useRecognition, type Task } from './ocr/useRecognition'
+import { directFormat, diskMatches, originalFormat, saveName } from './model/save'
 import type { ExportRequest } from './pdf/files'
 import type { CompressStats } from './pdf/compress'
 import { A4, ACCEPT, ImportError, blankSource, importFile } from './pdf/import'
 import { releaseSource } from './pdf/pdfjs'
 import { countMatches, normalizeQuery, pageStrings } from './pdf/text'
-import { clearSession, hasEdits, loadSession, saveSession, type Session } from './persist'
+import { hasEdits, loadSessions, saveSessions, snapshot, type Session } from './persist'
 import { FileSidebar } from './components/FileSidebar'
 import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
 import { fileType, makeFolder, previewType, previewTypes, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
-import { rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, printDocument, download, takeOpenedFiles } from './desktop'
+import { CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
 import type { Annotation } from './model/types'
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3, 4]
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
-const isSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent)
 const MOD = isMac ? '⌘' : 'Strg+'
 
 
@@ -75,8 +80,14 @@ type MenuState = { x: number; y: number } & (
   | { kind: 'page'; from?: string; on?: string }
   | { kind: 'file'; entry: FolderEntry }
   | { kind: 'gap'; at: number }
-  | { kind: 'document' | 'more' | 'zoom' | 'open' }
+  | { kind: 'document' | 'preview' | 'more' | 'zoom' | 'open' | 'save' }
 )
+
+function changed(doc: State) {
+  if (!pagesOf(doc).length) return false
+  if (doc.disk) return !diskMatches(doc)
+  return !!doc.restoredEdit || hasEdits(doc.title, pagesOf(doc), doc.sources, doc.fields)
+}
 
 export default function App({ quick = false }: { quick?: boolean }) {
   const [state, dispatch] = useReducer(reducer, initialState)
@@ -94,9 +105,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const paused = useRef(false)
   const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth > 820)
   const [bindings, setBindings] = useState(readBindings)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [proof,setProof] = useState<{bytes:Uint8Array;title:string}>()
-  const [printOpen, setPrintOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>()
+  const [proof,setProof] = useState<PrintSource>()
   const [highlightsOpen, setHighlightsOpen] = useState(false)
   const [editNote, setEditNote] = useState<{ pageId: string; id: string } | null>(null)
   const [certificateOpen, setCertificateOpen] = useState(false)
@@ -110,18 +120,25 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const compact = useMedia(COMPACT)
   const narrow = useMedia('(max-width: 530px)')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [comparing,setComparing]=useState(false)
+  const [palette,setPalette]=useState(false)
+  const [correcting,setCorrecting]=useState(false)
   const [selecting, setSelecting] = useState(false)
   const [cropping, setCropping] = useState<CropRequest | null>(null)
+  const [photoId,setPhotoId] = useState<string>()
+  const photoPage = photoId ? pages.find(p=>p.id===photoId) : undefined
   const [task, setTask] = useState<Task | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest | null>(null)
-  const [session, setSession] = useState<Session | null>(null)
+  const [sessions, setSessions] = useState<Session[]>([])
   const [dropping, setDropping] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const signatureInput = useRef<HTMLInputElement>(null)
+  const [saveError, setSaveError] = useState('')
+  const saving = useRef(false)
   const [exportMode, setExportMode] = useState<ExportMode | null>(null)
   const insertAt = useRef<number | null>(null)
-  // Saving starts only once the user has decided about a stored session, so it is never overwritten by accident.
+  // Keep unclaimed drafts alongside the documents currently being edited.
   const [recovery, setRecovery] = useState(() => localStorage.getItem('recovery') !== 'off')
   const [persisting, setPersisting] = useState(false)
 
@@ -138,8 +155,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
   latest.current = state
   const files = useMemo(() => folder ? visibleFiles(folder) : [], [folder])
   const edited = new Set(drafts.current.keys())
-  const changed = (doc: State) => hasEdits(doc.title, pagesOf(doc), doc.sources, doc.fields)
-  if (folder && pages.length && changed(state)) edited.add(folder.current)
+  const recoverable = useMemo(() => changed(state), [state])
+  if (folder && recoverable) edited.add(folder.current)
   const [tool, setTool] = useState<Tool>('select')
   const [style, setStyle] = useState<MarkupStyle>({ color: '#e5383b', width: 2, size: 14 })
   const [highlightColor, setHighlightColor] = useState('#ffd400')
@@ -155,7 +172,6 @@ export default function App({ quick = false }: { quick?: boolean }) {
   })
   const [signature, setSignature] = useState<Signature | null>(null)
   const [signatureDialog, setSignatureDialog] = useState(false)
-  const [about, setAbout] = useState(false)
   const [jbig2Warning, setJbig2Warning] = useState(false)
   useEffect(() => { if (!quick) localStorage.setItem('signatures', JSON.stringify(signatures)) }, [quick, signatures])
 
@@ -211,41 +227,52 @@ export default function App({ quick = false }: { quick?: boolean }) {
       setPersisting(true)
       return
     }
-    loadSession().then((s) => {
-      if (s?.pages.length && localStorage.getItem('recovery') !== 'off') setSession(s)
-      else setPersisting(true)
-    })
-  }, [quick])
+    let live=true
+    void loadSessions().then(stored=>{
+      if (!live || localStorage.getItem('recovery')==='off') return
+      setSessions(stored)
+      setPersisting(true)
+    }).catch(()=>{if (live) toast('Entwürfe konnten nicht geladen werden. Bitte sichere Änderungen manuell.')})
+    return ()=>{live=false}
+  }, [quick,toast])
 
-  // Browsing untouched siblings must not overwrite a real edit with a preview.
-  const recoverable = useMemo(() => hasEdits(state.title, pages, state.sources, state.fields),
-    [pages, state.title, state.sources, state.fields])
-  const pendingDraft = recoverable ? state : Array.from(drafts.current.values()).at(-1)
-  const draftPages = pendingDraft && pagesOf(pendingDraft)
-  const draftTitle = pendingDraft?.title
-  const draftSources = pendingDraft?.sources
-  const draftFields = pendingDraft?.fields
-  const draftOcr = pendingDraft?.ocr
-  useEffect(() => {
-    if (quick || !recovery) return
-    if (!persisting) {
-      if (draftPages && session) { setSession(null); setPersisting(true) }
-      return
+  const unsaved = recoverable || drafts.current.size>0
+  const flushDrafts = useRef<()=>Promise<unknown>>(async()=>{})
+  useEffect(()=>{
+    if (quick || !recovery || !persisting) return
+    const active = [...(recoverable ? [state] : []),...drafts.current.values()]
+    const all = active.map(doc=>snapshot(doc.title,pagesOf(doc),doc.sources,doc.fields,doc.ocr,
+      !!(doc.disk?.saved || doc.restoredEdit))).concat(sessions)
+    let pending: Promise<unknown> | undefined
+    const flush = ()=>pending ??= saveSessions(all).catch(error=>{
+      pending=undefined
+      toast('Entwürfe konnten nicht gespeichert werden. Bitte sichere Änderungen manuell.')
+      throw error
+    })
+    flushDrafts.current=flush
+    const write=()=>void flush().catch(()=>undefined)
+    const timer=setTimeout(write,300)
+    window.addEventListener('pagehide',write)
+    return ()=>{clearTimeout(timer);window.removeEventListener('pagehide',write)}
+  },[quick,recovery,persisting,recoverable,pages,state.sources,state.title,state.fields,state.ocr,state.disk,folder,sessions,toast])
+
+  useEffect(()=>{
+    if (quick) return
+    if (isDesktop) {
+      void import('@tauri-apps/api/core').then(({invoke})=>invoke('set_unsaved',{dirty:unsaved})).catch(()=>{})
+    } else if (unsaved) {
+      const warn=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue=true}
+      window.addEventListener('beforeunload',warn)
+      return ()=>window.removeEventListener('beforeunload',warn)
     }
-    if (!draftPages || !draftSources || draftTitle === undefined) {
-      void clearSession().catch(() => undefined)
-      return
-    }
-    const t = setTimeout(() => saveSession(draftTitle, draftPages, draftSources, draftFields, draftOcr), 600)
-    return () => clearTimeout(t)
-  }, [quick, persisting, recovery, session, draftPages, draftTitle, draftSources, draftFields, draftOcr])
+  },[quick,unsaved])
 
   // Show the pages an edit touched. Annotation edits leave the view where it is.
-  const layoutKey = pages.map((p) => `${p.id}:${p.rotation}:${p.crop ? Object.values(p.crop) : ''}`).join()
+  const layoutKey = pages.map((p) => `${p.id}:${p.sourceId}:${p.rotation}:${p.crop ? Object.values(p.crop) : ''}`).join()
   useEffect(() => setScrollRequest((n) => n + 1), [layoutKey])
 
   useEffect(() => {
-    document.title = pages.length ? `${state.title || 'Unbenannt'} – Vorschau` : 'Vorschau'
+    document.title = pages.length ? `${state.title || 'Unbenannt'} – PDF Preview` : 'PDF Preview'
   }, [pages.length, state.title])
 
   useEffect(() => setActiveHit(null), [q, pages, state.sources])
@@ -264,7 +291,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         let n = 0
         try {
           const source = state.sources[page.sourceId]
-          const read = state.ocr[page.sourceId]?.[page.index]
+          const read = page.correctedText ?? state.ocr[page.sourceId]?.[page.index]
           const items = await pageStrings(source, page.index, read)
           n = countMatches(items, q)
           if (isScan(source, !!read, items)) scans.push(page.id)
@@ -356,6 +383,12 @@ export default function App({ quick = false }: { quick?: boolean }) {
             const sources = await readDocument(file)
             if (!sources.length) return
             doc = reducer(initialState, { type: 'import', sources, before: null })
+            const path = pathOf(file)
+            if (isDesktop && !quick && path && path === next.current.path && sources.length === 1 && originalFormat(sources[0])) {
+              const digest = await fileDigest(file).catch(() => undefined)
+              if (digest) doc.disk = {path, digest, sourceId:sources[0].id, pageId:pagesOf(doc)[0].id,
+                title:doc.title, pages:pagesOf(doc), fields:doc.fields}
+            }
           }
         } catch (e) {
           if (next.entries.length < 2) throw e
@@ -504,8 +537,6 @@ export default function App({ quick = false }: { quick?: boolean }) {
       setPreview(undefined)
       setSidebarOpen(!compact)
     }
-    setSession(null)
-    setPersisting(true)
     dispatch({ type: 'import', sources, before })
   }
 
@@ -543,14 +574,45 @@ export default function App({ quick = false }: { quick?: boolean }) {
     const near = pages[at - 1] ?? pages[at]
     const ref = near && state.sources[near.sourceId].kind !== 'image' ? near : undefined
     const size = ref ? state.sources[ref.sourceId].pages[ref.index] : A4
-    setSession(null)
-    setPersisting(true)
     dispatch({ type: 'import', sources: [blankSource(ref ? displayedSize(size, ref) : A4)], before: pages[at]?.id ?? null })
+  }
+
+  const inPlace = directFormat(state, folder?.current.path, redacted)
+  const save = async () => {
+    if (task || saving.current || switching.current || !pages.length) return
+    const disk = state.disk
+    if (!inPlace || !disk) return isDesktop ? setExportMode('pdf') : exportPdf(pages)
+    if (!recoverable) return
+    saving.current = true
+    setTask({label:'Änderungen werden gesichert', progress:null})
+    try {
+      const { exportFiles } = await import('./pdf/files')
+      const result = await exportFiles(pages, state.sources, state.title, {
+        format:inPlace, numbers:pages.map((_,i) => i+1), compress:false,
+      }, {fields:state.fields, ocr:state.ocr}, () => {})
+      const digest = await replaceDocument(disk.path, disk.digest, result.bytes)
+      dispatch({type:'saved', previous:disk, disk:{...disk, digest, pages, fields:state.fields, saved:true}})
+      // Refresh this thumbnail and future reads without disturbing other folder drafts.
+      if (folder) {
+        const updated = entryForPath(disk.path)
+        setFolder({...folder, current:updated, entries:folder.entries.map(e => e === folder.current ? updated : e)})
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error && error.name==='UnsupportedGlyph' ? error.message : error === 'changed'
+        ? 'Die Datei wurde außerhalb der App geändert oder verschoben. Sichere deine Änderungen als Kopie.'
+        : 'Die Originaldatei konnte nicht aktualisiert werden. Du kannst eine Kopie sichern.')
+      setExportMode('pdf')
+    } finally {
+      saving.current = false
+      setTask(null)
+    }
   }
 
   const exportPdf = async (list: Page[], suffix = '', { compress = false, withoutJbig2 = false } = {}, request?: ExportRequest) => {
     if (list.length === 0 || task) return
-    const plan: ExportRequest = request ?? { format: 'pdf', numbers: list.map((_, i) => i + 1), compress }
+    const single = list === pages && list.length === 1 ? state.sources[list[0].sourceId] : undefined
+    const photoCopy = !list[0].correctedText && single?.kind === 'image' && !redacted && !compress && !withoutJbig2
+    const plan: ExportRequest = request ?? { format: photoCopy ? originalFormat(single) ?? 'png' : 'pdf', numbers: list.map((_, i) => i + 1), compress }
     const output = plan.numbers.map((n) => list[n - 1])
     if (list.some((p) => state.sources[p.sourceId].signed) &&
         (plan.format !== 'pdf' || plan.compress || plan.password || withoutJbig2 || !originalPdf(output, state.sources, state.fields)) &&
@@ -580,16 +642,19 @@ export default function App({ quick = false }: { quick?: boolean }) {
         fields: state.fields, ocr: state.ocr, compress: plan.compress, withoutJbig2, flatten: redacted,
         onCompressed: (s) => (stats = s),
       }, progress)
-      if (cancelled || !(await download(result.bytes, title + suffix + result.suffix, result.mime))) return
+      const name = saveName(title, suffix, result.suffix)
+      if (cancelled || !(await download(result.bytes, name, result.mime, true))) return
       if (stats && plan.format === 'pdf') {
         const { savingsMessage } = await import('./pdf/export')
         toast(savingsMessage(result.bytes.length, stats), true)
       }
-      if (reading && !unchangedInvoice && plan.keepText !== false && plan.format !== 'png') toast('Die Texterkennung läuft noch. Seiten, die sie noch nicht gelesen hat, sind im gesicherten PDF nicht durchsuchbar.', true)
+      if (reading && !unchangedInvoice && plan.keepText !== false && (plan.format === 'pdf' || plan.format === 'split')) toast('Die Texterkennung läuft noch. Seiten, die sie noch nicht gelesen hat, sind im gesicherten PDF nicht durchsuchbar.', true)
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) {
+      if (e instanceof CopyNameTaken) {
+        toast('Diese Datei gibt es schon. Wähle für die Kopie einen neuen Namen.')
+      } else if (!(e instanceof DOMException && e.name === 'AbortError')) {
         console.error(e)
-        toast(e instanceof Error && e.name === 'Jbig2Error' ? 'Ein JBIG2-Bild ließ sich nicht umwandeln, das PDF wurde nicht gesichert.' : 'Der Export ist fehlgeschlagen. Es wurde keine Kopie gesichert.')
+        toast(e instanceof Error && e.name==='UnsupportedGlyph' ? e.message : e instanceof Error && e.name === 'Jbig2Error' ? 'Ein JBIG2-Bild ließ sich nicht umwandeln, das PDF wurde nicht gesichert.' : 'Der Export ist fehlgeschlagen. Es wurde keine Kopie gesichert.')
       }
     } finally {
       setTask(null)
@@ -604,56 +669,29 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const place = (target: string, at: Point, dragged: string, copy: boolean) =>
     dispatch({ type: 'place', ids: selection.has(dragged) ? state.selection : [dragged], target, at, copy })
 
-  const print = () => {
-    if (pages.length && pages.every((p) => state.sources[p.sourceId].kind === 'image')) setPrintOpen(true)
-    else void outputPrint()
-  }
-  const outputPrint = async (settings?: PrintSettings, save = false, approved?: typeof proof) => {
-    setProof(undefined)
-    setPrintOpen(false)
+  const print = () => void outputPrint()
+  const outputPrint = async (save = false) => {
     if ((!pages.length && !preview) || task || previewError) return
-    // Safari prints PDFs in hidden frames unreliably; it gets the PDF in a new tab instead.
-    // The tab must be opened before any await, or the popup blocker steps in.
-    const tab = isSafari && !isDesktop && !save && (approved || settings) ? open('', '_blank') : null
+    const title = preview?.name.replace(/\.[^.]+$/, '') || state.title || 'Dokument'
+    const current = preview ? 1 : Math.max(1,currentIndex+1)
+    const selected = preview ? [] : pages.flatMap((page,i)=>selection.has(page.id) ? [i+1] : [])
+    if (!save && !preview && pages.every(p=>state.sources[p.sourceId].kind==='image')) {
+      setProof({photos:true,title,current,selected,pages,sources:state.sources,fields:state.fields})
+      return
+    }
     setTask({ label: 'Druck wird vorbereitet', progress: null })
     try {
-      const bytes = approved ? approved.bytes : preview ? await (await import('./pdf/preview-print')).previewPdf(preview)
-        : settings ? await (await import('./pdf/print')).printSheets(pages, state.sources, state.fields, settings) : await (await import('./pdf/export')).buildPdf(pages, state.sources, state.title || 'Unbenannt', undefined, { fields: state.fields, ocr: state.ocr })
-      const title = approved?.title || preview?.name.replace(/\.[^.]+$/, '') || state.title || 'Drucklayout'
-      if (!settings && !save && !approved) return setProof({bytes,title})
+      const original=preview ? undefined : originalInvoice(pages,state.sources,state.fields)
+      const bytes = preview ? await (await import('./pdf/preview-print')).previewPdf(preview)
+        : original ?? await (await import('./pdf/export')).buildPdf(pages, state.sources, title, undefined, { fields: state.fields, ocr: state.ocr })
       if (save) return void await download(bytes, title + ' – Druck.pdf')
-      if (isDesktop) {
-        await printDocument(bytes, title + '.pdf')
-        return
-      }
-      const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }))
-      if (tab) {
-        tab.location.href = url
-        return
-      }
-      const frame = document.createElement('iframe')
-      frame.className = 'print-frame'
-      frame.src = url
-      frame.onload = () => {
-        try {
-          frame.contentWindow!.focus()
-          frame.contentWindow!.print()
-        } catch {
-          open(url, '_blank')
-        }
-        setTimeout(() => {
-          frame.remove()
-          URL.revokeObjectURL(url)
-        }, 60_000)
-      }
-      document.body.append(frame)
+      const document = await (await import('pdf-lib')).PDFDocument.load(bytes)
+      const attachments = preview ? openMessages.get(preview)?.attachments ?? [] : []
+      setProof({photos:false,title,current,selected,document,bytes,attachments,originalInvoice:!!original,invoice:!preview && containsInvoice(pages,state.sources)})
     } catch (e) {
       console.error(e)
-      tab?.close()
-      toast(e instanceof Error && e.name === 'PreviewPrintError' ? e.message : 'Der Druck konnte nicht vorbereitet werden.')
-    } finally {
-      setTask(null)
-    }
+      toast(e instanceof Error && ['PreviewPrintError','UnsupportedGlyph'].includes(e.name) ? e.message : 'Der Druck konnte nicht vorbereitet werden.')
+    } finally { setTask(null) }
   }
 
   const zoomBy = (dir: 1 | -1) => {
@@ -668,24 +706,20 @@ export default function App({ quick = false }: { quick?: boolean }) {
 
   const onScrolledTo = useCallback((id: string) => dispatch({ type: 'scrolledTo', id }), [])
 
-  const restore = () => {
-    if (!session) return
-    dispatch({ type: 'restore', title: session.title, pages: session.pages, sources: session.sources, fields: session.fields, ocr: session.ocr })
-    setSession(null)
-    setPersisting(true)
+  const restore = (session: Session) => {
+    discard(session)
+    dispatch({ type: 'restore', restoredEdit: session.editedSinceSave, title: session.title, pages: session.pages, sources: session.sources, fields: session.fields, ocr: session.ocr })
   }
 
-  const discard = () => {
-    setSession(null)
-    setPersisting(true)
-    void clearSession().catch(() => toast('Die gespeicherte Sitzung konnte nicht gelöscht werden.'))
-  }
+  const discard = (session:Session) => setSessions(list=>list.filter(s=>s!==session))
 
   const changeRecovery = (enabled: boolean) => {
     localStorage.setItem('recovery', enabled ? 'on' : 'off')
     setRecovery(enabled)
     if (!enabled) {
-      discard()
+      setSessions([])
+      setPersisting(true)
+      void saveSessions([]).catch(()=>toast('Entwürfe konnten nicht gelöscht werden.'))
       if (isDesktop) void forgetRecent().catch(()=>toast('Der Verlauf konnte nicht gelöscht werden.'))
       localStorage.removeItem('reading-positions-v1')
       localStorage.removeItem(codeHintKey)
@@ -694,6 +728,11 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const beginCrop = (pageId: string, ids: string[]) => {
+    const target = pages.find(p=>p.id===pageId)
+    if (target && ids.length<=1 && state.sources[target.sourceId].kind==='image') {
+      setPhotoId(pageId)
+      return
+    }
     dispatch({ type: 'scrolledTo', id: pageId })
     setCropping({ pageId, ids })
     setScrollRequest((n) => n + 1)
@@ -870,6 +909,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const closeDocument = (home=false) => {
+    if (saving.current) return
     if (!home && folder?.parentMail) {
       if (recoverable && !window.confirm('Änderungen an diesem Anhang verwerfen?')) return
       void showEntry(folder.parentMail.folder,folder.parentMail.file,true)
@@ -882,6 +922,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       void showEntry({ ...folder, current: draft, imagesOnly: false }, undefined, true)
       return
     }
+    if (!home && recoverable && !window.confirm('Änderungen an diesem Dokument verwerfen?')) return
     setAreaPage(undefined)
     paused.current = false
     setFolder(undefined)
@@ -903,6 +944,14 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const openMenu = (): MenuItem[] => [
     { label: 'Datei öffnen …', icon: 'file', shortcut: `${MOD}O`, run: () => openFiles(0) },
     { label: 'Ordner öffnen …', icon: 'open', run: openFolder },
+  ]
+  const saveMenu = (): MenuItem[] => [
+    { label:'Kopie sichern …', icon:'duplicate', shortcut:'⇧'+MOD+'S', run:() => setExportMode('pdf') },
+    ...(count && count < pages.length ? [{ label:'Auswahl sichern …', icon:'export' as const, run:() => setExportMode('selection') }] : []),
+    'separator',
+    ...(inPlace !== 'pdf' ? [{label:'Als PDF sichern …', icon:'blank' as const, run:() => void exportPdf(pages,'',{}, {format:'pdf',numbers:[1],compress:false})}] : []),
+    {label:inPlace === 'pdf' ? 'Mit Passwort schützen …' : 'Als geschützte PDF sichern …', icon:'shield', run:() => setExportMode('protect')},
+    ...(pages.length > 1 ? [{label:'Einzel-PDFs sichern …',icon:'split' as const,run:() => setExportMode('split')}] : []),
   ]
   const zoomMenu = (): MenuItem[] => [
     { label: 'Ganze Seite', icon: 'fitPage', run: () => setZoom('page') },
@@ -979,15 +1028,24 @@ export default function App({ quick = false }: { quick?: boolean }) {
     setInvoiceOpen(false)
     setHighlightsOpen((o) => !o)
   }
+  const paletteItem: MenuItem={label:'Befehl suchen …',icon:'search',shortcut:shortcutLabel(bindings.palette),run:()=>setPalette(true)}
   const documentActions = (): MenuItem[] => [
+    paletteItem,
+    {label:'Dokumente vergleichen …',icon:'duplicate',run:()=>setComparing(true)},
+    ...(readText && !redacted ? [{label:'Erkannten Text korrigieren …', icon:'scanText' as const,run:()=>setCorrecting(true)}] : []),
+    ...(source?.kind==='image' ? [{label:'Bild anpassen …',icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}] : []),
     { label:'Von Anfang an präsentieren', icon:'fitPage', shortcut:shortcutLabel(bindings.present), run:()=>setPresenting(0) },
     { label: 'Markierungen und Notizen', icon: 'marker', run: toggleHighlights },
-    { label: 'Drucklayout …', icon: 'print', run: () => setPrintOpen(true) },
     { label: 'Digitale Signaturen …', icon: 'signature', run: () => setCertificateOpen(true) },
     { label: source?.kind === 'image' ? 'Bild kopieren' : 'Seite als Bild kopieren', icon: 'duplicate', shortcut: MOD + 'C', run: () => void copyImage(pages[currentIndex]) },
-    { label: 'Bereich kopieren …', icon: 'crop', shortcut: shortcutLabel(bindings.area), run: startArea },
     'separator',
   ]
+  const openSettings = () => setSettingsTab('general')
+  const settingsItem: MenuItem = { label: 'Einstellungen …', icon: 'settings', shortcut: shortcutLabel(bindings.settings), run: openSettings }
+  const previewMenu = (): MenuItem[] => {
+    const actions = fileActions(folder?.current, true)
+    return [paletteItem,...actions,'separator',settingsItem]
+  }
   const documentMenu = (): MenuItem[] => [
     ...documentActions(),
     { label: 'Fokusansicht', shortcut: 'Leertaste', icon: 'fitPage', run: () => setFocus(true) },
@@ -1004,8 +1062,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     ...fileActions(folder?.current),
     { label: 'Dokument schließen', icon: 'closeDocument', disabled: !pages.length, run: closeDocument },
     'separator',
-    { label: 'Tastenkürzel …', shortcut: shortcutLabel(bindings.settings), run: () => setSettingsOpen(true) },
-    { label: 'Über Vorschau und Datenschutz …', icon: 'info', run: () => setAbout(true) },
+    settingsItem,
   ]
 
   /**
@@ -1047,8 +1104,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     ...fileActions(folder?.current),
     { label: 'Dokument schließen', icon: 'closeDocument', run: closeDocument },
     'separator',
-    { label: 'Tastenkürzel …', shortcut: shortcutLabel(bindings.settings), run: () => setSettingsOpen(true) },
-    { label: 'Über und Datenschutz', icon: 'info', run: () => setAbout(true) },
+    settingsItem,
   ]
 
   // Global shortcuts. Re-bound every render so handlers see current state.
@@ -1060,6 +1116,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
       // Leave editing keys like Backspace and ⌘A to text fields.
       const fieldShortcut = !t.closest?.('.ann-text-editor') && mod && ['s', 'p', 'o', 'f'].includes(e.key.toLowerCase())
       if ((t.closest?.('input, textarea, select, [contenteditable]') && !fieldShortcut) || menu) return
+      // Holding Delete after removing a highlight must never delete the page beneath it.
+      if (e.repeat && (e.key === 'Backspace' || e.key === 'Delete')) return e.preventDefault()
       const key = e.key.toLowerCase()
       const run = (fn: () => void) => {
         e.preventDefault()
@@ -1068,7 +1126,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (!quick && !focus && !cropping && !e.defaultPrevented && !e.isComposing && !t.closest?.('input, textarea, select, [contenteditable]')) {
         const combo = chord(e)
         const command = combo && commandIds.find((id) => bindings[id] === combo)
-        if (command && (pages.length || ['settings','sidebar','close','blank'].includes(command))) {
+        if (command && (pages.length || ['settings','sidebar','close','blank','palette'].includes(command))) {
           return run(() => { if (!e.repeat) nativeCommand.current(command) })
         }
       }
@@ -1091,7 +1149,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (quick || focus || (t.closest?.('.file-sidebar') && !mod)) return
       if (preview) {
         if (mod && key === 'p') return run(print)
-        if (mod && key === 's') return run(() => void outputPrint(undefined, true))
+        if (mod && key === 's') return run(() => void outputPrint(true))
         if (mod && key === 'o') return run(openNew)
         if (key === 'escape') return run(closeDocument)
         return
@@ -1110,7 +1168,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (mod && key === 'y') return run(() => dispatch({ type: 'redo' }))
       if (mod && key === 'o') return run(openNew)
       if (mod && e.shiftKey && key === 's' && pages.length && !task) return run(() => setExportMode('pdf'))
-      if (mod && key === 's') return run(() => exportPdf(pages))
+      if (mod && key === 's') return run(() => void save())
       if (mod && key === 'p') return run(print)
       if (mod && key === 'a') return run(() => dispatch({ type: 'selectAll' }))
       if (mod && (key === '+' || key === '=')) return run(() => zoomBy(1))
@@ -1121,7 +1179,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     const mediaKey = (e: globalThis.KeyboardEvent) => {
       if (!preview || document.querySelector('dialog[open]') || menu) return
       const player = document.querySelector<HTMLMediaElement>('.media-preview > video, .media-preview > audio')
-      if (!player || (e.target as HTMLElement)?.closest?.('textarea,select,input:not([type=range]),[contenteditable]')) return
+      if (!player || (e.target as HTMLElement)?.closest?.('textarea,select,input:not([type=range]),[contenteditable],.playback-settings,.playback-options')) return
       if (!(quick && e.key === ' ')) handleMediaKey(player,e)
       if (e.defaultPrevented) return
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && e.target instanceof HTMLMediaElement) {
@@ -1173,7 +1231,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     void openSelection([snippet(text, format)])
     return true
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     const paste = (e: ClipboardEvent) => {
       if (e.defaultPrevented || !e.clipboardData || (e.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable]')) return
       if (takeTransfer(e.clipboardData)) e.preventDefault()
@@ -1217,23 +1275,36 @@ export default function App({ quick = false }: { quick?: boolean }) {
 
   // The native menu stays installed while the current document and selection change.
   const nativeCommand = useRef<(id: string) => void>(() => {})
+  const quitting=useRef(false)
   nativeCommand.current = (id) => {
+    if (id==='request-exit') {
+      if (quitting.current || saving.current) return
+      quitting.current=true
+      void (async()=>{
+        const safe=recovery && persisting && await flushDrafts.current().then(()=>true,()=>false)
+        if (!safe && !window.confirm('Ungesicherte Änderungen gehen verloren. Trotzdem beenden?')) return
+        const {invoke}=await import('@tauri-apps/api/core')
+        await invoke('exit_after_flush')
+      })().finally(()=>{quitting.current=false})
+      return
+    }
     if (document.querySelector('dialog[open]') || cropping || task) return
     setMenu(null)
     if (quick || focus) return
     if (id === 'close' && preview) return closeDocument()
-    if (id === 'settings') return setSettingsOpen(true)
-    if (id === 'about' || id === 'help') return setAbout(true)
+    if (id === 'palette') return setPalette(true)
+    if (id === 'settings') return openSettings()
+    if (id === 'about' || id === 'help') return setSettingsTab('info')
     if (id === 'open') return openNew()
     if (id === 'insert' && pages.length) return openFiles()
     if (id === 'sidebar' && preview && folder) return setSidebarOpen((o) => !o)
     if (preview && id === 'print') return print()
-    if (preview && id === 'save') return void outputPrint(undefined, true)
+    if (preview && id === 'save') return void outputPrint(true)
     if (preview) return
     if (id === 'blank') return insertBlank()
     if (!pages.length) return
     switch (id) {
-      case 'save': return void exportPdf(pages)
+      case 'save': return void save()
       case 'export': return setExportMode('pdf')
       case 'split':
       case 'protect': return setExportMode(id)
@@ -1251,7 +1322,6 @@ export default function App({ quick = false }: { quick?: boolean }) {
       case 'right': return dispatch({ type: 'rotate', delta: id === 'left' ? -90 : 90 })
       case 'crop': return startCrop()
       case 'ocr': return void recognise(pages)
-      case 'layout': return setPrintOpen(true)
       case 'area': return startArea()
       case 'notes': return toggleHighlights()
       case 'certificate': return setCertificateOpen(true)
@@ -1345,6 +1415,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const currentIndex = pages.findIndex((p) => p.id === state.current)
 
   const source = state.sources[pages[currentIndex]?.sourceId]
+  const currentPage=pages[currentIndex]
+  const readText=currentPage && (currentPage.correctedText ?? state.ocr[currentPage.sourceId]?.[currentPage.index])
   const codeHints = useMemo(()=>({
     file:preview ? JSON.stringify([preview.name,preview.size]) : '',
     remember:recovery && !quick,
@@ -1416,6 +1488,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
 
   const markupBar = (
     <MarkupBar
+      onPhoto={source?.kind==='image' && !cropping ? ()=>setPhotoId(pages[currentIndex].id) : undefined}
       bindings={bindings}
       compact={compact}
       onDone={() => setMarkupOpen(false)}
@@ -1450,6 +1523,9 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const smallFolder = narrow && browsing
   const filesOpen = browsing && !quick && sidebarOpen && sideMode === 'files'
   const pagesOpen = !focus && !quick && sidebarOpen && !filesOpen
+  const saveSelection = compact && selecting && pagesOpen && has
+  const canSave = inPlace && !saveSelection
+  const saveLabel = saveSelection ? 'Auswahl sichern' : redacted ? 'Geschwärzt sichern' : isDesktop ? 'Kopie sichern' : 'Herunterladen'
   const pageLabel = source?.slideFormat ? `Folie ${currentIndex+1} von ${pages.length}` : pages.length === 1 && source?.kind === 'image' ? source.name.split('.').at(-1)?.toUpperCase() :
     count > 1 && (!compact || selecting) ? `${count} von ${pages.length} Seiten ausgewählt` : `Seite ${currentIndex + 1} von ${pages.length}`
   const titleInput = (
@@ -1525,8 +1601,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
             </select>}
             {!quick && !focus && preview && !previewError && <ToolButton icon="print" label="Drucken …" onClick={print} />}
             {!quick && !focus && inlineInvoice && <ToolButton icon="invoice" label="Rechnungsdaten" pressed={invoiceOpen} onClick={() => setInvoiceOpen(!invoiceOpen)} />}
-            {!quick && !focus && folder?.current.path && <ToolButton icon="more" label="Mehr" onClick={(e) =>
-              setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'file', entry: folder.current })} />}
+            {!quick && !focus && <ToolButton icon="more" label="Mehr" onClick={(e) =>
+              setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'preview' })} />}
             <button className="button" onClick={() => quick ? void dismissPreview() : focus ? setFocus(false) : closeDocument()}>
               {focus ? 'Fokus beenden' : 'Schließen'}
             </button>
@@ -1574,10 +1650,26 @@ export default function App({ quick = false }: { quick?: boolean }) {
             <ToolButton icon="more" label="Mehr" onClick={openDocumentMenu} />
             {source?.slideFormat && <button className="button is-primary present-button" aria-label="Präsentieren" title={'Ab dieser Folie präsentieren ' + shortcutLabel(bindings.presentHere)}
               onClick={()=>setPresenting(Math.max(0,currentIndex))}><Play size={15}/><span>Präsentieren</span></button>}
-            <button className={source?.slideFormat ? 'button export-button' : 'button is-primary export-button'} disabled={!!task} onClick={() => setExportMode(compact && selecting && pagesOpen && has ? 'selection' : 'pdf')} aria-haspopup="dialog">
-              <Icon name="save" />
-              <span>{redacted && !compact ? 'Geschwärzt sichern' : 'Sichern'}</span>
-            </button>
+            {canSave ? (
+              <div className="save-split" role="group" aria-label="Datei sichern">
+                <button className="button export-button" disabled={!!task || !recoverable} onClick={() => void save()}
+                  title={recoverable ? `Änderungen in „${folder?.current.name}“ sichern (${MOD}S)` : 'Keine ungesicherten Änderungen'}
+                  aria-label="Sichern">
+                  {!recoverable && state.disk?.saved ? <Icon name="check" width={16}/> : <Save size={16}/>}
+                  <span>Sichern</span>
+                </button>
+                <button className="button save-options" disabled={!!task} aria-label="Weitere Speicheroptionen"
+                  title="Kopie sichern und exportieren" aria-expanded={menu?.kind === 'save'} aria-haspopup="menu"
+                  onClick={e => setMenu({...below(e.currentTarget.getBoundingClientRect()),kind:'save'})}>
+                  <ChevronDown size={14} strokeWidth={2.2}/>
+                </button>
+              </div>
+            ) : (
+              <button className={source?.slideFormat ? 'button export-button' : 'button is-primary export-button'} disabled={!!task}
+                onClick={() => setExportMode(saveSelection ? 'selection' : 'pdf')} aria-haspopup="dialog" title={saveLabel}>
+                <Icon name={isDesktop ? 'duplicate' : 'save'} width={16}/><span>{saveLabel}</span>
+              </button>
+            )}
           </>
         )}
       </header>
@@ -1615,7 +1707,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         ) : quick && empty ? (
           <p className="preview-message">{task ? 'Wird geladen …' : 'Keine Vorschau verfügbar.'}</p>
         ) : empty ? (
-          <EmptyState session={session} onRecent={isDesktop && recovery ? item=>{
+          <EmptyState sessions={sessions} onRecent={isDesktop && recovery ? item=>{
             if (task || switching.current) return
             void reopenRecent(item).then(result=>result instanceof File ? openSelection([result]) : browse(result))
               .catch(()=>toast('Der Eintrag ist nicht mehr verfügbar. Bitte öffne ihn erneut über „Öffnen …“.'))
@@ -1623,7 +1715,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
             onOptions={combinedPicker ? undefined : (anchor) => setMenu({ ...below(anchor), kind: 'open' })}
             onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
             onRedo={canRedo ? () => dispatch({ type: 'redo' }) : undefined}
-            status={taskStatus} shortcut={`${MOD}O`} onRestore={restore} onDiscard={discard} onAbout={() => setAbout(true)} />
+            status={taskStatus} shortcut={`${MOD}O`} onRestore={restore} onDiscard={discard} onSettings={openSettings} />
         ) : (
           <>
             {pagesOpen && compact ? (
@@ -1795,6 +1887,13 @@ export default function App({ quick = false }: { quick?: boolean }) {
       {areaPage && pages.some((p) => p.id === areaPage) && <div className="area-instruction">
         Bereich aufziehen · {MOD}C zum Kopieren <button className="button" onClick={() => setAreaPage(undefined)}>Abbrechen</button>
       </div>}
+      {comparing && <CompareDialog pages={pages} sources={state.sources} fields={state.fields} title={state.title}
+        start={currentIndex} close={()=>setComparing(false)}/>}
+      {correcting && readText && <CorrectionDialog read={readText} save={text=>dispatch({type:'correctText',pageId:currentPage.id,text})} close={()=>setCorrecting(false)}/>}
+      {palette && <CommandPalette close={()=>setPalette(false)} items={(pages.length ? [...documentMenu(),...commandIds.filter(id=>!['palette','ocr','settings','present','blank','close','notes','certificate'].includes(id)).map(id=>({
+          label:commands[id][0],shortcut:shortcutLabel(bindings[id]),run:()=>nativeCommand.current(id)
+        })),{label:'Sichern',shortcut:MOD+'S',run:()=>void save()},...saveMenu()] :
+          [{label:'Öffnen …',shortcut:MOD+'O',run:openNew},...(preview ? previewMenu() : [settingsItem,{label:'Leeres Dokument',run:()=>insertBlank(0)}])]).filter(item=>item!==paletteItem)}/>}
       <input ref={folderInput} type="file" multiple hidden {...{ webkitdirectory: '' }}
         onChange={(e) => {
           if (e.target.files?.length) browse(webFolder([...e.target.files]))
@@ -1822,9 +1921,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
 
       {presenting !== undefined && !empty && <Presentation pages={pages} index={presenting} sources={state.sources} fields={state.fields}
         close={i=>{setPresenting(undefined);dispatch({type:'scrolledTo',id:pages[i].id});setScrollRequest(n=>n+1)}}/>}
-      {proof && <DocumentProof {...proof} onClose={()=>setProof(undefined)} onConfirm={save=>void outputPrint(undefined, save, proof)}/>}
-      {printOpen && !empty && <PrintDialog pages={pages} sources={state.sources} fields={state.fields}
-        onClose={() => setPrintOpen(false)} onPrint={(settings, save) => void outputPrint(settings, save)} />}
+      {proof && <PrintDialog source={proof} onClose={()=>setProof(undefined)} />}
       {certificateOpen && !empty && <CertificateDialog
         original={source?.signed ? source.bytes ?? undefined : undefined}
         changed={!originalPdf(pages, state.sources, state.fields) && (hasInvoice || pages.some((p) => state.sources[p.sourceId].signed))}
@@ -1832,8 +1929,18 @@ export default function App({ quick = false }: { quick?: boolean }) {
           (await import('./pdf/export')).buildPdf(pages, state.sources, state.title, undefined, { fields: state.fields, ocr: state.ocr, flatten: redacted, keepText: true })}
         save={(bytes) => download(bytes, (state.title || 'Dokument') + ' – signiert.pdf')}
         onClose={() => setCertificateOpen(false)} />}
+      {photoPage && <PhotoEditor key={photoPage.id} page={photoPage} sources={state.sources} fields={state.fields}
+        onClose={()=>setPhotoId(undefined)} onApply={image=>{
+          dispatch({type:'adjustImage',pageId:photoPage.id,source:image})
+          setPhotoId(undefined)
+          setAreaPage(undefined)
+          setTool('select')
+          setZoom('page')
+        }}/>}
       {exportMode && !empty ? (
-        <ExportDialog mode={exportMode} count={pages.length} selected={pages.flatMap((p, i) => selection.has(p.id) ? [i + 1] : [])}
+        <ExportDialog mode={exportMode} source={pages[0]?.correctedText ? undefined : source}
+          notice={saveError}
+          count={pages.length} selected={pages.flatMap((p, i) => selection.has(p.id) ? [i + 1] : [])}
           redacted={redacted}
           invoiceStatus={(numbers) => {
             if (!hasInvoice) return
@@ -1841,15 +1948,16 @@ export default function App({ quick = false }: { quick?: boolean }) {
             if (!containsInvoice(list, state.sources)) return
             return !redacted && originalInvoice(list, state.sources, state.fields) ? 'original' : 'edited'
           }}
-          onClose={() => setExportMode(null)}
+          onClose={() => {setSaveError(''); setExportMode(null)}}
           onSave={(request) => {
+            setSaveError('')
             setExportMode(null)
             const suffix = request.numbers.length < pages.length ? ' – Auswahl' : ''
             void exportPdf(pages, suffix + (request.compress ? ' – klein' : ''), {}, request)
           }} />
       ) : null}
-      {settingsOpen && <Shortcuts bindings={bindings} onSave={setBindings} onClose={() => setSettingsOpen(false)} />}
-      {about ? <AboutDialog onShortcuts={() => { setAbout(false); setSettingsOpen(true) }} recovery={recovery} onRecovery={changeRecovery} onClose={() => setAbout(false)} /> : null}
+      {settingsTab && <SettingsDialog initialTab={settingsTab} bindings={bindings} onBindings={setBindings}
+        recovery={recovery} onRecovery={changeRecovery} onClose={() => setSettingsTab(undefined)} />}
       {jbig2Warning ? (
         <Jbig2Dialog
           onAnswer={(save) => {
@@ -1875,7 +1983,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         />
       ) : null}
 
-      {menu ? <Menu x={menu.x} y={menu.y} items={menu.kind === 'file' ? fileActions(menu.entry, true) : menu.kind === 'open' ? openMenu() : menu.kind === 'zoom' ? zoomMenu() : menu.kind === 'page' ? pageMenu() : menu.kind === 'more' ? moreMenu() : menu.kind === 'gap' ? gapMenu(menu.at) : documentMenu()}
+      {menu ? <Menu x={menu.x} y={menu.y} items={menu.kind === 'save' ? saveMenu() : menu.kind === 'preview' ? previewMenu() : menu.kind === 'file' ? fileActions(menu.entry, true) : menu.kind === 'open' ? openMenu() : menu.kind === 'zoom' ? zoomMenu() : menu.kind === 'page' ? pageMenu() : menu.kind === 'more' ? moreMenu() : menu.kind === 'gap' ? gapMenu(menu.at) : documentMenu()}
           onClose={() => setMenu(null)} /> : null}
 
       <div className="toasts" aria-live="polite">

@@ -65,9 +65,21 @@ export function toPgm(canvas: HTMLCanvasElement): Uint8Array {
   return pgm
 }
 
-/** Reads a page image. `dpi` tells the engine how large the text is; `progress` reports 0 to 1. */
-export async function recognize(canvas: HTMLCanvasElement, dpi: number, progress?: (fraction: number) => void): Promise<RawBlock[] | null> {
+// A paused frame can arrive while a previous document is still finishing its page.
+// The worker has just one set of parameters and one progress listener.
+let queue = Promise.resolve()
+export function recognize(canvas: HTMLCanvasElement, dpi: number, progress?: (fraction: number) => void, signal?: AbortSignal) {
+  const result = queue.then(() => {
+    if (signal?.aborted) return null
+    return read(canvas, dpi, progress, signal)
+  })
+  queue = result.then(() => {}, () => {})
+  return result
+}
+
+async function read(canvas: HTMLCanvasElement, dpi: number, progress?: (fraction: number) => void, signal?: AbortSignal): Promise<RawBlock[] | null> {
   const tesseract = await engine()
+  if (signal?.aborted) return null
   const image = toPgm(canvas)
   onProgress = progress
   try {
@@ -92,6 +104,10 @@ function drop() {
 
 /** The engine's memory never shrinks, so it goes away once a batch is done. */
 export function release(): void {
-  clearTimeout(idle)
-  idle = setTimeout(drop, 15_000)
+  const pending = queue
+  void pending.then(() => {
+    if (pending !== queue) return
+    clearTimeout(idle)
+    idle = setTimeout(drop, 15_000)
+  })
 }

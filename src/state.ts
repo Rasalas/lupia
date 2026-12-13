@@ -1,3 +1,5 @@
+import type { DiskVersion } from './model/save'
+import { hasRedactions } from './model/redactions'
 import { sameValue, type FieldValue, type FieldValues } from './model/forms'
 import { commit, createHistory, redo, undo, type History } from './model/history'
 import { newId } from './model/ids'
@@ -8,6 +10,8 @@ import { layoutSheet, placeAt } from './model/sheet'
 import type { Annotation, Page, Point, Rect, Source, Sources } from './model/types'
 
 export interface State {
+  disk?: DiskVersion
+  restoredEdit?: boolean
   history: History<Page[]>
   sources: Sources
   /**
@@ -29,6 +33,8 @@ export interface State {
 export type Action =
   /** Inserts before the page `before`, or at the end if it is null or gone. */
   | { type: 'import'; sources: Source[]; before: string | null }
+  | { type: 'adjustImage'; pageId: string; source: Source }
+  | { type: 'saved'; previous: DiskVersion; disk: DiskVersion }
   | { type: 'switchDocument'; document: State }
   | { type: 'remove' }
   | { type: 'move'; gap: number }
@@ -48,9 +54,10 @@ export type Action =
   | { type: 'selectNone' }
   | { type: 'step'; delta: number; extend: boolean }
   | { type: 'scrolledTo'; id: string }
+  | { type: 'correctText'; pageId:string; text:OcrPage }
   | { type: 'bookmarks'; pageId: string; titles: string[] }
   | { type: 'title'; title: string }
-  | { type: 'restore'; title: string; pages: Page[]; sources: Sources; fields?: FieldValues; ocr?: OcrResults }
+  | { type: 'restore'; restoredEdit?: boolean; title: string; pages: Page[]; sources: Sources; fields?: FieldValues; ocr?: OcrResults }
   | { type: 'ocr'; sourceId: string; index: number; page: OcrPage }
   /** Sets a field of a source; a null value drops the entry so the field shows the PDF's value again. */
   | { type: 'field'; sourceId: string; name: string; value: FieldValue | null }
@@ -79,6 +86,8 @@ export function reducer(state: State, action: Action): State {
   const selected = new Set(state.selection)
 
   switch (action.type) {
+    case 'saved':
+      return state.disk === action.previous ? { ...state, disk: action.disk } : state
     case 'switchDocument':
       return { ...action.document, markup: null }
     case 'import': {
@@ -164,6 +173,17 @@ export function reducer(state: State, action: Action): State {
       const markup = added.length === 1 ? { pageId: host.id, id: added[0].id } : null
       return { ...withSelection(edit(state, next), [host.id]), markup }
     }
+    case 'adjustImage': {
+      const { source, pageId } = action
+      const old = pages.find(p => p.id === pageId)
+      if (!old || state.sources[old.sourceId].kind !== 'image' || source.kind !== 'image') return state
+      const page: Page = {id:pageId, sourceId:source.id, index:0, rotation:0, bookmarks:old.bookmarks}
+      const next = pages.map(p => p === old ? page : p)
+      const copyOnly = state.sources[old.sourceId].copyOnly || hasRedactions([old]) ||
+        old.annotations?.some(a => a.type === 'highlight' && a.note)
+      const adjusted = copyOnly ? {...source, copyOnly:true} : source
+      return withSelection(edit({...state, sources:{...state.sources,[source.id]:adjusted}}, next),[pageId])
+    }
     case 'crop': {
       const from = pages.find((p) => p.id === action.pageId)
       if (!from) return state
@@ -221,6 +241,8 @@ export function reducer(state: State, action: Action): State {
       // Like Preview: scrolling moves a single selection along, but never discards a multi-selection.
       if (state.selection.length > 1) return { ...state, current: action.id }
       return { ...state, current: action.id, selection: [action.id], anchor: action.id }
+    case 'correctText':
+      return edit(state,pages.map(p=>p.id===action.pageId ? {...p,correctedText:action.text} : p))
     case 'bookmarks':
       return edit(state, pages.map((p) => p.id === action.pageId ? { ...p, bookmarks: action.titles } : p))
     case 'title':
@@ -251,7 +273,7 @@ export function reducer(state: State, action: Action): State {
       return { ...state, ocr: { ...state.ocr, [action.sourceId]: { ...state.ocr[action.sourceId], [action.index]: action.page } } }
     case 'restore':
       return withSelection(
-        { ...initialState, sources: action.sources, fields: action.fields ?? {}, ocr: action.ocr ?? {}, title: action.title, history: createHistory(action.pages) },
+        { ...initialState, restoredEdit: action.restoredEdit, sources: action.sources, fields: action.fields ?? {}, ocr: action.ocr ?? {}, title: action.title, history: createHistory(action.pages) },
         action.pages.slice(0, 1).map((p) => p.id),
       )
   }

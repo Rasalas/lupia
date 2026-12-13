@@ -365,7 +365,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
           }
           return (
             <ViewerPage
-              key={page.id}
+              key={page.id + ':' + page.sourceId}
               copyArea={!crop && !readOnly && markup.tool === 'select' ? copyArea : undefined}
               scanQr={page.id === current && !crop && !copyArea?.pageId && !page.crop && !page.annotations?.some(a => a.type === 'redact') && markup.tool === 'select'}
               page={page}
@@ -378,7 +378,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
               activeHit={activeHit?.pageId === page.id ? activeHit : null}
               scale={pageScale * PX_PER_PT}
               entered={forms.values[page.sourceId]}
-              ocr={ocr[page.sourceId]?.[page.index]}
+              ocr={page.correctedText ?? ocr[page.sourceId]?.[page.index]}
               onField={(name, value) => forms.onChange(page.sourceId, name, value)}
               cropEdit={cropEdit}
               onPlace={onPlace}

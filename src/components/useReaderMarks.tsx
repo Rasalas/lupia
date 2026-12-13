@@ -30,6 +30,7 @@ function decorate(root: HTMLElement, marks: Mark[], chapter?:number) {
   if (!valid.length) return
   const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
   const originals = new Map<Element,Node>()
+  const focusable = new Set<number>()
   let offset = 0
   for (let node=walker.nextNode(); node; node=walker.nextNode()) {
     const text = node.textContent!
@@ -45,6 +46,10 @@ function decorate(root: HTMLElement, marks: Mark[], chapter?:number) {
       if (!hit) { span.append(value); continue }
       const part = document.createElement('mark')
       part.dataset.mark = String(hit.i)
+      // One tab stop per highlight, even across several styled text runs.
+      part.tabIndex = focusable.has(hit.i) ? -1 : 0
+      focusable.add(hit.i)
+      part.setAttribute('role','button')
       part.textContent = value
       part.title = 'Kommentar öffnen'
       span.append(part)
@@ -81,7 +86,7 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
         (chapters ? Number.isInteger(m.chapter) && chapters[m.chapter] : m.chapter===undefined)))
     } catch { setError(true) }
   },[storageKey,chapters])
-  const [popup,setPopup] = useState<{i:number;anchor:DOMRect}>()
+  const [popup,setPopup] = useState<{i:number;anchor:DOMRect;target:HTMLElement}>()
   useLayoutEffect(() => {
     if (!disabled && article.current) return decorate(article.current,marks,chapter)
   }, [marks,disabled,content,chapter,article])
@@ -107,9 +112,24 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
   }
   useEffect(() => {
     if (disabled) return
+    const root = article.current
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.isComposing || e.defaultPrevented || document.querySelector('dialog[open],[role=menu]') ||
           (e.target as Element)?.closest?.('input,textarea,select,[contenteditable]')) return
+      const target = (e.target as Element)?.closest?.<HTMLElement>('mark[data-mark]')
+      if (target && root?.contains(target) && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+        const i = Number(target.dataset.mark)
+        if (e.key==='Delete' || e.key==='Backspace') {
+          e.preventDefault()
+          remove(i)
+          return
+        }
+        if (e.key==='Enter' || e.key===' ') {
+          e.preventDefault()
+          setPopup({i,anchor:target.getBoundingClientRect(),target})
+          return
+        }
+      }
       const combo = chord(e)
       if (!combo) return
       const bindings = readBindings()
@@ -129,18 +149,22 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
       else localStorage.removeItem(storageKey)
     } catch { setError(true) }
   }
+  function remove(index: number) {
+    update(marks.filter((_,i)=>i!==index))
+  }
   const click = (e:MouseEvent) => {
     const el = (e.target as Element).closest<HTMLElement>('mark[data-mark]')
     if (!el || !getSelection()?.isCollapsed) return
     e.preventDefault()
     e.stopPropagation()
     const anchor = [...el.getClientRects()].find(r=>r.top<=e.clientY && r.bottom>=e.clientY) ?? el.getBoundingClientRect()
-    setPopup({i:Number(el.dataset.mark),anchor})
+    setPopup({i:Number(el.dataset.mark),anchor,target:el})
   }
   const button = !disabled && <button className="button" aria-label="Markierungen und Notizen" aria-pressed={open}
     onClick={()=>setOpen(!open)}><NotebookPen size={15}/>{marks.length || 'Notizen'}</button>
   const actions = !disabled && <>
     {popup && marks[popup.i]?.chapter===chapter && marks[popup.i] && <MarkNote anchor={popup.anchor} note={marks[popup.i].note} onClose={()=>setPopup(undefined)}
+      onRemove={()=>remove(popup.i)} onEscape={()=>popup.target.focus({preventScroll:true})}
       onSave={note=>update(marks.map((m,i)=>popup.i===i ? {...m,note} : m))} />}
     <SelectionActions reader onMark={action=>mark(action === 'note')} />
   </>
@@ -148,7 +172,7 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
       <small>{storageKey && !error ? (chapters ? 'Lokal für dieses Buch gespeichert.' : 'Lokal für diese Textversion gespeichert.') : 'Nur für diese Sitzung.'}</small>
       {!marks.length && <p>Wähle im Text eine Stelle aus, um sie zu markieren.</p>}
       {marks.map((mark,i) => <div key={i}>
-        <button className="tool" aria-label="Markierung entfernen" onClick={() => update(marks.filter((_,k) => k!==i))}><Trash2 size={15}/></button>
+        <button className="tool" aria-label="Markierung entfernen" onClick={() => remove(i)}><Trash2 size={15}/></button>
         {mark.chapter!==undefined && <small>{mark.chapter+1} · {chapters?.[mark.chapter]?.label}</small>}
         <button className="text-quote"  onClick={() => {
           const el = scroll.current!

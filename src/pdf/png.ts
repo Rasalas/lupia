@@ -3,6 +3,7 @@ import { tiffOrientation, type Orientation } from './exif'
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
 
 export interface PngInfo {
+  animated?: boolean
   width: number
   height: number
   depth: number
@@ -36,6 +37,7 @@ export function readPng(bytes: Uint8Array): PngInfo | null {
       info.colorType = data[9]
       info.interlaced = data[12] === 1
     } else if (type === 'PLTE') info.palette = data
+    else if (type === 'acTL') info.animated = true
     else if (type === 'tRNS') info.transparent = true
     else if (type === 'eXIf') info.orientation = tiffOrientation(data, 0)
     else if (type === 'IDAT') parts.push(data)
@@ -183,6 +185,24 @@ function paeth(a: number, b: number, c: number) {
 async function deflate(data: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new CompressionStream('deflate'))
   return new Uint8Array(await new Response(stream).arrayBuffer())
+}
+
+/** Canvas encoders may replace the source resolution with 96 dpi. */
+export function withPrintSize(png: Uint8Array, size: {width:number; height:number}) {
+  const view = new DataView(png.buffer,png.byteOffset,png.byteLength)
+  const phys = new Uint8Array(9)
+  const density = new DataView(phys.buffer)
+  density.setUint32(0, Math.round(view.getUint32(16)*72/size.width/.0254))
+  density.setUint32(4, Math.round(view.getUint32(20)*72/size.height/.0254))
+  phys[8] = 1
+  for (let pos=8; pos+12<=png.length; pos+=12+view.getUint32(pos)) {
+    const tag = view.getUint32(pos+4)
+    if (tag===0x70485973 || tag===0x49444154) {
+      const end = tag===0x70485973 ? pos+12+view.getUint32(pos) : pos
+      return concat([png.subarray(0,pos),chunk('pHYs',phys),png.subarray(end)])
+    }
+  }
+  return png
 }
 
 function chunk(type: string, data: Uint8Array): Uint8Array {

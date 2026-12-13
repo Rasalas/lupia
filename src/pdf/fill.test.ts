@@ -73,7 +73,7 @@ describe('buildPdf with form values', () => {
     const fields: FieldValues = {
       form: {
         name: 'Jürgen Müller',
-        note: 'Zeile 1\nZeile 2 € ✓',
+        note: 'Zeile 1\nZeile 2 € ✓ Αθήνα',
         zip: '506678',
         agree: 'Yes',
         size: 'Gross',
@@ -87,8 +87,10 @@ describe('buildPdf with form values', () => {
     expect(widgetCount(out)).toBe(0)
     const text = shownText(out)
     expect(text).toContain('Jürgen Müller')
-    // Not encodable in WinAnsi: "✓" becomes "?", the euro sign survives.
-    expect(text).toContain('2 € ?')
+    const mappings=out.context.enumerateIndirectObjects().flatMap(([,obj])=>obj instanceof PDFRawStream ?
+      [new TextDecoder().decode(decodePDFRawStream(obj).decode())] : []).join(' ')
+    expect(mappings).toMatch(/<2713>/i)
+    expect(mappings).toMatch(/<0391>/i)
     expect(text).toContain('50667')
     expect(text).toContain('Österreich')
     expect(text).toContain('Lesen')

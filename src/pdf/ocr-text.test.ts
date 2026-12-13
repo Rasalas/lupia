@@ -130,13 +130,13 @@ describe('buildPdf with recognised text', () => {
     }
   })
 
-  it('keeps the words of a line together for searching, and replaces what the font cannot encode', async () => {
+  it('keeps the words of a line together for searching, including mixed alphabets', async () => {
     const words = ['Sehr', 'geehrte', 'Фрау', 'Weiß'].map((text, i) => ({ text, x: 10 + i * 30, y: 20, w: 26, h: 10 }))
     const ocr: OcrPage = { rotation: 0, lines: [{ words }] }
     const pages: Page[] = [{ id: 'p', sourceId: 'b', index: 0, rotation: 0 }]
     const page = await pdfjsPage(await buildPdf(pages, { b: blank('b') }, 'T', undefined, { ocr: { b: { 0: ocr } } }))
     const text = (await page.getTextContent()).items.map((i) => ('str' in i ? i.str : '')).join('')
-    expect(text.replace(/\s+/g, ' ').trim()).toBe('Sehr geehrte ???? Weiß')
+    expect(text.replace(/\s+/g, ' ').trim()).toBe('Sehr geehrte Фрау Weiß')
   })
 
   it('leaves pages without recognised text as they were', async () => {

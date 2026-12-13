@@ -1,3 +1,4 @@
+import { FileVideo } from 'lucide-react'
 import { Filmstrip } from './Filmstrip'
 import { Narration } from './Narration'
 import { mediaKey, usePlayback } from './Playback'
@@ -130,7 +131,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
           const { invoke } = await import('@tauri-apps/api/core')
           if (await invoke<boolean>('export_video', { path, segments, masks: boxes, muted, voice:voice || null })) setMessage('MP4-Kopie gesichert.')
         } catch (e) { setMessage(String(e)) } finally { setBusy(false) }
-      }}>{busy ? 'Export läuft …' : 'MP4-Kopie sichern …'}</button>
+      }}><FileVideo size={15}/>{busy ? 'Export läuft …' : 'MP4-Kopie sichern …'}</button>
     </div>
     <p role="status">{valid ? message : 'Bitte prüfe Anfang, Ende und Schnittbereiche.'}</p>
   </dialog>

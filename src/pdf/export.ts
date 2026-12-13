@@ -4,7 +4,6 @@ import {
   EncryptedPDFError,
   LineCapStyle,
   PDFDocument,
-  StandardFonts,
   closePath,
   concatTransformationMatrix,
   degrees,
@@ -21,7 +20,6 @@ import {
   setStrokingRgbColor,
   stroke,
   type PDFEmbeddedPage,
-  type PDFFont,
   type PDFImage,
   type PDFPage,
 } from 'pdf-lib'
@@ -35,7 +33,7 @@ import { collectImages, compressImages, subProgress, type CompressStats } from '
 import { writeHighlight } from './highlights'
 import { writeBookmarks } from './bookmarks'
 import { applyCrop } from './crop'
-import { encodable } from './encodable'
+import { documentFonts } from './encodable'
 import { fillForm } from './fill'
 import { convertJbig2 } from './jbig2'
 import { drawImage, embedImage, type EmbeddedImage } from './images'
@@ -98,15 +96,14 @@ export async function buildPdf(
   if (options.flatten || hasRedactions(pages)) {
     // Even unmarked pages can share resources or link back to a redacted page.
     const out = await PDFDocument.create()
-    let font: PDFFont | undefined
+    const getFont = documentFonts(out)
     for (const [i, page] of pages.entries()) {
       const { data, width, height, layers } = await exportImage(page, sources, options, options.keepText)
       const image = options.compress ? await out.embedJpg(data) : await out.embedPng(data)
       const target = out.addPage([width, height])
       target.drawImage(image, { width, height })
       for (const layer of layers) {
-        font ??= await out.embedFont(StandardFonts.Helvetica)
-        drawOcrText(out, target, 0, layer, { width, height }, font)
+        drawOcrText(out, target, 0, layer, { width, height }, await getFont(layer))
       }
       onProgress?.(i + 1, pages.length)
     }
@@ -136,8 +133,7 @@ async function compose(pages: Page[], sources: Sources, title: string, onProgres
 
   const images = new Map<string, EmbeddedImage>()
   const cropped: { page: PDFPage; rotate: number; crop: Rect }[] = []
-  let font: PDFFont | undefined
-  const getFont = async () => (font ??= await out.embedFont(StandardFonts.Helvetica))
+  const getFont = documentFonts(out)
   // A laid-on page is built on its own, with its markup, crop and rotation, then drawn like a picture.
   const pictures = new Map<string, Promise<PDFImage>>()
   const tools: DrawTools = {
@@ -162,8 +158,8 @@ async function compose(pages: Page[], sources: Sources, title: string, onProgres
       const pdfPage = out.addPage(copied.get(page)!)
       const own = pdfPage.getRotation().angle
       if (page.annotations?.length) await drawAnnotations(out, pdfPage, own, page.annotations, tools)
-      const read = options.ocr?.[source.id]?.[page.index]
-      if (read?.lines.length) drawOcrText(out, pdfPage, own, read, source.pages[page.index], await getFont(), page.crop)
+      const read = page.correctedText ?? options.ocr?.[source.id]?.[page.index]
+      if (read?.lines.length) drawOcrText(out, pdfPage, own, read, source.pages[page.index], await getFont(read), page.crop)
       pdfPage.setRotation(degrees((own + page.rotation) % 360))
       if (page.crop) cropped.push({ page: pdfPage, rotate: own, crop: page.crop })
     } else {
@@ -178,8 +174,8 @@ async function compose(pages: Page[], sources: Sources, title: string, onProgres
         drawImage(pdfPage, image, width, height)
       }
       if (page.annotations?.length) await drawAnnotations(out, pdfPage, 0, page.annotations, tools)
-      const read = options.ocr?.[source.id]?.[page.index]
-      if (read?.lines.length) drawOcrText(out, pdfPage, 0, read, source.pages[page.index], await getFont(), page.crop)
+      const read = page.correctedText ?? options.ocr?.[source.id]?.[page.index]
+      if (read?.lines.length) drawOcrText(out, pdfPage, 0, read, source.pages[page.index], await getFont(read), page.crop)
       pdfPage.setRotation(degrees(page.rotation))
       if (page.crop) cropped.push({ page: pdfPage, rotate: 0, crop: page.crop })
     }
@@ -204,11 +200,11 @@ export async function exportImage(page: Page, sources: Sources, options: BuildOp
   // Nested pages still go through buildPdf's redaction check before embedding.
   const unmasked = { ...page, annotations: page.annotations?.filter((a) => a.type !== 'redact') }
   const bytes = await compose([unmasked], sources, '', undefined, { fields: options.fields })
-  return pageImage(bytes, page, sources, !!options.compress, keepText, options.ocr?.[page.sourceId]?.[page.index])
+  return pageImage(bytes, page, sources, !!options.compress, keepText, page.correctedText ?? options.ocr?.[page.sourceId]?.[page.index])
 }
 
 interface DrawTools {
-  getFont: () => Promise<PDFFont>
+  getFont: ReturnType<typeof documentFonts>
   /** A PNG data URL embedded once per document. */
   picture: (src: string) => Promise<PDFImage>
   /** Null for a page with nothing on it. */
@@ -285,9 +281,9 @@ async function drawAnnotations(
         }
         break
       case 'text': {
-        const f = await getFont()
+        const f = await getFont(a.text)
         a.text.split('\n').forEach((line, i) => {
-          page.drawText(encodable(f, line), {
+          page.drawText(line, {
             x: a.x,
             y: height - a.y - a.size * (TEXT_ASCENT + i * LINE_HEIGHT),
             size: a.size,
@@ -303,7 +299,7 @@ async function drawAnnotations(
 }
 
 /** Draws an embedded page with its /Rotate into `box` (y up), which has the rotated proportions. */
-function drawPlaced(page: PDFPage, embedded: PDFEmbeddedPage, rotate: number, { x, y, w, h }: Rect) {
+export function drawPlaced(page: PDFPage, embedded: PDFEmbeddedPage, rotate: number, { x, y, w, h }: Rect) {
   const scale = (rotate % 180 ? h : w) / embedded.width
   // /Rotate turns clockwise; drawPage turns counter-clockwise about the origin it is given.
   const [ox, oy] = { 0: [x, y], 90: [x, y + h], 180: [x + w, y + h], 270: [x + w, y] }[rotate] ?? [x, y]

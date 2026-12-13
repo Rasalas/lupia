@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { bounds, mergeLineRects, resize, toPageSpace, translate, userSpaceMatrix } from './annotations'
+import { bounds, constrainedPoint, mergeLineRects, resize, toPageSpace, translate, userSpaceMatrix } from './annotations'
 import type { Annotation, Point, Rotation } from './types'
 
 const size = { width: 100, height: 200 }
 const apply = (m: number[], [x, y]: Point): Point => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]
+
+describe('constrained drawing', () => {
+  it('keeps the fixed corner and follows the drag direction in every quadrant', () => {
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      expect(constrainedPoint([12, 14], [12 + x*8, 14 + y*4], 'square')).toEqual([12 + x*8, 14 + y*8])
+    }
+  })
+  it('snaps endpoints to the closest horizontal, vertical or diagonal line', () => {
+    expect(constrainedPoint([0, 0], [10, 4], 'line')).toEqual([10, 0])
+    expect(constrainedPoint([0, 0], [-4, -10], 'line')).toEqual([0, -10])
+    expect(constrainedPoint([10, 20], [20, 14], 'line')).toEqual([18, 12])
+    expect(constrainedPoint([10, 20], [10, 20], 'line')).toEqual([10, 20])
+  })
+})
 
 describe('toPageSpace', () => {
   // The displayed top-left corner is the page's top-left corner rotated clockwise.

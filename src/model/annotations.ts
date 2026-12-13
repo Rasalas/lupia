@@ -6,6 +6,20 @@ export const LINE_HEIGHT = 1.2
 
 export type Measure = (text: string, size: number) => number
 
+/** Shift-drag from a fixed corner or endpoint, in unrotated page coordinates. */
+export function constrainedPoint([x, y]: Point, [u, v]: Point, kind: 'square' | 'line'): Point {
+  const dx = u - x, dy = v - y
+  const ax = Math.abs(dx), ay = Math.abs(dy)
+  if (kind === 'line') {
+    // At 22.5° the nearest direction changes from an axis to a diagonal.
+    const threshold = Math.tan(Math.PI / 8)
+    if (ay <= ax * threshold) return [u, y]
+    if (ax <= ay * threshold) return [x, v]
+  }
+  const side = kind === 'square' ? Math.max(ax, ay) : (ax + ay) / 2
+  return [x + (dx < 0 ? -side : side), y + (dy < 0 ? -side : side)]
+}
+
 export function bounds(a: Annotation, measure: Measure): Rect {
   switch (a.type) {
     case 'highlight':

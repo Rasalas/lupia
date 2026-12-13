@@ -1,3 +1,5 @@
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod cups;
 #[cfg(target_os = "macos")]
 mod magnify;
 #[cfg(target_os = "macos")]
@@ -8,10 +10,12 @@ mod picker;
 #[cfg(target_os = "macos")]
 mod printing;
 mod recent;
+mod save;
 mod video;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 
@@ -318,6 +322,19 @@ fn copy_png(request: tauri::ipc::Request<'_>) -> Result<(), &'static str> {
         .ok_or("Could not copy PNG")
 }
 
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn set_unsaved(dirty: bool) {
+    UNSAVED.store(dirty, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn exit_after_flush(app: AppHandle) {
+    set_unsaved(false);
+    app.exit(0);
+}
+
 fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
     tauri::generate_context!()
 }
@@ -366,9 +383,13 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_unsaved,
+            exit_after_flush,
             take_opened_files,
+            save::replace_document,
             payto::payto_handler,
             payto::open_payto,
+            recent::pinned_items,
             recent::recent_items,
             recent::remember_recent,
             recent::forget_recent,
@@ -380,6 +401,12 @@ pub fn run() {
             copy_png,
             #[cfg(target_os = "macos")]
             printing::print_pdf,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            cups::print_queues,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            cups::printer_options,
+            #[cfg(any(target_os = "macos", target_os = "linux"))]
+            cups::print_direct,
             allow_media,
             read_media_range,
             thumbnail_bytes,
@@ -394,6 +421,22 @@ pub fn run() {
         .build(app_context())
         .expect("error while building the app")
         .run(|_app, _event| {
+            if UNSAVED.load(Ordering::SeqCst) {
+                match &_event {
+                    tauri::RunEvent::ExitRequested { api, .. } => {
+                        api.prevent_exit();
+                        let _ = _app.emit("document-command", "request-exit");
+                    }
+                    tauri::RunEvent::WindowEvent {
+                        event: tauri::WindowEvent::CloseRequested { api, .. },
+                        ..
+                    } => {
+                        api.prevent_close();
+                        let _ = _app.emit("document-command", "request-exit");
+                    }
+                    _ => {}
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = _event {
                 let paths = urls

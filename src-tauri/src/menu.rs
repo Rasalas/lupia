@@ -6,25 +6,26 @@ use tauri::{
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let command =
         |id: &str, title: &str, key: &str| MenuItem::with_id(app, id, title, true, Some(key));
-    let application = SubmenuBuilder::new(app, "Vorschau")
-        .text("pdf-settings", "Tastenkürzel …")
-        .text("pdf-about", "Über Vorschau und Datenschutz …")
+    let application = SubmenuBuilder::new(app, "PDF Preview")
+        .text("pdf-about", "Über PDF Preview")
+        .separator()
+        .text("pdf-settings", "Einstellungen …")
         .separator()
         .services_with_text("Dienste")
         .separator()
-        .hide_with_text("Vorschau ausblenden")
+        .hide_with_text("PDF Preview ausblenden")
         .hide_others_with_text("Andere ausblenden")
         .show_all_with_text("Alle einblenden")
         .separator()
-        .quit_with_text("Vorschau beenden")
+        .quit_with_text("PDF Preview beenden")
         .build()?;
     let file = SubmenuBuilder::new(app, "Ablage")
         .item(&command("pdf-open", "Öffnen …", "Cmd+O")?)
         .text("pdf-insert", "Dateien einfügen …")
         .text("pdf-blank", "Leere Seite einfügen")
         .separator()
-        .item(&command("pdf-save", "Als PDF sichern …", "Cmd+S")?)
-        .item(&command("pdf-export", "Exportieren …", "Cmd+Shift+S")?)
+        .item(&command("pdf-save", "Sichern", "Cmd+S")?)
+        .item(&command("pdf-export", "Kopie sichern …", "Cmd+Shift+S")?)
         .item(&command("pdf-print", "Drucken …", "Cmd+P")?)
         .separator()
         .text("pdf-close", "Dokument schließen")
@@ -69,7 +70,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .bring_all_to_front_with_text("Alle nach vorne bringen")
         .build()?;
     let help = SubmenuBuilder::with_id(app, HELP_SUBMENU_ID, "Hilfe")
-        .text("pdf-help", "Über Vorschau und Datenschutz …")
+        .text("pdf-help", "Projekt und Datenschutz …")
         .build()?;
     MenuBuilder::new(app)
         .items(&[&application, &file, &edit, &view, &tools, &window, &help])

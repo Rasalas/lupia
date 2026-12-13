@@ -23,7 +23,6 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
     try {
       const pdf = await (await import('./slides')).slidesPdf(file)
       const doc = await importPdf(pdf,options)
-      options.notify?.('Vereinfachte Folienvorschau. Layout und Schriftarten können abweichen. Animationen entfallen.')
       return doc ? [{...doc, slideFormat:/\.odp$/i.test(file.name)?'odp':'pptx'}] : []
     } catch (e) {
       if (e instanceof ImportError) throw e
@@ -49,6 +48,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
   // pdf-lib must be able to read the file, or it could not be exported later.
   const { loadForExport, isEncryptedError } = await import('./export')
   let parsed
+  let encrypted = false
   try {
     parsed = await loadForExport(bytes)
   } catch (e) {
@@ -56,6 +56,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
     // From here on the source holds the decrypted bytes, so everything else works as for any PDF.
     const plain = await unlock(file, bytes, options)
     if (!plain) return null
+    encrypted = true
     bytes = plain
     try {
       parsed = await loadForExport(bytes)
@@ -64,6 +65,11 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
     }
   }
   const { PDFDict, PDFName } = await import('pdf-lib')
+  // The page-based exporter cannot preserve document-level attachments or
+  // editable form definitions. Do not silently drop them on a direct save.
+  const names = parsed.catalog.lookup(PDFName.of('Names'))
+  const copyOnly = parsed.catalog.has(PDFName.of('AcroForm')) || parsed.catalog.has(PDFName.of('AF')) ||
+    (names instanceof PDFDict && names.has(PDFName.of('EmbeddedFiles')))
   const signed = parsed.context.enumerateIndirectObjects().some(([, obj]) => obj instanceof PDFDict && obj.has(PDFName.of('ByteRange')))
   const { readInvoice } = await import('./invoice')
   let invoice
@@ -101,7 +107,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
   const bookmarks = await readBookmarks(doc).catch(() => undefined)
   const { detectJbig2 } = await import('./jbig2')
   const jbig2 = detectJbig2(parsed.getPages()) ?? undefined
-  return { id, name: file.name, kind: 'pdf', mime: 'application/pdf', bytes, pages, bookmarks, invoice, signed, highlights, fingerprint: doc.fingerprints[0] + '-' + bytes.length, ...(jbig2 && { jbig2 }) }
+  return { id, name: file.name, kind: 'pdf', mime: 'application/pdf', bytes, pages, bookmarks, invoice, signed, encrypted, copyOnly, highlights, fingerprint: doc.fingerprints[0] + '-' + bytes.length, ...(jbig2 && { jbig2 }) }
 }
 
 /** Returns the unencrypted bytes, or null when the user skips the file. */

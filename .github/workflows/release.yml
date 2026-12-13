@@ -40,6 +40,19 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - name: Set numeric MSI build version for beta packages
+        if: matrix.platform == 'windows-latest' && contains(github.ref_name, '-beta.')
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const p='src-tauri/tauri.conf.json'
+          const config=JSON.parse(fs.readFileSync(p))
+          const version=JSON.parse(fs.readFileSync('package.json')).version.replace('-beta.', '.')
+          config.bundle.windows={wix:{version}}
+          config.bundle.targets=['msi']
+          fs.writeFileSync(p,JSON.stringify(config))
+          JS
       - name: Enable signed updates when release keys are configured
         if: vars.PREVIEW_UPDATE_PUBLIC_KEY != ''
         shell: bash
@@ -53,13 +66,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '__VERSION__') }}
-          releaseName: Vorschau __VERSION__
+          releaseName: PDF Preview __VERSION__
           releaseBody: |
             Installierbare Apps für macOS, Windows und Linux. Die Web-Version gibt es unter https://rasalas.github.io/pdf-preview/.
 
-            **Hinweis:** Die Apps sind (noch) nicht signiert.
-            - macOS: Nach dem ersten Öffnen unter *Systemeinstellungen → Datenschutz & Sicherheit* auf „Dennoch öffnen“ klicken.
-            - Windows: Bei der SmartScreen-Warnung „Weitere Informationen“ → „Trotzdem ausführen“.
+            Die Pakete sind nicht mit einem Herausgeberzertifikat signiert. Die macOS-App ist nicht notarisiert.
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-') || github.ref_type != 'tag' }}
           args: ${{ matrix.args }}

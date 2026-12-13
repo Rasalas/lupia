@@ -5,6 +5,7 @@ import { VideoEditor } from './VideoEditor'
 import { mediaSource, pathOf } from '../desktop'
 import { previewType } from '../model/folder'
 import { RecordGroove } from './RecordGroove'
+import { VideoText } from './VideoText'
 
 interface Props {
   file: File
@@ -90,7 +91,10 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       setEditing(true)
     }}>Video bearbeiten</button>}
     {editing && path && <VideoEditor url={url} path={path} close={() => setEditing(false)} />}
-    {video ? <video playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} /> : <>
+    {video ? <>
+      <video crossOrigin="anonymous" playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} />
+      {!editing && <VideoText player={player} key={url} />}
+    </> : <>
       {artwork}
       <div className="track-info"><strong>{info.title || file.name}</strong>{info.artist && <span>{info.artist}</span>}</div>
       <audio tabIndex={-1} ref={(el) => { player.current = el }} {...props} />

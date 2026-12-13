@@ -9,8 +9,34 @@ import { chromium, webkit } from 'playwright'
 
 const avif = execFileSync('magick', ['-size', '480x320', 'gradient:#224477-#ffcc77', 'avif:-'])
 const png = execFileSync('magick', ['-size', '240x360', 'gradient:#cc6677-#442255', 'png:-'])
-const video = execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'color=blue:s=320x240:d=2',
-  '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', '-'])
+async function textClip() {
+  const browser = await chromium.launch()
+  try {
+    const page = await browser.newPage()
+    const frames = await page.evaluate(() => {
+      const canvas = document.createElement('canvas')
+      canvas.width = 320
+      canvas.height = 240
+      const ctx = canvas.getContext('2d')
+      return ['Mondsee', 'Berlin'].map(text => {
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.fillStyle = 'black'
+        ctx.font = '36px sans-serif'
+        ctx.textAlign = 'center'
+        ctx.textBaseline = 'middle'
+        ctx.fillText(text, 160, 120)
+        return canvas.toDataURL().split(',')[1]
+      })
+    })
+    return execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'image2pipe', '-framerate', '1', '-i', 'pipe:0',
+      '-f','lavfi','-i','sine=frequency=440:duration=2','-f','lavfi','-i','sine=frequency=660:duration=2',
+      '-map','0:v','-map','1:a','-map','2:a','-c:a','aac','-metadata:s:a:0','language=deu','-metadata:s:a:1','language=eng',
+      '-vf','fps=25,tpad=stop_mode=clone:stop_duration=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', '-'],
+      { input: Buffer.concat(frames.map(data => Buffer.from(data, 'base64'))) })
+  } finally { await browser.close() }
+}
+const video = await textClip()
 const tmp = mkdtempSync(resolve(tmpdir(), 'preview-track-'))
 const track = resolve(tmp, 'Track.mp3')
 execFileSync('ffmpeg', ['-loglevel', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8',
@@ -73,12 +99,13 @@ for (const engine of [chromium, webkit]) {
     await checkStart()
     await shot('welcome')
     await page.locator('.empty footer button').click()
-    await page.locator('dialog.about[open]').waitFor()
+    await page.getByRole('dialog',{name:'Einstellungen'}).waitFor()
     await page.keyboard.press('Escape')
     await page.getByText('Leeres Dokument', { exact: true }).click()
     await page.locator('.viewer-page').waitFor()
     assert.equal(await page.locator('.viewer-page').count(), 1)
     await page.getByLabel('Mehr', { exact: true }).click()
+    page.once('dialog',d=>d.accept())
     await page.getByRole('menuitem', { name: 'Dokument schließen' }).click()
     await checkStart()
     await page.getByRole('button', { name: 'Schließen widerrufen' }).click()
@@ -171,12 +198,62 @@ for (const engine of [chromium, webkit]) {
     await page.getByLabel('Bearbeiten', { exact: true }).click()
     await page.getByLabel('Formen', { exact: true }).selectOption('arrow')
     await shot('editor')
+    const sheet = await page.locator('.viewer-page .ann-layer').first().boundingBox()
+    const arrow = page.locator('.viewer-page .ann line[stroke-linecap]').first()
+    const slope = () => arrow.evaluate(line =>
+      (line.y2.baseVal.value - line.y1.baseVal.value) / (line.x2.baseVal.value - line.x1.baseVal.value))
+    await page.mouse.move(sheet.x + 30, sheet.y + 30)
+    await page.mouse.down()
+    await page.mouse.move(sheet.x + 130, sheet.y + 90, { steps: 4 })
+    await page.keyboard.down('Shift')
+    assert.ok(Math.abs(await slope() - 1) < .01)
+    await page.keyboard.up('Shift')
+    assert.ok(Math.abs(await slope() - .6) < .01)
+    await page.keyboard.down('Shift')
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    assert.ok(Math.abs(await slope() - 1) < .01)
     await page.getByLabel('Dateitypen im Ordner').selectOption('all')
     await row('Clip.mp4').click()
     await page.waitForFunction(() => document.querySelector('.media-preview video')?.currentTime > 0)
     assert.deepEqual(await header(), initialHeader)
     assert.equal(await page.locator('.media-preview video').evaluate((el) => el.clientWidth), 320)
-    await page.locator('.media-preview video').evaluate((el) => { el.focus(); el.pause() })
+    const clip = page.locator('.media-preview > video')
+    const word = page.locator('.video-text span').first()
+    await clip.evaluate(el => { el.focus(); el.pause(); el.currentTime = 0.3 })
+    await word.waitFor({ timeout: 15000 })
+    assert.equal(await word.textContent(), 'Mondsee')
+    await word.dblclick()
+    assert.equal(await page.evaluate(() => getSelection().toString()), 'Mondsee')
+    assert.equal(await clip.evaluate(el => el.paused), true)
+    await page.getByLabel('Wiedergabeeinstellungen').click()
+    await page.getByRole('button',{name:'1,5×',exact:true}).click()
+    assert.equal(await clip.evaluate(el=>el.playbackRate),1.5)
+    const tracks = await clip.evaluate(el=>el.audioTracks?.length ?? 0)
+    if (tracks>1) {
+      await page.getByLabel('Tonspur',{exact:true}).selectOption('1')
+      await page.waitForFunction(()=>document.querySelector('.media-preview video').audioTracks[1].enabled)
+    }
+    console.log(engine.name(),'native audio tracks',tracks)
+    const [subtitles] = await Promise.all([page.waitForEvent('filechooser'),page.getByText('Untertitel laden …').click()])
+    await subtitles.setFiles({name:'Text.srt',mimeType:'text/plain',buffer:Buffer.from('1\r\n00:00:00,100 --> 00:00:01,900\r\nAm Ufer\r\n')})
+    await page.waitForFunction(()=>Array.from(document.querySelector('.media-preview video').textTracks)
+      .some(t=>t.mode==='showing' && t.cues?.[0].text==='Am Ufer'))
+    await page.getByLabel('Untertitel',{exact:true}).selectOption('-1')
+    await page.keyboard.press('Escape')
+    await page.locator('.playback-settings').waitFor({state:'hidden'})
+    await clip.evaluate(el => { el.currentTime = 1.4 })
+    await word.waitFor({ state: 'detached' })
+    await word.waitFor()
+    assert.equal(await word.textContent(), 'Berlin')
+    const frameBox = await clip.boundingBox()
+    const wordBox = await word.boundingBox()
+    assert.ok(Math.abs(frameBox.x + frameBox.width / 2 - wordBox.x - wordBox.width / 2) < 5)
+    assert.ok(Math.abs(frameBox.y + frameBox.height / 2 - wordBox.y - wordBox.height / 2) < 5)
+    await clip.click({ position: { x: 10, y: 10 } })
+    await word.waitFor({ state: 'detached' })
+    await clip.evaluate(el => { el.focus(); el.pause() })
+    await page.waitForFunction(()=>!document.querySelector('.media-preview.is-playing'))
     await page.keyboard.press('ArrowRight')
     await page.locator('article table').waitFor()
     assert.equal(await page.locator('article h1').innerText(), 'Grüße')
@@ -265,6 +342,10 @@ for (const engine of [chromium, webkit]) {
     // Simulate the Tauri IPC boundary. Verify a native open reads only the selected
     // sibling and that a disposable window never starts OCR or writes recovery data.
     await page.setViewportSize({ width: 1200, height: 800 })
+    // When the sidebar returns, let WebKit finish reading the fixture blobs
+    // before tearing down the document for the simulated desktop session.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    if (await row('Z.pdf').count()) await row('Z.pdf').locator('img').waitFor()
     await page.addInitScript(([data, track, clip]) => {
       const movie = Uint8Array.from(atob(clip), (c) => c.charCodeAt(0))
       const song = Uint8Array.from(atob(track), (c) => c.charCodeAt(0))
@@ -278,8 +359,24 @@ for (const engine of [chromium, webkit]) {
       window.__TAURI_INTERNALS__ = {
         transformCallback: () => 1,
         convertFileSrc: (path) => URL.createObjectURL(path.endsWith('.mp4') ? new Blob([movie], { type: 'video/mp4' }) : new Blob([song], { type: 'audio/mpeg' })),
-        invoke: async (name, args) => {
+        invoke: async (name, args, ipc) => {
           switch (name) {
+            case 'replace_document': {
+              const {path,digest} = ipc.headers
+              const bitmap = await createImageBitmap(new Blob([args],{type:'image/png'}))
+              window.replacements ??= []
+              window.replacements.push([decodeURIComponent(path),digest,bitmap.width,bitmap.height])
+              bitmap.close()
+              if (window.conflict) throw 'changed'
+              return 'new-digest'
+            }
+            case 'plugin:dialog|save':
+              window.suggestedName = args.options.defaultPath
+              return first
+            case 'plugin:fs|write_file':
+              window.createNew = JSON.parse(ipc.headers.options).createNew
+              if (window.createNew) throw new Error('File exists (os error 17)')
+              return
             case 'copy_png': {
               const img = await createImageBitmap(new Blob([args],{type:'image/png'}))
               window.copiedPixels = [img.width,img.height]
@@ -349,6 +446,60 @@ for (const engine of [chromium, webkit]) {
     await view.waitFor()
     assert.equal(await page.locator('.file-row').count(), 3)
     assert.deepEqual(await page.evaluate(() => window.readPaths), ['/Fotos/Bild 2.png'])
+    const primary = page.locator('.export-button')
+    const options = page.getByRole('button',{name:'Weitere Speicheroptionen'})
+    const saveCopy = page.locator('.export-dialog button[type=submit]')
+    const checkSaveSurface = async () => {
+      const colors = await page.locator('.save-split button').evaluateAll(buttons=>buttons.map(b=>getComputedStyle(b).backgroundColor))
+      assert.equal(colors.length,2)
+      assert.equal(colors[0],colors[1],'Beide Hälften von Sichern haben dieselbe Grundfarbe')
+    }
+    assert.ok(await primary.isDisabled())
+    assert.ok(await options.isEnabled())
+    await checkSaveSurface()
+    await options.click()
+    await page.getByRole('menuitem',{name:/Kopie sichern/}).click()
+    await saveCopy.click()
+    await page.getByText(/Diese Datei gibt es schon/).waitFor()
+    assert.equal(await page.evaluate(()=>window.suggestedName),'Bild 2 – Kopie.png')
+    assert.ok(await page.evaluate(()=>window.createNew))
+    await page.keyboard.press('Meta+k')
+    await page.locator('.photo-frame').waitFor()
+    await page.getByRole('button',{name:'1:1',exact:true}).click()
+    await page.getByRole('button',{name:'Übernehmen',exact:true}).click()
+    await page.locator('.photo-editor').waitFor({state:'detached'})
+    assert.ok(await primary.isEnabled())
+    await checkSaveSurface()
+    await options.click()
+    await page.getByRole('menuitem',{name:/Kopie sichern/}).waitFor()
+    if (process.env.PREVIEW_SHOTS) {
+      await page.locator('.menu').evaluate(el=>Promise.all(el.getAnimations().map(anim=>anim.finished)))
+      await shot('save-options')
+    }
+    await page.keyboard.press('Escape')
+    await primary.click()
+    await page.waitForFunction(()=>window.replacements?.length===1 && document.querySelector('.export-button .lucide-check'))
+    await checkSaveSurface()
+    const [[path,digest,w,h]] = await page.evaluate(()=>window.replacements)
+    assert.equal(path,'/Fotos/Bild 2.png')
+    assert.match(digest,/^[0-9a-f]{64}$/)
+    assert.deepEqual([w,h],[240,240])
+    assert.doesNotMatch(await row('Bild 2.png').innerText(),/bearbeitet/)
+    await page.keyboard.press('Meta+z')
+    assert.ok(await primary.isEnabled())
+    await page.evaluate(()=>{window.conflict=true})
+    await page.keyboard.press('Meta+s')
+    await page.getByText(/Die Datei wurde außerhalb/).waitFor()
+    assert.deepEqual(await page.evaluate(()=>window.replacements[1]),['/Fotos/Bild 2.png','new-digest',240,360])
+    await page.keyboard.press('Escape')
+    await saveCopy.waitFor({state:'detached'})
+    assert.ok(await primary.isEnabled())
+    await page.keyboard.press('Meta+Shift+z')
+    assert.ok(await primary.isDisabled())
+    await page.keyboard.press('Meta+Shift+s')
+    await saveCopy.waitFor()
+    await page.keyboard.press('Escape')
+    await saveCopy.waitFor({state:'detached'})
     await row('Bild 2.png').click({ button: 'right' })
     await page.getByText('Datei in den Papierkorb …').click()
     await page.waitForFunction(() => window.trashRequest === '/Fotos/Bild 2.png')
@@ -358,6 +509,7 @@ for (const engine of [chromium, webkit]) {
     await page.getByText('Datei in den Papierkorb …').click()
     await page.waitForFunction(() => document.querySelectorAll('.file-row').length === 2)
     assert.equal(await page.locator('.file-row[aria-current=true] strong').innerText(), 'Bild 10.png')
+    await row('Bild 10.png').locator('img').waitFor()
     await page.reload()
     await pick([['/Fotos/Bild 10.png', false]])
     await view.waitFor()
@@ -379,6 +531,8 @@ for (const engine of [chromium, webkit]) {
     await page.waitForFunction(() => document.querySelectorAll('.file-row').length === 4)
     await view.waitFor()
     assert.equal(await page.locator('.file-row').count(), 4)
+    await row('Bild 2.png').locator('img').waitFor()
+    await row('Bild 10.png').locator('img').waitFor()
     await page.reload()
     await pick([['/Music/Track.mp3', false]])
     await page.locator('.media-preview img').waitFor()

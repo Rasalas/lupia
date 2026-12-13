@@ -5,6 +5,7 @@ import {
   TEXT_ASCENT,
   arrowHead,
   bounds,
+  constrainedPoint,
   lineEnd,
   resize,
   rotationTransform,
@@ -107,14 +108,22 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
 
   // Pointer moves are tracked on window so drags keep working outside the page. Only the pointer
   // that started counts, so a second finger cannot draw into the stroke.
-  const track = (start: ReactPointerEvent, onMove: (p: Point, e: PointerEvent) => void, onEnd: (p: Point) => void, onCancel: () => void) => {
+  const track = (start: ReactPointerEvent, onMove: (p: Point, e: PointerEvent, shift: boolean) => void, onEnd: (p: Point, shift: boolean) => void, onCancel: () => void) => {
     const id = start.pointerId
-    const move = (e: PointerEvent) => e.pointerId === id && onMove(pointAt(e), e)
+    let last: PointerEvent | undefined
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return
+      last = e
+      onMove(pointAt(e), e, e.shiftKey)
+    }
+    const modifier = (e: KeyboardEvent) => {
+      if (last && e.key === 'Shift' && !e.repeat) onMove(pointAt(last), last, e.shiftKey)
+    }
     const up = (e: PointerEvent) => {
       if (e.pointerId !== id) return
       stop()
       if (e.type === 'pointercancel') onCancel()
-      else onEnd(pointAt(e))
+      else onEnd(pointAt(e), e.shiftKey)
     }
     const cancel = () => {
       stop()
@@ -124,11 +133,15 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
       removeEventListener('pointermove', move)
       removeEventListener('pointerup', up)
       removeEventListener('pointercancel', up)
+      removeEventListener('keydown', modifier)
+      removeEventListener('keyup', modifier)
       inProgress.delete(cancel)
     }
     addEventListener('pointermove', move)
     addEventListener('pointerup', up)
     addEventListener('pointercancel', up)
+    addEventListener('keydown', modifier)
+    addEventListener('keyup', modifier)
     inProgress.add(cancel)
   }
 
@@ -170,16 +183,16 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
     // Only a stylus reports real pressure; the fountain pen goes by speed otherwise.
     const pressureOf = (ev: { pointerType: string; pressure: number }) => (ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0)
     const pressure = pressureOf(e)
-    const shape = (p: Point): Annotation => {
+    const shape = (p: Point, shift = false): Annotation => {
       switch (tool) {
         case 'redact':
           return { id, type: tool, ...normalize(start, p) }
         case 'rect':
         case 'ellipse':
-          return { id, type: tool, color: style.color, width: style.width, ...normalize(start, p) }
+          return { id, type: tool, color: style.color, width: style.width, ...normalize(start, shift ? constrainedPoint(start, p, 'square') : p) }
         case 'line':
         case 'arrow':
-          return { id, type: 'line', arrow: tool === 'arrow', color: style.color, width: style.width, p1: start, p2: p }
+          return { id, type: 'line', arrow: tool === 'arrow', color: style.color, width: style.width, p1: start, p2: shift ? constrainedPoint(start, p, 'line') : p }
         case 'nib':
           return { id, type: 'ink', nib: true, color: style.color, width: style.width, paths: [[start]], ...(pressure ? { pressures: [[pressure]] } : {}) }
         default:
@@ -190,7 +203,7 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
     setDraft(current)
     track(
       e,
-      (p, ev) => {
+      (p, ev, shift) => {
         if (current.type === 'ink') {
           const path = current.paths[0]
           const last = path.at(-1)!
@@ -198,14 +211,14 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
           current = { ...current, paths: [[...path, p]] }
           if (current.pressures) current.pressures = [[...current.pressures[0], pressureOf(ev) || current.pressures[0].at(-1)!]]
         } else {
-          current = shape(p)
+          current = shape(p, shift)
         }
         setDraft(current)
       },
-      () => {
+      (_, shift) => {
         setDraft(null)
         if (current.type === 'redact' && (current.w < 1 || current.h < 1)) return
-        interaction.onAdd(withMinimumSize(current))
+        interaction.onAdd(withMinimumSize(current, shift))
       },
       () => setDraft(null),
     )
@@ -220,9 +233,9 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
     let result: Annotation = a
     track(
       e,
-      (p) => {
+      (p, _, shift) => {
         if (a.type==='highlight' && result===a && Math.hypot(p[0]-drag.start[0],p[1]-drag.start[1])*scale < 4) return
-        result = dragResult(drag, p)
+        result = dragResult(drag, p, shift)
         setPreview(result)
       },
       () => {
@@ -278,6 +291,7 @@ export function AnnotationLayer({ annotations, size, rotation, scale, interactio
         {selected && !draft ? <Handles a={selected} scale={scale} onDrag={startDrag} /> : null}
       </svg>
       {interaction && popup && marked?.type==='highlight' && <MarkNote anchor={popup.anchor} note={marked.note ?? ''}
+        onRemove={()=>interaction.onRemove(marked.id)} onEscape={()=>interaction.onSelect(marked.id)}
         onSave={note=>interaction.onUpdate({...marked,note})} onClose={()=>setPopup(undefined)} />}
       {editing ? <TextEditor annotation={editing.annotation} scale={scale} onDone={commitText} /> : null}
     </div>
@@ -456,17 +470,19 @@ function TextEditor({ annotation: a, scale, onDone }: { annotation: Annotation &
   )
 }
 
-function dragResult(drag: Drag, p: Point): Annotation {
+function dragResult(drag: Drag, p: Point, shift: boolean): Annotation {
   const dx = p[0] - drag.start[0]
   const dy = p[1] - drag.start[1]
   const a = drag.original
   if (drag.kind === 'move') return translate(a, dx, dy)
   if (a.type === 'line' && drag.kind !== 'resize') {
-    return drag.kind === 'p1' ? { ...a, p1: p } : { ...a, p2: p }
+    const fixed = drag.kind === 'p1' ? a.p2 : a.p1
+    return { ...a, [drag.kind]: shift ? constrainedPoint(fixed, p, 'line') : p }
   }
   const { box } = drag
   let w = Math.max(4, box.w + dx)
   let h = Math.max(4, box.h + dy)
+  if (shift && (a.type === 'rect' || a.type === 'ellipse')) w = h = Math.max(w, h)
   // Text, signatures, pictures and laid-on pages keep their proportions.
   if (a.type === 'text' || a.type === 'ink' || a.type === 'page' || a.type === 'image') {
     const k = Math.max(w / Math.max(box.w, 1), h / Math.max(box.h, 1))
@@ -481,8 +497,8 @@ function normalize(a: Point, b: Point): Rect {
 }
 
 /** A click without dragging still creates a usefully sized shape. */
-function withMinimumSize(a: Annotation): Annotation {
-  if ((a.type === 'rect' || a.type === 'ellipse') && a.w < 4 && a.h < 4) return { ...a, w: 120, h: 80 }
+function withMinimumSize(a: Annotation, shift: boolean): Annotation {
+  if ((a.type === 'rect' || a.type === 'ellipse') && a.w < 4 && a.h < 4) return { ...a, w: 120, h: shift ? 120 : 80 }
   if (a.type === 'line' && Math.hypot(a.p2[0] - a.p1[0], a.p2[1] - a.p1[1]) < 4) {
     return { ...a, p2: [a.p1[0] + 100, a.p1[1]] }
   }

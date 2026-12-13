@@ -11,6 +11,8 @@ export interface Session {
   /** Missing in sessions stored before text recognition. */
   ocr?: OcrResults
   savedAt: number
+  /** Undo after a direct save can look identical to a pristine import. */
+  editedSinceSave?: boolean
 }
 
 // Opening a file, scrolling or recognising text never creates a draft.
@@ -19,9 +21,9 @@ export interface Session {
 export function hasEdits(title: string, pages: Page[], sources: Sources, fields: FieldValues = {}) {
   if (!pages.length) return false
   const source = sources[pages[0].sourceId]
-  if (!source || source.kind === 'blank' || pages.length !== source.pages.length ||
+  if (!source || source.photo || source.kind === 'blank' || pages.length !== source.pages.length ||
     title !== source.name.replace(/\.[^.]+$/, '') || Object.keys(fields).length) return true
-  return pages.some((page,i) => page.sourceId !== source.id || page.index !== i || !!page.rotation || !!page.crop ||
+  return pages.some((page,i) => page.sourceId !== source.id || page.index !== i || !!page.correctedText || !!page.rotation || !!page.crop ||
     (page.annotations !== source.highlights?.[i] && JSON.stringify(page.annotations ?? []) !== JSON.stringify(source.highlights?.[i] ?? [])) ||
     (page.bookmarks !== source.bookmarks?.[i] && JSON.stringify(page.bookmarks ?? []) !== JSON.stringify(source.bookmarks?.[i] ?? [])))
 }
@@ -53,16 +55,26 @@ async function run<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRe
   }
 }
 
-export async function loadSession() {
-  const saved = await run<Session | undefined>('readonly', s => s.get(KEY)).catch(() => undefined)
-  if (saved && hasEdits(saved.title, saved.pages, saved.sources, saved.fields)) return saved
-  if (saved) await clearSession().catch(() => undefined)
+export async function loadSessions(): Promise<Session[]> {
+  const saved = await run<(Session & {others?: Session[]}) | undefined>('readonly', s => s.get(KEY))
+  if (!saved) return []
+  const { others = [], ...first } = saved
+  return [first,...others].filter(s => s.editedSinceSave || hasEdits(s.title,s.pages,s.sources,s.fields))
+}
+
+// Commit the entire set atomically. Keep the legacy first entry readable and
+// serialize writes so a slow previous snapshot cannot undo a discard.
+let writes: Promise<unknown> = Promise.resolve()
+export function saveSessions(sessions: Session[]) {
+  const [first,...others] = sessions
+  writes = writes.catch(()=>undefined).then(()=> first
+    ? run('readwrite', s => s.put({...first,others},KEY))
+    : run('readwrite', s => s.delete(KEY)))
+  return writes
 }
 
 /** Stores only the sources the current pages use; undo history does not survive a reload. */
-export function saveSession(title: string, pages: Page[], sources: Sources, fields: FieldValues = {}, ocr: OcrResults = {}): Promise<unknown> {
-  if (localStorage.getItem('recovery') === 'off') return Promise.resolve()
-  if (pages.length === 0) return clearSession().catch(() => undefined)
+export function snapshot(title: string, pages: Page[], sources: Sources, fields: FieldValues = {}, ocr: OcrResults = {}, editedSinceSave = false): Session {
   const used: Sources = {}
   const usedFields: FieldValues = {}
   const usedOcr: OcrResults = {}
@@ -72,13 +84,10 @@ export function saveSession(title: string, pages: Page[], sources: Sources, fiel
     const read = ocr[p.sourceId]?.[p.index]
     if (read) (usedOcr[p.sourceId] ??= {})[p.index] = read
   }
-  const session: Session = { title, pages, sources: used, fields: usedFields, ocr: usedOcr, savedAt: Date.now() }
-  return run('readwrite', (s) => s.put(session, KEY)).catch(() => undefined)
+  return { editedSinceSave, title, pages, sources: used, fields: usedFields, ocr: usedOcr, savedAt: Date.now() }
 }
 
 /** The pages and every page laid onto them, however deep. */
 function withPlaced(pages: Page[]): Page[] {
   return pages.flatMap((p) => [p, ...withPlaced((p.annotations ?? []).flatMap((a) => (a.type === 'page' ? [a.page] : [])))])
 }
-
-export const clearSession = () => run('readwrite', (s) => s.delete(KEY))

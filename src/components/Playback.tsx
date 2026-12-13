@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { usePointNotes } from './usePointNotes'
+import { PlaybackSettings } from './PlaybackSettings'
 import { BookmarkPlus, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
 
 const frameTimes = new WeakMap<HTMLMediaElement,number>()
@@ -97,6 +98,7 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
       })}
       </div>
       <time>{timestamp(duration)}</time>
+      <PlaybackSettings player={player} video={video}/>
     </div>
     <div className="transport">
       <div>{action(volume?'Stummschalten':'Ton einschalten',volume?<Volume2/>:<VolumeX/>,el=>{

@@ -31,16 +31,17 @@ export function CodePopover({ anchor, label, value, close }: Props) {
     el.style.setProperty('--available', Math.max(34, view.height - (view.width<400 ? 72 : 32))+'px')
     const { width, height } = el.getBoundingClientRect()
     const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max,n))
-    const x = clamp(box.left + (box.width - width) / 2, view.left + 8, view.right - width - 8)
-    const bottom = view.bottom - height - 8
-    const above = box.bottom + 14 > bottom && box.top - height - 14 >= view.top + 8
-    let y = above ? box.top - height - 14 : box.bottom + 14
-    // Keep the entire bar off the edge of a small standalone image when possible.
-    const page = anchor.closest('.is-photo .viewer-page')?.getBoundingClientRect()
-    if (page && !above && y < page.bottom && y + height > page.bottom && page.bottom + 10 <= bottom) {
-      y = page.bottom + 10
-    }
-    y = clamp(y, view.top + 8, bottom)
+    const page = anchor.closest('.viewer-page')?.getBoundingClientRect() ?? view
+    const left=Math.max(view.left,page.left)+8, right=Math.min(view.right,page.right)-8
+    const top=Math.max(view.top,page.top)+8, bottom=Math.min(view.bottom,page.bottom)-8
+    const center=box.left+(box.width-width)/2
+    const x = right-left>=width ? clamp(center,left,right-width) : clamp(center,view.left+8,view.right-width-8)
+    const belowY=box.bottom+10, aboveY=box.top-height-10
+    // Prefer the visible part of this sheet, even when only a sliver of
+    // the neighbouring page is visible. A small photo may need outside space.
+    const above = belowY+height>bottom && (aboveY>=top ||
+      (belowY+height>view.bottom-8 && box.top-view.top>view.bottom-box.bottom))
+    const y = clamp(above?aboveY:belowY, view.top+8, view.bottom-height-8)
     el.style.left = x + 'px'
     el.style.top = y + 'px'
     el.dataset.above = String(above)

@@ -43,6 +43,7 @@ import {
   RotateCw,
   ScanText,
   Search,
+  Settings,
   Signature,
   Slash,
   Square,
@@ -110,6 +111,7 @@ const icons = {
   down: ArrowDown,
   check: Check,
   info: Info,
+  settings: Settings,
 } as const
 
 export type IconName = keyof typeof icons

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { readFileSync, readdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import QRCode from 'qrcode'
+import {PDFDocument} from 'pdf-lib'
 
 const files=readdirSync('Beispieldaten')
 for (const engine of [chromium,webkit]) {
@@ -114,6 +115,47 @@ for (const engine of [chromium,webkit]) {
     const middle=await font()
     await article.evaluate(el=>el.dispatchEvent(Object.assign(new Event('gesturechange',{bubbles:true}),{scale:1.2})))
     await page.waitForFunction(value=>parseFloat(getComputedStyle(document.querySelector('.book-content article')).fontSize)>value,middle)
+    const highlight=page.locator('[data-book-text] mark').first()
+    await highlight.click()
+    await page.waitForFunction(()=>document.activeElement?.matches('.mark-note textarea'))
+    await page.locator('.mark-note textarea').evaluate(el=>el.select())
+    await page.keyboard.press('Delete')
+    await page.keyboard.press('Backspace')
+    assert.equal(await page.locator('.mark-note textarea').inputValue(),'')
+    assert.ok(await highlight.isVisible())
+    await page.keyboard.press('Escape')
+    assert.ok(await highlight.evaluate(el=>document.activeElement===el))
+    await page.keyboard.press('Enter')
+    assert.equal(await page.locator('.mark-note textarea').inputValue(),'Meine Notiz')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Delete')
+    await highlight.waitFor({state:'detached'})
+    await open('09 ')
+    await page.locator('[data-book-text] p').first().waitFor()
+    assert.equal(await page.locator('[data-book-text] mark').count(),0)
+    const pdf=await PDFDocument.create()
+    const sheet=pdf.addPage([595,842])
+    sheet.drawImage(await pdf.embedPng(await QRCode.toBuffer('https://example.org/oben',{scale:8})),
+      {x:445,y:690,width:125,height:125})
+    await page.setViewportSize({width:1100,height:620})
+    await open('A4.pdf',Buffer.from(await pdf.save()))
+    const target=page.locator('.qr-codes > button')
+    const popup=page.locator('.value-popover')
+    for (const zoom of [false,true]) {
+      if (zoom) {
+        await page.keyboard.press('Escape')
+        await page.mouse.move(1,1)
+        await page.keyboard.press('Control+=')
+        await page.locator('.viewer').evaluate(el=>{el.scrollLeft=el.scrollWidth;el.scrollTop=25})
+      }
+      await target.hover()
+      console.log('A4 target',zoom,await target.boundingBox(),await target.getAttribute('aria-expanded'))
+      await popup.waitFor()
+      const [view,paper,button,shown]=await Promise.all([page.locator('.viewer'),page.locator('.viewer-page').first(),target,popup].map(el=>el.boundingBox()))
+      assert.ok(shown.y>=button.y+button.height-1 && shown.y<button.y+button.height+18,JSON.stringify({button,shown}))
+      for (const rect of [view,paper]) assert.ok(shown.x>=rect.x && shown.x+shown.width<=rect.x+rect.width+1 &&
+        shown.y>=rect.y && shown.y+shown.height<=rect.y+rect.height+1,JSON.stringify({shown,rect}))
+    }
     const url='https://example.org/weg?text='+'lange-adresse'.repeat(90)
     await page.setViewportSize({width:365,height:550})
     await open('Lang.png',await QRCode.toBuffer(url,{scale:6}))

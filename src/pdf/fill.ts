@@ -11,17 +11,15 @@ import {
   PDFRef,
   PDFStream,
   PDFTextField,
-  StandardFonts,
   concatTransformationMatrix,
   drawObject,
   popGraphicsState,
   pushGraphicsState,
   type PDFField,
-  type PDFFont,
   type PDFPage,
 } from 'pdf-lib'
 import { OFF, asList, asText, type FieldValue } from '../model/forms'
-import { encodable } from './encodable'
+import { documentFonts } from './encodable'
 
 const FLAG_HIDDEN = 2
 const FLAG_NO_VIEW = 32
@@ -32,13 +30,19 @@ const FLAG_NO_VIEW = 32
  */
 export async function fillForm(doc: PDFDocument, values: Record<string, FieldValue>): Promise<string[]> {
   const form = doc.getForm()
-  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const getFont=documentFonts(doc)
+  const fonts=new Map<PDFField, Awaited<ReturnType<typeof getFont>>>()
   const fields = new Map(form.getFields().map((f) => [f.getName(), f]))
   const skipped: string[] = []
   for (const [name, value] of Object.entries(values)) {
     const field = fields.get(name)
+    if (field && ((field instanceof PDFTextField && !field.isPassword() && !field.isReadOnly()) ||
+      field instanceof PDFDropdown || field instanceof PDFOptionList)) {
+      const shown=field instanceof PDFTextField ? asText(value) : asList(value).map(v=>labelOf(field,v)).join(' ')
+      fonts.set(field,await getFont(shown))
+    }
     try {
-      if (!field || !setValue(field, value, font)) skipped.push(name)
+      if (!field || !setValue(field, value)) skipped.push(name)
     } catch (e) {
       console.warn(`Feld „${name}“ konnte nicht ausgefüllt werden`, e)
       skipped.push(name)
@@ -47,7 +51,7 @@ export async function fillForm(doc: PDFDocument, values: Record<string, FieldVal
   for (const field of fields.values()) {
     if (!field.needsAppearancesUpdate()) continue
     try {
-      field.defaultUpdateAppearances(font)
+      field.defaultUpdateAppearances(fonts.get(field) ?? await getFont(''))
     } catch (e) {
       console.warn(`Aussehen von „${field.getName()}“ konnte nicht erzeugt werden`, e)
     }
@@ -57,12 +61,12 @@ export async function fillForm(doc: PDFDocument, values: Record<string, FieldVal
 }
 
 /** Returns false when the field has no place for the value. */
-function setValue(field: PDFField, value: FieldValue, font: PDFFont): boolean {
+function setValue(field: PDFField, value: FieldValue): boolean {
   if (field instanceof PDFTextField) {
     // A password would end up readable in the page content.
     if (field.isPassword() || field.isReadOnly()) return false
     const text = asText(value).replace(/\r\n?/g, '\n')
-    const lines = (field.isMultiline() ? text.split('\n') : [text.replace(/\n/g, ' ')]).map((l) => encodable(font, l))
+    const lines = (field.isMultiline() ? text.split('\n') : [text.replace(/\n/g, ' ')])
     field.setText(lines.join('\n').slice(0, field.getMaxLength()) || undefined)
     return true
   }
@@ -70,7 +74,7 @@ function setValue(field: PDFField, value: FieldValue, font: PDFFont): boolean {
     return setChoice(field, asText(value))
   }
   if (field instanceof PDFDropdown || field instanceof PDFOptionList) {
-    const labels = asList(value).map((v) => encodable(font, labelOf(field, v)))
+    const labels = asList(value).map((v) => labelOf(field, v))
     if (labels.length === 0) field.clear()
     else field.select(labels)
     return true

@@ -86,13 +86,13 @@ function createTable(parts: string[]): SqlTable | undefined {
 function sampleRows(parts: string[], tables: Map<string, SqlTable>) {
   const { name, end } = qualified(parts, 2)
   const table = tables.get(key(name))
-  if (!table || table.rows.length >= 50 || table.columns.length > 100) return
+  if (!table || table.rows.length >= 1000 || table.columns.length > 100) return
   const indices = parts[end] === '('
     ? fields(parts, end).map(([field]) => table.columns.findIndex((column) => key(column.name) === key(unquote(field))))
     : table.columns.map((_, i) => i)
   const values = parts.findIndex((part) => /^VALUES$/i.test(part))
   if (values < 0 || !indices.length || indices.includes(-1)) return
-  for (let i = values + 1; parts[i] === '(' && table.rows.length < 50;) {
+  for (let i = values + 1; parts[i] === '(' && table.rows.length < 1000;) {
     const cells = fields(parts, i)
     if (!cells.length || cells.length !== indices.length) break
     const row: (string | null | undefined)[] = table.columns.map(() => undefined)
@@ -124,7 +124,10 @@ export function sqlSchema(text: string) {
     if (/^CREATE$/i.test(statement[0])) {
       const table = createTable(statement)
       if (table) tables.set(key(table.name), table)
-    } else if (/^INSERT$/i.test(statement[0]) && /^INTO$/i.test(statement[1])) sampleRows(statement, tables)
+    } else if (/^(INSERT|REPLACE)$/i.test(statement[0])) {
+      const into = /^IGNORE$/i.test(statement[1]) ? 2 : 1
+      if (/^INTO$/i.test(statement[into])) sampleRows(into===1?statement:statement.slice(1),tables)
+    }
     else if (/^ALTER$/i.test(statement[0]) && /^TABLE$/i.test(statement[1])) alters.push(statement)
     statement = []
   }

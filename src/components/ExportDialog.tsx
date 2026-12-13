@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ExportRequest } from '../pdf/files'
+import { isDesktop } from '../desktop'
+import { originalFormat, type SaveFormat } from '../model/save'
+import type { Source } from '../model/types'
 import { pageRange } from '../model/ranges'
 import { Icon } from './icons'
 
 export type ExportMode = 'pdf' | 'split' | 'selection' | 'protect'
 
 interface Props {
+  notice?: string
+  source?: Source
   mode: ExportMode
   count: number
   selected: number[]
@@ -15,10 +20,14 @@ interface Props {
   onClose: () => void
 }
 
-export function ExportDialog({ mode, count, selected, redacted, invoiceStatus, onSave, onClose }: Props) {
+export function ExportDialog({ mode, notice, source, count, selected, redacted, invoiceStatus, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => dialog.current!.showModal(), [])
-  const [format, setFormat] = useState<ExportRequest['format']>(mode === 'split' ? mode : 'pdf')
+  const image = source?.kind === 'image' && count === 1 && mode === 'pdf'
+  const original = source && originalFormat(source)
+  const formats: SaveFormat[] = image ? (original === 'webp' ? ['webp','png','pdf'] : ['jpeg','png','pdf']) : ['pdf','split','png']
+  const [format, setFormat] = useState<SaveFormat>(mode === 'split' ? mode : image && !redacted ? original ?? 'png' : 'pdf')
+  const raster = format !== 'pdf' && format !== 'split'
   const [range, setRange] = useState(mode === 'selection' ? 'selected' : 'all')
   const [custom, setCustom] = useState('')
   const [compress, setCompress] = useState(false)
@@ -43,36 +52,42 @@ export function ExportDialog({ mode, count, selected, redacted, invoiceStatus, o
   const long = new TextEncoder().encode(password).length > 127
   const mismatch = password !== repeat
   const ready = numbers?.length && (!protect || (password.trim() && !long && !mismatch))
-  const zip = format === 'split' || (format === 'png' && numbers && numbers.length > 1)
+  const zip = format === 'split' || (raster && numbers && numbers.length > 1)
+  const labels = { pdf: 'Eine PDF', split: 'Einzel-PDFs', png: image ? 'PNG' : 'PNG-Bilder', jpeg: 'JPEG', webp: 'WebP' }
   return (
     <dialog className="dialog export-dialog" ref={dialog} onClose={onClose} aria-labelledby="export-heading">
       <form onSubmit={(e) => {
         e.preventDefault()
-        if (ready && numbers) onSave({ format, numbers, keepText, compress: format !== 'png' && compress, password: protect ? password : undefined })
+        if (ready && numbers) onSave({ format, numbers, keepText, compress: !raster && compress, password: protect ? password : undefined })
       }}>
-        <h2 id="export-heading">Kopie sichern</h2>
+        <h2 id="export-heading">{isDesktop ? 'Kopie sichern' : 'Herunterladen'}</h2>
+        {notice && <p role="alert">{notice}</p>}
         <div className="formats">
-          {(['pdf', 'split', 'png'] as const).map((id) => (
-            <button type="button" key={id} aria-pressed={format === id} disabled={protect && id === 'png'} onClick={() => setFormat(id)}>
+          {formats.map((id) => (
+            <button type="button" key={id} aria-pressed={format === id} disabled={protect && id !== 'pdf' && id !== 'split'}
+              onClick={() => { setFormat(id); if (id !== 'pdf' && id !== 'split') setCompress(false) }}>
               <Icon name={id === 'pdf' ? 'blank' : id === 'split' ? 'split' : 'images'} width={20} />
-              {id === 'pdf' ? 'Eine PDF' : id === 'split' ? 'Einzel-PDFs' : 'PNG-Bilder'}
+              {labels[id]}
+              {image && <small>{id === original ? 'Originalformat' : id === 'png' ? 'Verlustfrei' : id === 'pdf' ? 'Dokument' : 'Foto'}</small>}
             </button>
           ))}
         </div>
-        <label className="export-row">Seiten
-          <select value={range} onChange={(e) => setRange(e.target.value)}>
+        {image && !original && <p>Das ursprüngliche Bildformat lässt sich hier nicht speichern. PNG erhält die bearbeiteten Pixel verlustfrei.</p>}
+        {image && format === 'jpeg' && original !== 'jpeg' && <p>JPEG ersetzt transparente Flächen durch Weiß.</p>}
+        {!image && <label className="export-row">Seiten
+          <select value={range} onChange={(e) => { setRange(e.target.value) }}>
             <option value="all">Alle ({count})</option>
             <option value="selected" disabled={!selected.length}>Auswahl ({selected.length})</option>
             <option value="custom">Eigener Bereich</option>
           </select>
-        </label>
+        </label>}
         {range === 'custom' ? <>
           <input type="text" autoFocus aria-label="Seitenbereich" value={custom} onChange={(e) => setCustom(e.target.value)} placeholder="z. B. 1–3, 5, 8" />
           {custom && !numbers ? <p role="alert">Gib Seiten von 1 bis {count} ohne Wiederholungen an.</p> : null}
         </> : null}
-        {format !== 'png' ? <>
+        {!raster ? <>
           {redacted ? <label className="export-row"><input type="checkbox" checked={keepText} onChange={(e) => setKeepText(e.target.checked)} /> Text außerhalb der Schwärzungen behalten</label> : null}
-          <label className="export-row"><input type="checkbox" checked={compress} onChange={(e) => setCompress(e.target.checked)} /> Bilder komprimieren</label>
+          <label className="export-row"><input type="checkbox" checked={compress} onChange={(e) => { setCompress(e.target.checked) }} /> Bilder komprimieren</label>
           <label className="export-row"><input type="checkbox" checked={protect} onChange={(e) => {
             setProtect(e.target.checked)
             setVisible(false)
@@ -93,11 +108,11 @@ export function ExportDialog({ mode, count, selected, redacted, invoiceStatus, o
         {invoice ? <p role="status">{keepInvoice
           ? 'Die PDF wird unverändert mit eingebetteter Rechnungs-XML gesichert.'
           : 'Diese Kopie enthält keine Rechnungs-XML mehr. Bewahre die ursprüngliche E-Rechnung auf.'}</p> : null}
-        {redacted ? <p>Die Kopie enthält neu erzeugte Seitenbilder. {format !== 'png' && keepText ? 'Bei versetzter OCR kann vertraulicher Text übrig bleiben. Prüfe die Kopie oder schalte die Textebene aus.' : 'Es wird kein durchsuchbarer Text übernommen.'}</p> : null}
+        {redacted ? <p>Die Kopie enthält neu erzeugte Seitenbilder. {!raster && keepText ? 'Bei versetzter OCR kann vertraulicher Text übrig bleiben. Prüfe die Kopie oder schalte die Textebene aus.' : 'Es wird kein durchsuchbarer Text übernommen.'}</p> : null}
         <div className="dialog-actions">
-          <span>{numbers ? `${numbers.length} ${numbers.length === 1 ? 'Seite' : 'Seiten'}` : ''}</span>
+          <span>{image ? '' : numbers ? `${numbers.length} ${numbers.length === 1 ? 'Seite' : 'Seiten'}` : ''}</span>
           <button type="button" className="button" onClick={onClose}>Abbrechen</button>
-          <button type="submit" className="button is-primary" disabled={!ready}>{zip ? 'ZIP sichern' : 'Sichern'}</button>
+          <button type="submit" className="button is-primary" disabled={!ready}><Icon name={isDesktop ? "export" : "save"} width={15}/>{isDesktop ? (zip ? 'ZIP sichern …' : 'Kopie sichern …') : zip ? 'ZIP laden' : 'Herunterladen'}</button>
         </div>
       </form>
     </dialog>

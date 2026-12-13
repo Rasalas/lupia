@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Pause, Play, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleDot, Pause, Play, X } from 'lucide-react'
 import type { Page, Sources } from '../model/types'
 import type { FieldValues } from '../model/forms'
 import { isDesktop } from '../desktop'
@@ -30,6 +30,8 @@ function Slide({page,number,sources,fields,active,onReady}: Omit<Props,'pages'|'
 
 export function Presentation({ pages,index,sources,fields,close }:Props) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const pointer=useRef<HTMLSpanElement>(null)
+  const [laser,setLaser]=useState(false)
   const [slide,show] = useState(index)
   const [ready,setReady] = useState(0)
   const [seconds,setSeconds] = useState(10)
@@ -74,24 +76,52 @@ export function Presentation({ pages,index,sources,fields,close }:Props) {
   },[auto,slide,ready,seconds])
   useEffect(()=>{
     const el = dialog.current!
+    const dot=pointer.current!
     let timer:number
-    const wake = () => {
+    const wake=()=>{
       el.classList.remove('idle')
       clearTimeout(timer)
-      timer = window.setTimeout(()=>el.classList.add('idle'),2400)
+      timer=window.setTimeout(()=>el.classList.add('idle'),2000)
     }
+    const hide=()=>{dot.hidden=true}
+    const move=(e:PointerEvent)=>{
+      const controls=(e.target as Element).closest('nav')
+      if (!laser || controls || e.clientY>el.clientHeight-70) wake()
+      if (!laser || controls) return hide()
+      dot.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0)'
+      dot.hidden=false
+    }
+    const up=(e:PointerEvent)=>{if(e.pointerType==='touch')hide()}
     wake()
-    el.addEventListener('pointermove',wake)
-    el.addEventListener('keydown',wake)
-    return ()=>{clearTimeout(timer); el.removeEventListener('pointermove',wake); el.removeEventListener('keydown',wake)}
-  },[])
+    el.addEventListener('pointermove',move)
+    el.addEventListener('pointerdown',move)
+    el.addEventListener('pointerup',up)
+    el.addEventListener('pointerleave',hide)
+    el.addEventListener('pointercancel',hide)
+    el.addEventListener('focusin',wake)
+    window.addEventListener('blur',hide)
+    return ()=>{
+      clearTimeout(timer)
+      hide()
+      el.removeEventListener('pointermove',move)
+      el.removeEventListener('pointerdown',move)
+      el.removeEventListener('pointerup',up)
+      el.removeEventListener('pointerleave',hide)
+      el.removeEventListener('pointercancel',hide)
+      el.removeEventListener('focusin',wake)
+      window.removeEventListener('blur',hide)
+    }
+  },[laser])
   const go = (n:number) => { setPlaying(false); show(Math.min(last,Math.max(0,n))) }
   const toggle = () => { if (slide===last) show(0); setPlaying(!auto) }
-  return <dialog ref={dialog} className="presentation" aria-label="Präsentation" onClose={()=>close(slide)}
-    onClick={e=>{ if (e.target instanceof HTMLImageElement) go(slide+(e.clientX<innerWidth*.3?-1:1)) }}
+  return <dialog ref={dialog} className="presentation" data-laser={laser} aria-label="Präsentation" onClose={()=>close(slide)}
+    onClick={e=>{ if (!laser && e.target instanceof HTMLImageElement) go(slide+(e.clientX<innerWidth*.3?-1:1)) }}
     onKeyDown={e=>{
       if (e.key==='Escape') dialog.current?.close()
       else if (e.target instanceof HTMLSelectElement) return
+      else if (e.key.toLowerCase()==='l' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (!e.repeat) setLaser(value=>!value)
+      }
       else if (e.key===' ' && auto) setPlaying(false)
       else if (['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)) go(slide+1)
       else if (['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)) go(slide-1)
@@ -102,7 +132,8 @@ export function Presentation({ pages,index,sources,fields,close }:Props) {
     }}>
     {[slide,slide+1,slide-1].map(i=>pages[i] && <Slide key={pages[i].id} page={pages[i]} number={i+1}
       sources={sources} fields={fields} active={i===slide} onReady={setReady}/>)}
-    <nav>
+    <span ref={pointer} className="laser-dot" aria-hidden="true" hidden/>
+    <nav aria-label="Präsentationssteuerung">
       <button className="tool" aria-label="Vorherige Folie" disabled={!slide} onClick={()=>go(slide-1)}><ChevronLeft size={18}/></button>
       <span aria-live="polite">{slide+1} / {pages.length}</span>
       <button className="tool" aria-label="Nächste Folie" disabled={slide===last} onClick={()=>go(slide+1)}><ChevronRight size={18}/></button>
@@ -113,6 +144,8 @@ export function Presentation({ pages,index,sources,fields,close }:Props) {
           {[5,10,15,30].map(n=><option key={n} value={n}>{n} s</option>)}
         </select>
       </>}
+      <button className="tool" aria-label="Laserpointer" aria-pressed={laser} title="Laserpointer (L)"
+        onClick={()=>setLaser(value=>!value)}><CircleDot size={17}/></button>
       <button className="tool" title="Präsentation beenden (Esc)" aria-label="Präsentation beenden" onClick={()=>dialog.current?.close()}><X size={18}/></button>
     </nav>
   </dialog>

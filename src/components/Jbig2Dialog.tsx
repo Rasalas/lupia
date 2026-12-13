@@ -20,7 +20,6 @@ export function Jbig2Dialog({ onAnswer }: { onAnswer: (save: boolean) => void })
       <div className="dialog-actions">
         <span />
         <button type="button" className="button" onClick={() => dialog.current!.close()}>
-          <Icon name="close" width={15} />
           Abbrechen
         </button>
         <button

@@ -32,12 +32,12 @@ pub fn recent_items(app: AppHandle) -> Result<Entries, String> {
     Ok(read(&history(&app)?))
 }
 
-fn remember(items: &mut Entries, path: PathBuf, directory: bool) {
+fn remember(items: &mut Entries, path: PathBuf, directory: bool, pinned: &Entries) {
     items.retain(|(old, _)| old != &path);
     items.insert(0, (path, directory));
     let mut count = 0;
-    items.retain(|(_, dir)| {
-        if *dir != directory {
+    items.retain(|(p, dir)| {
+        if *dir != directory || pinned.iter().any(|(path, _)| path == p) {
             return true;
         }
         count += 1;
@@ -59,7 +59,12 @@ pub fn remember_recent(app: AppHandle, path: PathBuf) -> Result<(), String> {
     }
     let file = history(&app)?;
     let mut items = read(&file);
-    remember(&mut items, path, directory);
+    remember(
+        &mut items,
+        path,
+        directory,
+        &read(&file.with_file_name("pinned.json")),
+    );
     write(&file, &items).map_err(|e| e.to_string())
 }
 
@@ -68,7 +73,31 @@ pub fn forget_recent(app: AppHandle, path: Option<PathBuf>) -> Result<Entries, S
     let file = history(&app)?;
     let mut items = read(&file);
     items.retain(|(p, _)| path.as_ref().is_some_and(|target| target != p));
+    let pins = file.with_file_name("pinned.json");
+    let mut pinned = read(&pins);
+    pinned.retain(|item| items.contains(item));
+    write(&pins, &pinned).map_err(|e| e.to_string())?;
     write(&file, &items).map_err(|e| e.to_string())?;
+    Ok(items)
+}
+
+#[tauri::command]
+pub fn pinned_items(app: AppHandle, toggle: Option<PathBuf>) -> Result<Entries, String> {
+    let file = history(&app)?;
+    let pins = file.with_file_name("pinned.json");
+    let mut items = read(&pins);
+    if let Some(path) = toggle {
+        let entry = read(&file)
+            .into_iter()
+            .find(|(p, _)| *p == path)
+            .ok_or("Nicht im Verlauf")?;
+        if items.contains(&entry) {
+            items.retain(|item| item != &entry);
+        } else {
+            items.push(entry);
+        }
+        write(&pins, &items).map_err(|e| e.to_string())?;
+    }
     Ok(items)
 }
 
@@ -104,11 +133,11 @@ mod tests {
         let dir = temp.path().canonicalize().unwrap();
         let history = dir.join("recent.json");
         let mut items = vec![];
-        remember(&mut items, dir.clone(), true);
+        remember(&mut items, dir.clone(), true, &vec![]);
         for i in 0..8 {
-            remember(&mut items, dir.join(i.to_string()), false);
+            remember(&mut items, dir.join(i.to_string()), false, &vec![]);
         }
-        remember(&mut items, dir.clone(), true);
+        remember(&mut items, dir.clone(), true, &vec![]);
         assert_eq!(items.len(), 7);
         write(&history, &items).unwrap();
         let saved = read(&history);

@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type RefObject } from 'react'
 import { MediaPreview } from './MediaPreview'
 import { codeLanguages, previewType } from '../model/folder'
 
+const OfficePreview = lazy(() => import('./OfficePreview'))
 const MailPreview = lazy(() => import('./MailPreview'))
 const ModelPreview = lazy(() => import('./ModelPreview'))
 const BookPreview = lazy(() => import('./BookPreview'))
@@ -11,6 +12,7 @@ const TextReader = lazy(() => import('./TextReader'))
 
 export function FilePreview({ file, paused, remember, onAttachment }: { onAttachment:(file:File)=>void; file: File; paused: RefObject<boolean>; remember: boolean }) {
   const type = previewType(file.name)
+  if (/\.(docx|xlsx|odt|ods|ics|vcf|zip)$/i.test(file.name)) return <Suspense fallback="Wird geöffnet …"><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
   if (type.startsWith('model/')) return <Suspense fallback="Modell wird geöffnet …"><ModelPreview file={file} /></Suspense>
   if (type === 'message/rfc822' || type === 'application/vnd.ms-outlook') {
     return <Suspense fallback="Nachricht wird geöffnet …"><MailPreview file={file} remember={remember} onAttachment={onAttachment} /></Suspense>

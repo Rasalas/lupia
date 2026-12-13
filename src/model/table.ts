@@ -1,4 +1,14 @@
 import Papa from 'papaparse'
+import { hidden, sensitive } from './privacy'
+
+export function privateColumnsOf(rows:string[][]) {
+  return new Set(rows.slice(0,2).flatMap(row=>row.flatMap((v,i)=>sensitive(v)?[i]:[])))
+}
+
+export function maskedTable(rows:string[][], head:number) {
+  const columns=privateColumnsOf(rows)
+  return rows.map((row,i)=>i<head?row:row.map((v,j)=>columns.has(j)&&v?hidden:v))
+}
 
 export function parseTable(text: string, tsv: boolean) {
   const declaration = /^sep=([,;\t|])(?:\r\n|\n|\r)/i.exec(text)

@@ -30,3 +30,9 @@
 > Ziehe auf einer freien Fläche im Bild oder PDF ein Rechteck auf und drücke ⌘C oder Strg+C. Halte beim Ziehen auf einem Wort ⌥ oder Alt gedrückt. Escape hebt die Auswahl auf.
 
 Die Rechnungen dienen nur zum Testen der Anzeige und Extraktion. Sie sind keine vollständigen Geschäftsdokumente. Welche Medien abgespielt werden können, hängt von den installierten Codecs ab.
+
+## Dokumente und Archive
+
+- **60 und 61** öffnen die Nachtwanderung als Word- oder OpenDocument-Text.
+- **62 und 63** enthalten je zwei Tabellenblätter. Wechsle von „Am Steg“ zu „Im Wald“.
+- **64 bis 66** zeigen eine ZIP-Dateiliste, einen Kalendereintrag und eine Kontaktkarte.

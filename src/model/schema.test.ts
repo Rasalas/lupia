@@ -33,3 +33,9 @@ it('liest jeden Fremdschlüssel einer gemeinsamen ALTER-Anweisung', () => {
       ADD CONSTRAINT y FOREIGN KEY(b) REFERENCES users(manager);`)
   expect(a.columns.map(c => c.reference?.column)).toEqual(['id','manager'])
 })
+
+it('liest längere VALUES-Listen, INSERT IGNORE und REPLACE',()=>{
+  const [table]=sqlSchema('CREATE TABLE messung(id INT); INSERT IGNORE INTO messung VALUES '+Array.from({length:51},(_,i)=>'('+i+')').join(',')+'; REPLACE INTO messung VALUES (77);')
+  expect(table.rows).toHaveLength(52)
+  expect(table.rows.at(-1)).toEqual(['77'])
+})

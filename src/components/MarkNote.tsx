@@ -5,15 +5,21 @@ import { Check, MessageSquare, Trash2 } from 'lucide-react'
 interface Props {
   label?:string
   onRemove?:()=>void
+  onEscape?:()=>void
   anchor: DOMRect
   note: string
   onSave: (note: string) => void
   onClose: () => void
 }
 
-export function MarkNote({anchor,note,onSave,onClose,label,onRemove}: Props) {
+export function MarkNote({anchor,note,onSave,onClose,label,onRemove,onEscape}: Props) {
   const box = useRef<HTMLDivElement>(null)
   const field = useRef<HTMLTextAreaElement>(null)
+  const remove = () => {
+    if (!onRemove) return
+    onRemove()
+    onClose()
+  }
   const finish = (explicit=false) => {
     const value = field.current!.value.trim()
     if (value !== note || (explicit && label)) onSave(value)
@@ -42,11 +48,21 @@ export function MarkNote({anchor,note,onSave,onClose,label,onRemove}: Props) {
   return createPortal(<div ref={box} className="mark-note" role="dialog" aria-label="Kommentar zur Markierung"
     onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
       e.stopPropagation()
-      if (e.key==='Escape') onClose()
+      if (e.nativeEvent.isComposing) return
+      if (e.key==='Escape') {
+        e.preventDefault()
+        onClose()
+        onEscape?.()
+      }
+      if (e.target !== field.current && onRemove && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey &&
+          (e.key==='Delete' || e.key==='Backspace')) {
+        e.preventDefault()
+        if (!e.repeat) remove()
+      }
       if (e.key==='Enter' && (e.metaKey || e.ctrlKey)) finish(true)
     }}>
     <header><MessageSquare size={15}/><span>{label || 'Kommentar'}</span>
-      {onRemove && <button className="tool" aria-label="Markierung entfernen" title="Entfernen" onClick={()=>{onRemove();onClose()}}><Trash2 size={15}/></button>}
+      {onRemove && <button className="tool mark-remove" aria-label="Markierung entfernen" title="Markierung und Kommentar entfernen" onClick={remove}><Trash2 size={15}/></button>}
       <button className="tool" aria-label="Kommentar übernehmen" title="Übernehmen" onClick={()=>finish(true)}><Check size={17}/></button>
     </header>
     <textarea ref={field} rows={Math.min(8, Math.max(2, note.split('\n').reduce((n,s)=>n+Math.max(1, Math.ceil(s.length/36)),0)))}

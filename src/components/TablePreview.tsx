@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, CodeXml, Table2, ListFilter, X, ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { cellType, compareCells, hasRowIndex, headerRows, parseTable, printTables } from '../model/table'
+import { privateColumnsOf, cellType, compareCells, hasRowIndex, headerRows, parseTable, printTables } from '../model/table'
 import { usePointNotes } from './usePointNotes'
 import { SecretValue } from './SecretValue'
-import { hidden, sensitive } from '../model/privacy'
+import { hidden } from '../model/privacy'
 
 function ColumnFilter({name,data,column,head,value,change}:{name:string;data:string[][];column:number;head:number;value?:string;change:(value?:string)=>void}) {
   const panel = useRef<HTMLDivElement>(null)
@@ -48,7 +48,7 @@ export default function TablePreview({ file, text, remember }: { file: File; tex
   const indices = Array.from({ length: Math.min(columns,100) },(_,i)=>i)
   const title = head === 2 ? data[0].find(Boolean) : undefined
   const names = head ? data[head-1] : []
-  const privateColumns = useMemo(() => new Set(data.slice(0,2).flatMap(r => r.flatMap((v,i) => sensitive(v) ? [i] : []))),[data])
+  const privateColumns = useMemo(() => privateColumnsOf(data),[data])
   const indexed = useMemo(()=>hasRowIndex(data,head),[data,head])
   const heading = (i:number) => names[i]?.trim() || (indexed && i===0 ? 'Index' : 'Spalte '+(i+1))
   const types = indices.map(i => {

@@ -18,7 +18,6 @@ import { toPageSpace, userSpaceMatrix } from '../model/annotations'
 import { cropRect } from '../model/crop'
 import { BASELINE, toReadingRect, type OcrPage } from '../model/ocr'
 import type { PageSize, Point, Rect, Rotation } from '../model/types'
-import { encodable } from './encodable'
 
 // Helvetica reaches 0.718 em above the baseline and 0.207 below, so this font size makes its box as tall as the word's.
 const EM_PER_HEIGHT = 1 / 0.925
@@ -81,7 +80,7 @@ export function drawOcrText(doc: PDFDocument, page: PDFPage, rotate: number, ocr
     line.words.forEach((word, i) => {
       const read = toReadingRect(word, size, ocr.rotation)
       const fontSize = read.h * EM_PER_HEIGHT
-      const text = encodable(font, word.text)
+      const text = word.text
       page.pushOperators(
         setFontAndSize(fontKey, fontSize),
         setCharacterSqueeze(squeeze(read.w, font.widthOfTextAtSize(text, fontSize))),

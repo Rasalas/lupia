@@ -4,7 +4,7 @@ import type { PageSize, Rotation } from '../model/types'
 
 // Use the scan's ink, not the invisible selection spans. Those include trailing
 // spaces and the full height of the line, and need to stay easy to select.
-function inkMask(source: HTMLCanvasElement, page: OcrPage, size: PageSize, rotation: Rotation) {
+export function inkMask(source: HTMLCanvasElement, page: OcrPage, size: PageSize, rotation: Rotation) {
   const layer = document.createElement('canvas')
   layer.className = 'ocr-shimmer'
   layer.setAttribute('aria-hidden', 'true')

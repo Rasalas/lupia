@@ -110,23 +110,33 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
   const { width, height } = bitmap
   const page = fitPage(width, height)
   const printSize = physicalSize(bytes,width,height)
+  const reduced = width*height>MAX_PIXELS || Math.max(width,height)>8192
   if (kind === 'jpeg') {
     bitmap.close()
     // The bytes stay as they are. The browser has applied the EXIF orientation to the size; export does the same.
-    return imageSource(name, { bytes, mime: 'image/jpeg' }, page, printSize)
+    const source=imageSource(name, { bytes, mime: 'image/jpeg' }, page, printSize)
+    if (reduced) source.copyOnly=true
+    return source
   }
+  // The editor only represents a still frame, never replace an animation.
+  let animated = kind === 'webp' && String.fromCharCode(...bytes.subarray(12,16)) === 'VP8X' && !!(bytes[20] & 2)
   if (kind === 'png') {
     const png = readPng(bytes)
+    animated = !!png?.animated
     // pdf-lib decodes what it cannot pass through, so those stay small. Browsers differ on EXIF orientation in
     // PNGs; the canvas pins preview and export to the same pixels.
     if (png && png.orientation === 1 && (isPassthrough(png) || png.width * png.height <= MAX_PIXELS)) {
       bitmap.close()
-      return imageSource(name, { bytes, mime: 'image/png' }, page, printSize)
+      const source = imageSource(name, { bytes, mime: 'image/png' }, page, printSize)
+      if (animated || reduced) source.copyOnly = true
+      return source
     }
   }
   const canvas = drawn(bitmap, width, height)
   bitmap.close()
-  return imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page, printSize)
+  const source = imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page, printSize)
+  if (animated || reduced) source.copyOnly = true
+  return source
 }
 
 async function importHeic(name: string, bytes: Uint8Array): Promise<Source> {

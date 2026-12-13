@@ -1,7 +1,9 @@
 import pdfMake from 'pdfmake/build/pdfmake'
 import fonts from 'pdfmake/build/vfs_fonts'
 import type { Content, ContentText, TDocumentDefinitions } from 'pdfmake/interfaces'
-import { printTables } from '../model/table'
+import { headerRows, maskedTable, parseTable, printTables } from '../model/table'
+import { embeddedImages, readMessage } from '../model/openMail'
+import { staticHtml } from '../model/html'
 import { previewType } from '../model/folder'
 
 pdfMake.addVirtualFileSystem(fonts)
@@ -153,8 +155,42 @@ async function printContent(file: File): Promise<Content[]> {
 export async function previewPdf(file: File) {
   const content = await printContent(file)
   if (!content.length) fail('Noch kein druckbarer Inhalt verfügbar.')
+  return contentPdf(file.name,content)
+}
+
+export async function attachmentPdf(file: File) {
+  if (/\.(eml|msg)$/i.test(file.name)) {
+    const mail = await readMessage(file)
+    const content: Content[] = [{text:mail.subject || file.name, bold:true, fontSize:18,margin:[0,0,0,10]}]
+    const date=Date.parse(mail.date ?? '')
+    const fields = {Von:mail.from, An:mail.to, Cc:mail.cc, Bcc:mail.bcc, 'Antwort an':mail.replyTo, Datum:isNaN(date)?mail.date:new Date(date).toLocaleString('de-DE')}
+    for (const [label,text] of Object.entries(fields)) if (text) content.push({
+      columns:[{text:label,width:58,color:'#52617b'},{text}],margin:[0,0,0,3],
+    })
+    if (mail.attachments.length) content.push({text:'Anhänge · '+mail.attachments.map(a=>a.name).join(', '),fontSize:9,color:'#52617b'})
+    content.push({canvas:[{type:'line',x1:0,x2:498,y1:0,y2:0,lineWidth:0.6,lineColor:'#c4ccd7'}],margin:[0,12]})
+    if (mail.html) {
+      const template=document.createElement('template')
+      template.innerHTML=staticHtml(mail.html,embeddedImages(mail),true)
+      content.push(...await blocks(template.content))
+    } else content.push({text:mail.text ?? ''})
+    return contentPdf(file.name,content)
+  }
+  if (file.size>2*1024*1024) fail('Der Text ist zu lang.')
+  const text=await file.text()
+  const heading:Content={text:file.name,bold:true,fontSize:15,margin:[0,0,0,10]}
+  if (/\.(csv|tsv)$/i.test(file.name)) {
+    const {data}=parseTable(text,/\.tsv$/i.test(file.name))
+    const head=headerRows(data)
+    const rows=maskedTable(data,head)
+    return contentPdf(file.name,[heading,...(head===2?[{text:rows.shift()!.join(' ').trim(),bold:true}]:[]),...table(rows,!!head)])
+  }
+  return contentPdf(file.name,[heading,{text}])
+}
+
+async function contentPdf(title:string, content:Content[]) {
   const doc: TDocumentDefinitions = {
-    info: { title: file.name }, pageSize: 'A4', pageMargins: [48, 48, 48, 52],
+    info: { title }, pageSize: 'A4', pageMargins: [48, 48, 48, 52],
     defaultStyle: { fontSize: 11, lineHeight: 1.24, color: '#162338' },
     content,
     pageBreakBefore: (node, query) => !!node.headlineLevel && !query.getFollowingNodesOnPage().length &&

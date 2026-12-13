@@ -49,6 +49,6 @@ export function originalPdf(pages: Page[], sources: Sources, fields?: FieldValue
   const source = sources[pages[0]?.sourceId]
   if (source?.kind !== 'pdf' || !source.bytes || pages.length !== source.pages.length || Object.keys(fields?.[source.id] ?? {}).length) return
   if (pages.every((page, index) => page.sourceId === source.id && page.index === index &&
-    !page.rotation && !page.crop && !page.annotations?.length &&
+    !page.correctedText && !page.rotation && !page.crop && !page.annotations?.length &&
     JSON.stringify(page.bookmarks ?? []) === JSON.stringify(source.bookmarks?.[index] ?? []))) return source.bytes
 }

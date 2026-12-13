@@ -27,6 +27,8 @@ function details(column:Column) {
 interface Props {table:SqlTable;tables:SqlTable[];select:(name:string)=>void;reveal:boolean}
 
 export default function SqlData({table,tables,select,reveal}:Props) {
+  const [page,setPage]=useState(0)
+  const start=Math.min(page,Math.max(0,Math.ceil(table.rows.length/50)-1))*50
   const [active,setActive] = useState<{column:Column;button:HTMLButtonElement}>()
   const panel = useRef<HTMLDivElement>(null)
   useLayoutEffect(()=>{
@@ -61,7 +63,7 @@ export default function SqlData({table,tables,select,reveal}:Props) {
             </button>
           </th>
         })}</tr></thead>
-        <tbody>{table.rows.map((row,i)=><tr key={i}><th scope="row">{i+1}</th>
+        <tbody>{table.rows.slice(start,start+50).map((row,i)=><tr key={i}><th scope="row">{start+i+1}</th>
           {row.map((cell,j)=><td key={j} className={types[j]===Hash ? 'number' : undefined}>
             {cell===null ? <em>NULL</em> : cell===undefined ? <em title="Im INSERT nicht angegeben">–</em> :
               !reveal && sensitive(table.columns[j].name) ? <SecretValue value={cell}/> : cell}
@@ -70,8 +72,12 @@ export default function SqlData({table,tables,select,reveal}:Props) {
       </table>
     </div>
     <footer className="sql-count">{table.rows.length
-      ? (table.rows.length===50 ? 'Erste 50 Zeilen' : table.rows.length===1 ? '1 Zeile' : table.rows.length+' Zeilen')+' aus INSERT'
-      : 'Keine lesbaren INSERT-Zeilen'} · {table.columns.length} {table.columns.length===1 ? 'Spalte' : 'Spalten'}</footer>
+      ? (table.rows.length===1000 ? 'Erste 1.000 Zeilen' : table.rows.length===1 ? '1 Zeile' : table.rows.length+' Zeilen')+' aus INSERT'
+      : 'Keine lesbaren INSERT-Zeilen'} · {table.columns.length} {table.columns.length===1 ? 'Spalte' : 'Spalten'}{table.rows.length>50 && <>
+        <button className="tool" aria-label="Vorherige Zeilen" disabled={!start} onClick={()=>setPage(start/50-1)}>‹</button>
+        {start+1}–{Math.min(start+50,table.rows.length)}
+        <button className="tool" aria-label="Nächste Zeilen" disabled={start+50>=table.rows.length} onClick={()=>setPage(start/50+1)}>›</button>
+      </>}</footer>
     <div className="sql-detail" popover="auto" ref={panel} onToggle={e=>{if(e.newState==='closed') setActive(undefined)}}>
       {active && meta && <>
         <strong>{active.column.name}</strong>

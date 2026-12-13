@@ -10,6 +10,8 @@ export interface PageSize {
 
 /** An imported file. Never mutated, so pages can reference it across undo/redo. */
 export interface Source {
+  /** Local edit recipe. Only the rendered bytes leave the app on export. */
+  photo?: import('./photo').PhotoEdit
   slideFormat?: 'pptx' | 'odp'
   id: string
   name: string
@@ -22,6 +24,8 @@ export interface Source {
   invoice?: InvoiceFile
   fingerprint?: string
   signed?: boolean
+  encrypted?: boolean
+  copyOnly?: boolean
   highlights?: Record<number, Annotation[]>
   /** Set when a PDF holds JBIG2 images; `symbols` when they may have been coded lossily (see pdf/jbig2.ts). */
   jbig2?: 'lossless' | 'symbols'
@@ -55,6 +59,7 @@ export type Annotation =
 
 /** A page in the working document: a view onto one page of a source. */
 export interface Page {
+  correctedText?: import('./ocr').OcrPage
   id: string
   sourceId: string
   index: number
