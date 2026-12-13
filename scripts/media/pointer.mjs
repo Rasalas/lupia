@@ -16,42 +16,88 @@ export function showPointer() {
     pointer.style.width = pointer.style.height = ink ? '5px' : ''
     pointer.style.transform = 'translate(' + (e.clientX - (ink ? 2.5 : 1.5)) + 'px,' + (e.clientY - (ink ? 2.5 : 1.4)) + 'px)'
   }
+  // A dialog in the top layer takes the cursor with it when it closes.
+  new MutationObserver(() => {
+    const layer = document.querySelector('dialog[open]') ?? document.body
+    if (layer && pointer.parentNode && pointer.parentNode !== layer) layer.append(pointer)
+  }).observe(document, {subtree:true, attributes:true, attributeFilter:['open'], childList:true})
   addEventListener('pointermove', place, true)
   addEventListener('dragover', e => { if (e.isTrusted) place(e) }, true)
 }
 
-// Short corrections are quicker and straighter than crossing the screen.
-// Use elapsed time so a busy video encoder can't stretch the movements.
-const positions = new WeakMap()
+// Playwright encodes 25 frames/s. Stretch the actual gestures during capture
+// so each of the 60 frames/s in the finished clip has its own pointer sample.
+export const speed = 60 / 25
+export const rest = (page, ms) => page.waitForTimeout(ms * speed)
+
+// Reproducible takes, without a repeated cadence or identical click targets.
+const hands = new WeakMap()
+function hand(page) {
+  if (!hands.has(page)) hands.set(page, {seed: 3927})
+  return hands.get(page)
+}
+function between(page, a, b) {
+  const state = hand(page)
+  state.seed = state.seed * 16807 % 2147483647
+  return a + (b-a)*state.seed/2147483647
+}
+
+const ease = t => t*t*t*(10 + t*(6*t-15))
 export async function glide(page, x, y, { straight = false, duration } = {}) {
-  const [sx,sy] = positions.get(page) ?? [x,y]
+  const state = hand(page)
+  const [sx,sy] = state.at ?? [x,y]
   const dx = x-sx, dy = y-sy
   const distance = Math.hypot(dx,dy)
-  const ms = duration ?? Math.min(680, 95 + Math.sqrt(distance)*16)
-  const bend = straight ? 0 : Math.min(44,distance*.09) / Math.max(distance,1)
-  const start = performance.now()
-  while (distance > 1) {
-    const t = (performance.now()-start)/ms
-    if (t >= 1) break
-    const f = 1 - (1-t)**3 * (1+3*t)
-    const arc = 4*f*(1-f)*bend
-    await page.mouse.move(sx + dx*f - dy*arc, sy + dy*f + dx*arc)
-    await page.waitForTimeout(6)
+  if (distance > 1) {
+    // A quick reach, then a smaller aiming movement for far-away controls.
+    // Keep an active selection or drag on a much straighter course.
+    const ms = duration ?? (105 + 18*Math.sqrt(distance)) * between(page,.88,1.12)
+    const adjust = !straight && distance>240 && between(page,0,1)<.72
+    const reach = adjust ? between(page,.68,.82) : 1
+    const stop = adjust ? between(page,.947,1.018) : 1
+    const side = adjust ? between(page,-10,10) : 0
+    const arc = straight ? between(page,-1,1) : between(page,-.105,.085)*Math.min(distance,850)
+    const skew = between(page,-.65,.65)
+    const start = performance.now()
+    for (;;) {
+      const t = (performance.now()-start)/(ms*speed)
+      if (t >= 1) break
+      const u = Math.min(1,t/reach)
+      const settle = adjust ? ease(Math.max(0,(t-reach*.76)/(1-reach*.76))) : 0
+      const f = stop*ease(u + .28*u*(1-u)) + (1-stop)*settle
+      const offset = (arc*4*f*(1-f)*(1+skew*(2*f-1)) + side*(u-settle))/distance
+      await page.mouse.move(sx + dx*f - dy*offset, sy + dy*f + dx*offset)
+      await page.waitForTimeout(5)
+    }
   }
   await page.mouse.move(x, y)
-  positions.set(page, [x,y])
+  state.at = [x,y]
 }
 
 export async function pointAt(page, el) {
   await el.waitFor({state:'visible'})
   const b = await el.boundingBox()
-  await glide(page, b.x + b.width/2, b.y + b.height/2)
-  await page.waitForTimeout(95)
+  const x = b.x + b.width/2 + Math.min(b.width*.21,19)*between(page,-1,1)
+  const y = b.y + b.height/2 + Math.min(b.height*.16,8)*between(page,-1,1)
+  await glide(page, x, y)
+  await rest(page,between(page,43,142))
 }
 
 export async function click(page, el, animate = true) {
-  if (animate) await pointAt(page, el)
-  await el.click({delay: animate ? 68 : 0})
+  if (!animate) return el.click()
+  await pointAt(page, el)
+  // Locator.click would move the pointer back to the exact centre.
+  await page.mouse.down()
+  await rest(page,between(page,52,98))
+  await page.mouse.up()
+}
+
+export async function typeText(page, text) {
+  await rest(page,between(page,140,270))
+  for (const ch of text) {
+    await page.keyboard.type(ch)
+    await rest(page,ch===' ' ? between(page,92,190) : between(page,38,103))
+  }
 }
 
 // Original handwritten "Max Mustermann" for the fictitious Studio Lindenhof quote.
@@ -79,11 +125,22 @@ export async function sign(page, animate) {
     })
   })
   for (const [i, points] of strokes.entries()) {
-    if (animate) await glide(page,...points[0],{duration:i ? 130 : 410})
+    if (animate) await glide(page,...points[0],{duration:[470,95,157,0,135,174][i]})
     else await page.mouse.move(...points[0])
     // Deliver several samples per frame, like a pen. One browser round trip per
     // vertex would turn a quick flourish into several seconds of uniform motion.
-    await page.locator('.signature-pad').evaluate(async (pad, { points, animate }) => {
+    await page.locator('.signature-pad').evaluate(async (pad, { points, animate, duration }) => {
+      // Accumulate writing time along the curve. Tight turns need more time
+      // than long downstrokes. The final underline is one quick sweep.
+      let elapsed = 0
+      const times = points.map(([x,y], i) => {
+        const [ax,ay] = points[Math.max(0,i-3)]
+        const [bx,by] = points[Math.min(points.length-1,i+3)]
+        const cosine = ((x-ax)*(bx-x)+(y-ay)*(by-y)) /
+          (Math.hypot(x-ax,y-ay)*Math.hypot(bx-x,by-y) || 1)
+        elapsed += 1 + 1.8*Math.sqrt(Math.max(0,1-cosine)) + .15*Math.sin(i/9)
+        return elapsed
+      })
       function sample(type, i) {
         const [clientX, clientY] = points[i]
         const downstroke = (points[i+1]?.[1] ?? clientY) - clientY
@@ -95,16 +152,15 @@ export async function sign(page, animate) {
       }
       sample('pointerdown', 0)
       const start = performance.now()
-      const duration = Math.max(50, points.length*2.7)
       let next = 1
       while (next < points.length) {
         if (animate) await new Promise(requestAnimationFrame)
         const t = animate ? Math.min(1,(performance.now()-start)/duration) : 1
-        const end = Math.floor((points.length-1) * (t - .075*Math.sin(2*Math.PI*t)))
-        while (next <= end) sample('pointermove',next++)
+        const end = elapsed * (t - .055*Math.sin(2*Math.PI*t))
+        while (next < points.length && times[next] <= end) sample('pointermove',next++)
       }
       sample('pointerup',points.length-1)
-    }, {points, animate})
-    positions.set(page,points.at(-1))
+    }, {points, animate, duration: speed * [660,85,470,1130,96,226][i]})
+    hand(page).at = points.at(-1)
   }
 }

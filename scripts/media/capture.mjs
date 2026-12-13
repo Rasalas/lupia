@@ -1,12 +1,13 @@
 // Regenerates the screenshots and the demo video in docs/media from the current code.
 // Usage: npm run media            (screenshots and video)
 //        npm run media -- --no-video
+//        npm run media -- --video-only
 import { execFileSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
 import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
-import { click, glide, pointAt, showPointer, sign } from './pointer.mjs'
+import { click, glide, pointAt, showPointer, sign, speed, rest, typeText } from './pointer.mjs'
 import { chromium } from 'playwright'
 import { build } from 'vite'
 import { writeDemoFiles } from './demo-files.mjs'
@@ -36,10 +37,12 @@ try {
   const files = await writeDemoFiles(join(tmpdir(), 'pdf-preview-media'), scratch)
   await scratch.close()
 
-  await screenshots(files)
-  await phone(files)
-  await folderScreenshots()
-  await betaScreenshots()
+  if (!process.argv.includes('--video-only')) {
+    await screenshots(files)
+    await phone(files)
+    await folderScreenshots()
+    await betaScreenshots()
+  }
   if (withVideo) await video(files)
 } finally {
   await browser?.close()
@@ -218,66 +221,68 @@ async function video(files) {
   const context = await browser.newContext({ viewport: size, locale: 'de-DE', recordVideo: { dir, size } })
   await context.addInitScript(showPointer)
   const page = await mediaPage(context)
-  const pause = (ms) => page.waitForTimeout(ms)
+  const pause = (ms) => rest(page,ms)
 
   await page.goto(url)
   await page.waitForSelector('.empty h1')
-  await glide(page, 873, 578)
-  await glide(page, 655, 494)
-  await pause(1200)
+  await glide(page, 1226, 412)
+  await pause(530)
   // Show the drop overlay, then hand over the files as if they were dropped.
   await page.evaluate(() => {
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(new File([''], 'x.pdf', { type: 'application/pdf' }))
     document.querySelector('.workspace').dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }))
   })
-  await pause(900)
+  await glide(page, 682, 427)
+  await pause(285)
   await page.locator('input[type=file]').first().setInputFiles([files.offer, files.photo, files.plan])
   await page.evaluate(() => document.querySelector('.workspace').dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: null })))
   await settle(page, 4)
-  await pause(1200)
+  await pause(855)
 
   // Move the photo to the end of the document.
   await click(page, page.locator('.thumb').first())
-  await pause(400)
+  await pause(585)
   const photo = page.locator('.thumb').nth(2)
-  const from = await photo.boundingBox()
-  await glide(page, from.x + from.width / 2, from.y + from.height / 2)
-  await photo.click()
+  await click(page, photo)
+  await pause(325)
   await page.mouse.down()
+  await pause(85)
   const last = await page.locator('.thumb').nth(3).boundingBox()
   await glide(page, last.x + last.width / 2, last.y + last.height * 0.85, { duration: 590 })
+  await pause(118)
   await page.mouse.up()
-  await pause(900)
+  await glide(page,176,614)
+  await pause(385)
   await page.keyboard.press('ControlOrMeta+r')
-  await pause(900)
+  await pause(735)
 
   // Back to page 1 and mark it up.
-  const first = await page.locator('.thumb').first().boundingBox()
-  await glide(page, first.x + first.width / 2, first.y + first.height / 2)
   await click(page, page.locator('.thumb').first())
   await pause(600)
-  await fitPage(page)
-  await click(page, page.locator('.thumb').first())
-  await pause(600)
+  await fitPage(page, true)
+  await pause(495)
   await click(page, page.locator('button[aria-label="Bearbeiten"]'))
   await annotate(page, { animate: true })
   await select(page, 'Auswählen (Text und Markierungen)', true)
   await pause(800)
 
   await click(page, page.locator('button[aria-label="Im Dokument suchen"]'))
-  await page.keyboard.type('Katalog', { delay: 90 })
+  await typeText(page,'Katalog')
   await page.keyboard.press('Enter')
   await pause(1600)
   await click(page, page.locator('.search-cancel'))
   await page.keyboard.press('Escape')
 
-  const save = await page.locator('.export-button').boundingBox()
-  await glide(page, save.x + save.width / 2, save.y + save.height / 2)
-  await page.locator('.export-button').click()
-  await pause(1600)
-  await page.keyboard.press('Escape')
-  await pause(500)
+  await pause(255)
+  await click(page, page.locator('.export-button'))
+  await pause(740)
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download'),
+    click(page,page.locator('.export-dialog button[type=submit]')),
+  ])
+  if (!pdf.suggestedFilename().endsWith('.pdf') || await pdf.failure()) throw Error('PDF download failed')
+  await pause(1250)
 
   const recording = page.video()
   await context.close()
@@ -290,12 +295,13 @@ async function video(files) {
 async function annotate(page, { animate = false } = {}) {
   const pageBox = () => page.locator('.viewer-page').first().boundingBox()
   const move = (x, y, straight = false) => (animate ? glide(page, x, y, {straight}) : page.mouse.move(x, y))
-  const pause = (ms) => (animate ? page.waitForTimeout(ms) : null)
+  const pause = (ms) => (animate ? rest(page,ms) : null)
 
   await select(page, 'Text hervorheben', animate)
   const heading = page.locator('.viewer-page').first().locator('.textLayer span', { hasText: 'Angebot Nr.' })
   const h = await heading.boundingBox()
   await move(h.x + 1, h.y + h.height / 2)
+  await pause(125)
   await page.mouse.down()
   await move(h.x + h.width - 1, h.y + h.height / 2, true)
   await page.mouse.up()
@@ -305,6 +311,7 @@ async function annotate(page, { animate = false } = {}) {
   await select(page, 'Farbe #e5383b', animate)
   let box = await pageBox()
   await move(box.x + box.width * 0.7, box.y + box.height * 0.705)
+  await pause(95)
   await page.mouse.down()
   await move(box.x + box.width * 0.79, box.y + box.height * 0.64, true)
   await page.mouse.up()
@@ -314,7 +321,11 @@ async function annotate(page, { animate = false } = {}) {
   box = await pageBox()
   await move(box.x + box.width * 0.5, box.y + box.height * 0.735)
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.735)
-  await page.keyboard.type('Bitte bis Freitag freigeben', { delay: animate ? 55 : 0 })
+  const note = 'Bitte bis Freitag freigeben'
+  if (animate) {
+    await glide(page,box.x + box.width*.46,box.y + box.height*.79)
+    await typeText(page,note)
+  } else await page.keyboard.type(note)
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape') // deselect the note
   await pause(600)
@@ -326,12 +337,13 @@ async function annotate(page, { animate = false } = {}) {
     await click(page, page.locator('.signature-new'), animate)
     await click(page, page.getByRole('radio', { name: 'Dunkelblau' }), animate)
     await sign(page, animate)
-    await pause(450)
+    await pause(350)
     await click(page, page.locator('.dialog button:has-text("Sichern")'), animate)
   }
   box = await pageBox()
   const spot = [box.x + box.width * 0.2, box.y + box.height * 0.83]
   await move(...spot)
+  await pause(144)
   await page.mouse.click(...spot)
   await page.keyboard.press('Escape')
   await pause(800)
@@ -347,7 +359,7 @@ async function select(page, label, animate = false) {
 }
 
 /** Zooms out until the first page fits the window, so all markup is in view. */
-async function fitPage(page) {
+async function fitPage(page, animate = false) {
   for (let i = 0; i < 8; i++) {
     const fits = await page.evaluate(() => {
       const viewer = document.querySelector('.viewer').getBoundingClientRect()
@@ -355,7 +367,8 @@ async function fitPage(page) {
     })
     if (fits) return
     await page.keyboard.press('ControlOrMeta+Minus')
-    await page.waitForTimeout(250)
+    if (animate) await rest(page,205)
+    else await page.waitForTimeout(250)
   }
 }
 
@@ -380,15 +393,17 @@ async function shot(page, name) {
 function convert(webm) {
   const run = (args) => execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', webm, ...args])
   try {
-    run(['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-movflags', '+faststart', join(out, 'demo.mp4')])
+    const timing = 'settb=1/60000,setpts=(PTS-STARTPTS)/' + speed
+    run(['-vf', timing + ',fps=60', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '19', '-movflags', '+faststart', join(out, 'demo.mp4')])
     run([
       '-vf',
-      'fps=12,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4',
+      timing + ',fps=15,scale=900:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4',
       join(out, 'demo.gif'),
     ])
     rmSync(webm)
     console.log('docs/media/demo.mp4\ndocs/media/demo.gif')
-  } catch {
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
     console.warn('ffmpeg nicht gefunden: nur docs/media/demo.webm erzeugt.')
   }
 }
