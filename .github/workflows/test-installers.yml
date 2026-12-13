@@ -27,11 +27,16 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
           jq -e --arg repo "$GITHUB_REPOSITORY" '
-            .head_repository.full_name == $repo and .event == "push" and
+            .head_repository.full_name == $repo and
+            (.event == "push" or .event == "workflow_dispatch") and
             .path == ".github/workflows/release.yml" and .conclusion == "success" and
             (.head_branch | test("^v[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$"))
           ' run.json
-          jq -r '"version=" + .head_branch[1:]' run.json >> "$GITHUB_OUTPUT"
+          # A manually retried build must use the exact commit of the release tag.
+          tag=$(jq -r '.head_branch' run.json)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
+          test "$sha" = "$(jq -r '.head_sha' run.json)"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
   check:
     needs: verify
     strategy:
