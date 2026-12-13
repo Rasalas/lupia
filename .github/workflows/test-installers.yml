@@ -7,6 +7,11 @@ on:
         description: Desktop-Release run ID for a release tag
         required: true
         type: string
+      platform:
+        description: Test one completed platform when another build is unavailable
+        type: choice
+        default: all
+        options: [all, ubuntu-22.04, windows-latest, macos-latest]
 
 permissions:
   actions: read
@@ -17,19 +22,21 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.build.outputs.version }}
+      platforms: ${{ steps.build.outputs.platforms }}
     steps:
       - id: build
         name: Require this repository's tag build
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ inputs.run_id }}
+          PLATFORM: ${{ inputs.platform }}
         run: |
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > run.json
           jq -e --arg repo "$GITHUB_REPOSITORY" '
             .head_repository.full_name == $repo and
             (.event == "push" or .event == "workflow_dispatch") and
-            .path == ".github/workflows/release.yml" and .conclusion == "success" and
+            .path == ".github/workflows/release.yml" and
             (.head_branch | test("^v[0-9]+[.][0-9]+[.][0-9]+(-beta[.][0-9]+)?$"))
           ' run.json
           # A manually retried build must use the exact commit of the release tag.
@@ -37,12 +44,24 @@ jobs:
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)
           test "$sha" = "$(jq -r '.head_sha' run.json)"
           echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          case "$PLATFORM" in
+            all)
+              jq -e '.conclusion == "success"' run.json
+              echo 'platforms=["ubuntu-22.04","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+              ;;
+            ubuntu-22.04|windows-latest|macos-latest)
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" |
+                jq -e --arg prefix "build ($PLATFORM," 'any(.jobs[]; (.name | startswith($prefix)) and .conclusion == "success")'
+              echo "platforms=[\"$PLATFORM\"]" >> "$GITHUB_OUTPUT"
+              ;;
+            *) exit 1 ;;
+          esac
   check:
     needs: verify
     strategy:
       fail-fast: false
       matrix:
-        platform: [ubuntu-22.04, windows-latest, macos-latest]
+        platform: ${{ fromJSON(needs.verify.outputs.platforms) }}
     runs-on: ${{ matrix.platform }}
     timeout-minutes: 10
     env:
