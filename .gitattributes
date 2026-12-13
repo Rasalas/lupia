@@ -1,0 +1,2 @@
+# Preserve the original MIME line endings in example messages.
+Beispieldaten/*.eml -text whitespace=cr-at-eol

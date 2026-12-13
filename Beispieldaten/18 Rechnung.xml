@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<i:CrossIndustryInvoice xmlns:i="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+ xmlns:a="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100">
+ <i:ExchangedDocumentContext><a:GuidelineSpecifiedDocumentContextParameter>
+  <a:ID>urn:cen.eu:en16931:2017</a:ID>
+ </a:GuidelineSpecifiedDocumentContextParameter></i:ExchangedDocumentContext>
+ <i:ExchangedDocument><a:ID>RE-0123</a:ID><a:TypeCode>380</a:TypeCode>
+  <a:IssueDateTime><a:DateTimeString format="102">20261020</a:DateTimeString></a:IssueDateTime>
+ </i:ExchangedDocument>
+ <i:SupplyChainTradeTransaction>
+  <a:IncludedSupplyChainTradeLineItem>
+   <a:SpecifiedTradeProduct><a:Name>Büromaterial</a:Name></a:SpecifiedTradeProduct>
+   <a:SpecifiedLineTradeDelivery><a:BilledQuantity unitCode="H87">4.0000</a:BilledQuantity></a:SpecifiedLineTradeDelivery>
+  </a:IncludedSupplyChainTradeLineItem>
+  <a:ApplicableHeaderTradeAgreement>
+   <a:SellerTradeParty><a:Name>Müller &amp; Sohn</a:Name></a:SellerTradeParty>
+   <a:BuyerTradeParty><a:Name>Beispiel AG</a:Name></a:BuyerTradeParty>
+  </a:ApplicableHeaderTradeAgreement>
+  <a:ApplicableHeaderTradeSettlement>
+   <a:InvoiceCurrencyCode>EUR</a:InvoiceCurrencyCode>
+   <a:SpecifiedTradeSettlementHeaderMonetarySummation>
+    <a:TaxBasisTotalAmount>1000.00</a:TaxBasisTotalAmount>
+    <a:TaxTotalAmount currencyID="USD">203.00</a:TaxTotalAmount>
+    <a:TaxTotalAmount currencyID="EUR">190.00</a:TaxTotalAmount>
+    <a:GrandTotalAmount>1190.00</a:GrandTotalAmount>
+    <a:DuePayableAmount>990.00</a:DuePayableAmount>
+   </a:SpecifiedTradeSettlementHeaderMonetarySummation>
+  </a:ApplicableHeaderTradeSettlement>
+ </i:SupplyChainTradeTransaction>
+</i:CrossIndustryInvoice>

@@ -3,11 +3,11 @@
 //        npm run media -- --no-video
 import { execFileSync } from 'node:child_process'
 import { rmSync } from 'node:fs'
-import { mkdir, rename, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { chromium } from 'playwright'
-import { build, preview } from 'vite'
+import { build } from 'vite'
 import { writeDemoFiles } from './demo-files.mjs'
 
 const root = resolve(import.meta.dirname, '../..')
@@ -15,8 +15,17 @@ const out = join(root, 'docs/media')
 const withVideo = !process.argv.includes('--no-video')
 
 await build({ root, logLevel: 'warn' })
-const server = await preview({ root, preview: { port: 4317, strictPort: true }, logLevel: 'warn' })
-const url = 'http://localhost:4317/'
+const url = 'http://localhost/'
+async function mediaPage(context) {
+  const page = await context.newPage()
+  // Keep the capture offline and independent of an available preview port.
+  await page.route(/^https?:/, route => {
+    const resource = new URL(route.request().url())
+    if (resource.origin !== new URL(url).origin) return route.abort()
+    return route.fulfill({ path: join(root,'dist',resource.pathname.slice(1) || 'index.html') })
+  })
+  return page
+}
 let browser
 
 try {
@@ -28,25 +37,25 @@ try {
 
   await screenshots(files)
   await phone(files)
+  await folderScreenshots()
   if (withVideo) await video(files)
 } finally {
   await browser?.close()
-  await server.close()
 }
 
 async function screenshots(files) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'de-DE' })
-  const page = await context.newPage()
+  const page = await mediaPage(context)
   await page.goto(url)
   await page.waitForSelector('.empty h1')
-  await page.waitForTimeout(1200) // let the entrance animation finish
+  await page.locator('.app-mark').evaluate(img => img.decode())
   await shot(page, 'start')
 
-  await page.setInputFiles('input[type=file]', [files.offer, files.photo, files.plan])
+  await page.locator('input[type=file]').first().setInputFiles([files.offer, files.photo, files.plan])
   await settle(page, 4)
-  await page.keyboard.press('ControlOrMeta+Shift+a')
   await fitPage(page)
   await page.locator('.thumb').first().click()
+  await page.click('button[aria-label="Bearbeiten"]')
   await annotate(page)
   await select(page, 'Auswählen (Text und Markierungen)')
   await page.locator('.thumb').first().click()
@@ -58,12 +67,13 @@ async function screenshots(files) {
   await shot(page, 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
 
+  await page.click('button[aria-label="Im Dokument suchen"]')
   await page.fill('input[type=search]', 'Katalog')
   await page.keyboard.press('Enter')
   await page.waitForSelector('.viewer mark.hit.is-active')
   await page.waitForTimeout(400)
   await shot(page, 'search')
-  await page.fill('input[type=search]', '')
+  await page.click('.search-cancel')
 
   // Freeze the sidebar mid-drag so the insertion marker is visible.
   await page.locator('.thumb').nth(2).click()
@@ -83,12 +93,12 @@ async function screenshots(files) {
 async function phone(files) {
   const { devices } = await import('playwright')
   const context = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 3, locale: 'de-DE' })
-  const page = await context.newPage()
+  const page = await mediaPage(context)
   await page.goto(url)
-  await page.setInputFiles('input[type=file]', [files.offer, files.photo, files.plan])
+  await page.locator('input[type=file]').first().setInputFiles([files.offer, files.photo, files.plan])
   await settle(page, 0)
   await page.waitForFunction(() => document.querySelector('.viewer-page canvas')?.width > 0)
-  await page.tap('button[aria-label="Markieren"]')
+  await page.tap('button[aria-label="Bearbeiten"]')
   await page.tap('.markup-bar button[aria-label="Text hervorheben"]')
   const heading = page.locator('.viewer-page').first().locator('.textLayer span', { hasText: 'Angebot Nr.' })
   await heading.evaluate((el) => {
@@ -113,13 +123,72 @@ async function phone(files) {
   await context.close()
 }
 
+// Capture a real directory selection, with only the project's fictional
+// examples. Never include other files a contributor may have added locally.
+async function folderScreenshots() {
+  const temp = await mkdtemp(join(tmpdir(), 'vorschau-'))
+  const folder = join(temp, 'Exkursion')
+  const context = await browser.newContext({
+    viewport: { width: 1160, height: 760 }, deviceScaleFactor: 2, locale: 'de-DE',
+  })
+  try {
+    await mkdir(folder)
+    for (const sample of [
+      '50 Am Ufer.mp3', '10 Beobachtungsbuch.md', '20 Einladung.eml', '07 Folien.pptx',
+      '40 Kristall.3mf', '12 Messwerte.csv', '31 Mondsee.png', '01 Mondsee Querformat.pdf',
+      '04 QR-Code.png',
+    ]) {
+      await copyFile(join(root, 'Beispieldaten', sample), join(folder, sample.replace(/^\d+ /, '')))
+    }
+    const page = await mediaPage(context)
+    await page.addInitScript(() => localStorage.setItem('sidebarWidth', '264'))
+    await page.goto(url)
+    await page.locator('input[webkitdirectory]').setInputFiles(folder)
+    await page.locator('.file-row[aria-current=true]').waitFor()
+    const open = async (name, scheme, ready) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.locator('.file-row').filter({ hasText: name }).click()
+      await page.locator(ready).first().waitFor()
+      await page.waitForTimeout(350)
+    }
+    await open('Mondsee.png', 'dark', '.viewer-page:not(.is-loading) canvas')
+    await shot(page, 'folder')
+    await open('QR-Code.png', 'light', '.qr-codes > button')
+    await page.locator('.qr-codes > button').click()
+    await page.locator('.value-popover').waitFor()
+    await page.waitForFunction(() => !document.querySelector('.code-target.detected,.code-target.show-corners'))
+    await shot(page, 'code')
+    await open('Einladung.eml', 'dark', '.mail-preview iframe')
+    await page.frameLocator('.mail-preview iframe').locator('img').evaluate(img => img.decode())
+    await shot(page, 'mail')
+    await open('Beobachtungsbuch.md', 'light', '.text-preview .callout')
+    await shot(page, 'markdown')
+    await open('Messwerte.csv', 'light', '.data-grid td')
+    await page.locator('.column-heading button').filter({ hasText: 'Temperatur' }).click()
+    await shot(page, 'table')
+    await open('Kristall.3mf', 'light', '.model-controls')
+    await shot(page, 'model')
+    await open('Am Ufer.mp3', 'dark', '.record .platter')
+    await page.locator('.media-preview audio').evaluate(async audio => {
+      audio.pause()
+      if (audio.readyState < 1) await new Promise(resolve => audio.addEventListener('loadedmetadata', resolve, { once: true }))
+      audio.currentTime = audio.duration * 0.6
+    })
+    await page.waitForFunction(() => !document.querySelector('.media-preview audio').seeking)
+    await shot(page, 'audio')
+  } finally {
+    await context.close()
+    await rm(temp, { recursive: true, force: true })
+  }
+}
+
 async function video(files) {
   const dir = join(tmpdir(), 'pdf-preview-video')
   await rm(dir, { recursive: true, force: true })
   const size = { width: 1280, height: 800 }
   const context = await browser.newContext({ viewport: size, locale: 'de-DE', recordVideo: { dir, size } })
   await context.addInitScript(fakeCursor)
-  const page = await context.newPage()
+  const page = await mediaPage(context)
   const pause = (ms) => page.waitForTimeout(ms)
 
   await page.goto(url)
@@ -133,7 +202,7 @@ async function video(files) {
     document.querySelector('.workspace').dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }))
   })
   await pause(900)
-  await page.setInputFiles('input[type=file]', [files.offer, files.photo, files.plan])
+  await page.locator('input[type=file]').first().setInputFiles([files.offer, files.photo, files.plan])
   await page.evaluate(() => document.querySelector('.workspace').dispatchEvent(new DragEvent('dragleave', { bubbles: true, relatedTarget: null })))
   await settle(page, 4)
   await pause(1200)
@@ -158,19 +227,19 @@ async function video(files) {
   await glide(page, first.x + first.width / 2, first.y + first.height / 2)
   await page.locator('.thumb').first().click()
   await pause(600)
-  await page.keyboard.press('ControlOrMeta+Shift+a')
   await fitPage(page)
   await page.locator('.thumb').first().click()
   await pause(600)
+  await page.click('button[aria-label="Bearbeiten"]')
   await annotate(page, { animate: true })
   await select(page, 'Auswählen (Text und Markierungen)')
   await pause(800)
 
-  await page.click('input[type=search]')
+  await page.click('button[aria-label="Im Dokument suchen"]')
   await page.keyboard.type('Katalog', { delay: 90 })
   await page.keyboard.press('Enter')
   await pause(1600)
-  await page.fill('input[type=search]', '')
+  await page.click('.search-cancel')
   await page.keyboard.press('Escape')
 
   const save = await page.locator('.export-button').boundingBox()
@@ -217,15 +286,15 @@ async function annotate(page, { animate = false } = {}) {
   await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.735)
   await page.keyboard.type('Bitte bis Freitag freigeben', { delay: animate ? 55 : 0 })
   await page.keyboard.press('Escape')
-  await page.keyboard.press('Escape') // deselect, or the next colour change would recolour the note
+  await page.keyboard.press('Escape') // deselect the note
   await pause(600)
 
-  await select(page, 'Farbe #1d1d1b', move)
   await select(page, 'Unterschrift', move)
   const existing = page.locator('.signature-item button').first()
   if (await existing.count()) await existing.click()
   else {
     await page.click('.signature-new')
+    await page.getByRole('radio', { name: 'Dunkelblau' }).click()
     const pad = await page.locator('.signature-pad').boundingBox()
     const stroke = [
       [60, 130], [80, 70], [95, 140], [118, 82], [135, 135], [160, 100], [190, 128], [215, 92], [240, 126],
@@ -247,6 +316,7 @@ async function annotate(page, { animate = false } = {}) {
 }
 
 async function select(page, label, move = null) {
+  if (label === 'Pfeil') return page.getByLabel('Formen', { exact: true }).selectOption('arrow')
   const el = page.locator(`.markup-bar button[aria-label="${label}"]`)
   if (move) {
     const b = await el.boundingBox()
