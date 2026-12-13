@@ -50,6 +50,36 @@ for(const engine of [chromium,webkit]) {
       await modal.screenshot({path:resolve(process.env.PREVIEW_SHOTS,'pv-'+label+'-'+engine.name()+'.png')})
     }}
     const output=key=>page.evaluate(k=>Array.from(window[k]),key).then(a=>Buffer.from(a))
+    {
+      const check=async (name,buffer,selector)=>{
+        await page.goto('http://localhost/')
+        await page.locator('input[type=file]').first().setInputFiles({name,buffer,mimeType:'application/octet-stream'})
+        await page.locator(selector).first().waitFor()
+        await page.keyboard.press('Meta+p')
+        await modal.locator('canvas:visible').first().waitFor()
+      }
+      const mail=Buffer.from(['MIME-Version: 1.0','From: User <mail@example.org>','Subject: Test','Content-Type: multipart/mixed; boundary=example','',
+        '--example','Content-Type: text/plain','','Test','--example','Content-Type: text/csv; name="test.csv"','Content-Disposition: attachment; filename="test.csv"','','Name,api_key','Anna,never_print_this','--example--',''].join('\r\n'))
+      await check('Test.eml',mail,'.mail-files button')
+      await modal.locator('.print-files input').first().check()
+      await modal.getByText('Seite 1 von 2',{exact:true}).waitFor()
+      await click('Als PDF sichern …')
+      await modal.waitFor({state:'hidden'})
+      const text=execFileSync('pdftotext',['-','-'],{input:await output('saved'),encoding:'utf8'})
+      assert.match(text,/Anna/)
+      assert.doesNotMatch(text,/never_print_this/)
+      console.log(engine.name(),'masked attachment confirmed in PDF')
+      const jpeg=readFileSync(resolve('Beispieldaten',files.find(s=>s.startsWith('32 '))))
+      const exif=Buffer.from('ffe1002245786966000049492a0008000000010012010300010000000600000000000000','hex')
+      await check('Test.jpg',Buffer.concat([jpeg.subarray(0,2),exif,jpeg.subarray(2)]),'.viewer-page:not(.is-loading)')
+      await click('Als PDF sichern …')
+      await modal.waitFor({state:'hidden'})
+      const doc=await PDFDocument.load(await output('saved'))
+      const stream=doc.context.lookup(doc.getPage(0).node.Contents().get(0))
+      const operators=new TextDecoder().decode(decodePDFRawStream(stream).decode())
+      assert.match(operators,/0 -[0-9.]+ [0-9.]+ 0 0 [0-9.]+ cm/)
+      console.log(engine.name(),'verified EXIF orientation 6 in print PDF')
+    }
     await open('02 ','.viewer-page:not(.is-loading)')
     await modal.getByText(/enthält die eingebettete/).waitFor()
     await click('Als PDF sichern …')

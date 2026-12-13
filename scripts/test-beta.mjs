@@ -18,6 +18,28 @@ for(const engine of [chromium,webkit]) {
       await page.locator('input[type=file]').first().setInputFiles(path(id))
       console.log(engine.name(),id)
     }
+    await page.goto('http://localhost/')
+    const settings=page.locator('dialog.settings')
+    for(const [name,choice,save,open] of [['Einstellungen','en','Sichern','Blank document'],['Settings','de','Save','Leeres Dokument']]) {
+      await page.getByRole('button',{name,exact:true}).click()
+      await settings.locator('#panel-general select').selectOption(choice)
+      await settings.getByRole('button',{name:save,exact:true}).click()
+      await settings.waitFor({state:'detached'})
+      await page.getByRole('button',{name:open,exact:true}).waitFor()
+    }
+    await open('06')
+    const word=page.locator('.ocr-layer span').first()
+    await word.waitFor({timeout:45000})
+    const original=await word.textContent()
+    await page.keyboard.press('Control+Shift+p')
+    await page.getByRole('combobox',{name:'Befehl suchen'}).fill('korrigieren')
+    await page.keyboard.press('Enter')
+    await page.locator('.corrections input').first().fill('Mondufer')
+    await page.getByRole('button',{name:'Übernehmen',exact:true}).click()
+    await page.locator('.ocr-layer').getByText('Mondufer',{exact:true}).waitFor()
+    await page.keyboard.press('Control+z')
+    await page.waitForFunction(text=>document.querySelector('.ocr-layer span')?.textContent===text,original)
+    console.log(engine.name(),'language switch and OCR correction with undo passed')
     for (const [id,label] of [['60','Abend am Mondsee'],['61','Abend am Mondsee'],['64','Mondsee/62 Abendmessung.xlsx'],['65','Steg Nord'],['66','lea@example.org']]){
       await open(id)
       await page.locator('article').getByText(label,{exact:false}).first().waitFor()
