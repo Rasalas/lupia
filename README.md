@@ -13,6 +13,12 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
+## Neu in Version 0.5.5
+
+- **Digitale Signaturen** zeigen jetzt die Zertifikatskette, den Gültigkeitszeitraum und verfügbare Sperrinformationen. In der Desktop-App kannst du fehlende Sperrauskünfte beim angezeigten Dienst einzeln anfordern.
+- **Mehr → Digitale Signaturen → Lokal prüfen** wertet in der Desktop-App die europäischen Vertrauenslisten, Siegel und Zeitstempel aus. Beim ersten Mal lädst du die Listen per Klick. Die PDF bleibt auf deinem Gerät. Wenn ausreichende Daten vorliegen, kannst du den Prüfbericht als XML sichern. Die technische Prüfung ist kein qualifizierter Validierungsdienst.
+- **Keine zusätzliche Installation** von Java oder Python nötig. Auf dem Mac läuft das Prüfmodul nativ auf Apple Silicon und Intel.
+
 ## Neu in Version 0.5.4
 
 - **Digitale Signaturen** prüft Lupia beim Öffnen. Vergleiche den SHA-256-Fingerabdruck über einen unabhängigen Kontakt, bevor du ein Zertifikat bestätigst. Bei einem anderen Zertifikat unter demselben Namen, einem abgelehnten Zertifikat, späteren Änderungen oder einer fehlgeschlagenen Prüfung erscheint ein Hinweis.
@@ -92,9 +98,19 @@ Zum Ausprobieren den Ordner [Beispieldaten](Beispieldaten) öffnen. [Hier starte
 
 ### Digitale Signaturen
 
-**Mehr → Digitale Signaturen** erstellt mit einem eigenen PKCS#12-Zertifikat samt privatem Schlüssel eine signierte PDF-Kopie. Sichtbar gezeichnete Unterschriften sind davon unabhängig. Die Prüfung umfasst die signierten Daten und erkennt spätere Änderungen. Sie prüft weder die Vertrauenskette noch Sperrstatus, Identität oder Zeitstempel. Bei einer unveränderten signierten PDF ohne Exportoptionen bleibt der ursprüngliche Inhalt erhalten.
+**Mehr → Digitale Signaturen** erstellt mit einem eigenen PKCS#12-Zertifikat samt privatem Schlüssel eine signierte PDF-Kopie. Sichtbar gezeichnete Unterschriften sind davon unabhängig. Die Prüfung umfasst die signierten Daten und erkennt spätere Änderungen. Bei einer unveränderten signierten PDF ohne Exportoptionen bleibt der ursprüngliche Inhalt erhalten.
 
-Lupia vertraut keinem Zertifikat automatisch. Gleiche den vollständigen Fingerabdruck beispielsweise telefonisch über eine bereits bekannte Nummer ab. Mit **Fingerabdruck bestätigen** oder **Zertifikat ablehnen** speicherst du deine Entscheidung zusammen mit dem Namen und dem Fingerabdruck lokal. Unter **Mehr → Digitale Signaturen → Gespeicherte Zertifikate** kannst du eine frühere Entscheidung ändern. Ein Zertifikatswechsel kann auch eine reguläre Erneuerung sein. Eine kopierte Zeichnung ohne digitale Signatur oder ein frei erfundener anderer Name lösen keinen Namensvergleich aus.
+**Basisprüfung der Zertifikatskette.** Lupia prüft beim Öffnen die Gültigkeitszeiträume und die Kette mit den in der PDF enthaltenen Zertifikaten. Die Desktop-App gleicht sie mit den lokal verfügbaren Systemstämmen ab. In der App und im Browser kannst du unter **Eigenes Stammzertifikat** einen unabhängig geprüften öffentlichen CA-Stamm für das aktuelle Fenster auswählen. Ein in der PDF enthaltener Stamm allein begründet kein Vertrauen. Die Prüfung bezieht sich auf den aktuellen Zeitpunkt. Sie bestätigt weder die Identität noch eine qualifizierte elektronische Signatur oder einen vertrauenswürdigen Signaturzeitpunkt.
+
+**Sperrstatus.** Lupia prüft eingebettete OCSP-Antworten und vollständige direkte Sperrlisten auf Zuordnung, Unterschrift und Aktualität. Ohne einen brauchbaren Nachweis bleibt der Status unbekannt. Die Desktop-App bietet bei einer Kette zu einem lokalen oder eigenen Stamm je nach Zertifikat **Sperrstatus online prüfen** an. Erst der Klick auf den jeweiligen Abrufknopf kontaktiert die angezeigte Adresse. Bei OCSP gehen die Zertifikatsseriennummer und Prüfwerte des Ausstellers an den Dienst. Beim Abruf einer Sperrliste wird keine Seriennummer hinzugefügt. Der Dienst sieht deine IP-Adresse. Auch unverschlüsselte HTTP-Adressen sind möglich und werden gekennzeichnet. Die PDF und private Schlüssel bleiben lokal. Geprüfte Antworten werden höchstens bis zum Ablauf im Arbeitsspeicher dieses Fensters behalten. Selbst signierte Zertifikate ohne unabhängige Auskunftsstelle kannst du über den Fingerabdruck abgleichen.
+
+**EU-Signaturprüfung für die Desktop-App.** Öffne eine signierte PDF und wähle **Mehr → Digitale Signaturen → Lokal prüfen**. Beim ersten Mal bietet Lupia **Listen laden und prüfen** an. Die App lädt die signierte EU-Vertrauensliste und die darin verzeichneten nationalen Listen. Sie prüft deren Signaturen und Gültigkeit vor jeder Verwendung. Die Listen bleiben im lokalen Cache. Fehlende und teilweise auswertbare Listen zeigt Lupia an. Für diese Prüfung zählen ausschließlich die europäischen Vertrauenslisten. Persönliche Bestätigungen und eigene Stammzertifikate ändern das Ergebnis nicht.
+
+Das mitgelieferte [pyHanko](https://github.com/MatthiasValvekens/pyHanko)-Modul prüft die PDF-Fassungen, Zertifikatsketten, Sperrinformationen sowie vorhandene Signatur- und Dokumentzeitstempel. Es wertet den Dienststatus, den Zertifikatstyp und die Angaben zur qualifizierten Erstellungseinheit (QSCD) aus. Ohne bestätigten früheren Zeitpunkt gilt die Prüfung für den Prüfzeitpunkt. Fehlende Zwischenzertifikate werden nicht automatisch nachgeladen. Fehlende Nachweise können zu **Nicht abschließend prüfbar** führen. Online-Abfragen von Sperrinformationen erfolgen nur nach einem Klick auf den jeweiligen Dienst. Soweit verfügbar, lässt sich pro Signatur ein ETSI-Prüfbericht als XML sichern. Er kann personenbezogene Zertifikatsdaten enthalten.
+
+Das Modul ist eine lokale technische Prüfung und kein qualifizierter Validierungsdienst nach Artikel 33 eIDAS. Die Konformität wurde nicht unabhängig geprüft. Es unterstützt bis zu 32 PDF-Signaturen und bis zu 256 MiB einschließlich nachgeladener Nachweise. Für die Web-App steht die Basisprüfung zur Verfügung.
+
+**Persönlicher Abgleich.** Gleiche den vollständigen Fingerabdruck beispielsweise telefonisch über eine bereits bekannte Nummer ab. Mit **Fingerabdruck bestätigen** oder **Zertifikat ablehnen** speicherst du deine Entscheidung zusammen mit dem Namen und dem Fingerabdruck lokal. Unter **Mehr → Digitale Signaturen → Gespeicherte Zertifikate** kannst du eine frühere Entscheidung ändern. Ein Zertifikatswechsel kann auch eine reguläre Erneuerung sein. Eine kopierte Zeichnung ohne digitale Signatur oder ein frei erfundener anderer Name lösen keinen Namensvergleich aus.
 
 ### XRechnung, ZUGFeRD und Factur-X
 
@@ -177,7 +193,7 @@ Die Pakete haben keine Herausgebersignatur. Die Mac-App ist ad hoc signiert und 
 
 ## Datenschutz
 
-Nur die manuell gestartete Updatesuche kontaktiert GitHub für Versionsinformationen. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Lupia lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
+Die manuelle Updatesuche kontaktiert GitHub. Das Aktualisieren der Vertrauenslisten kontaktiert die EU und die nationalen Listenanbieter. Eine optionale Online-Sperrprüfung kontaktiert den im Zertifikat angegebenen Dienst. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Lupia lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
 
 Öffnen, Bearbeiten und Sichern passieren vollständig im Browser; Dateien werden nirgends hochgeladen. Entwürfe samt erkanntem Text und gezeichnete Unterschriften liegen nur lokal im Browser (IndexedDB bzw. `localStorage`) und lassen sich dort jederzeit verwerfen. Auch die Texterkennung läuft auf dem Gerät: Programm und Sprachdaten (rund 7 MB, erst geladen, wenn die App zum ersten Mal einen Scan liest) kommen von derselben Adresse wie die App, nicht von Dritten, und liegen in den Desktop-Apps gleich bei. Passwörter werden nur zum Entschlüsseln oder Verschlüsseln verwendet und von der App nicht gespeichert. Bei aktiver Wiederherstellung liegt das Original unverschlüsselt in der lokalen Sitzung. Beim Aufruf der Seite verarbeitet allein der jeweilige Hoster technisch notwendige Daten; die App nennt ihn unter „Einstellungen → Info“.
 
@@ -248,8 +264,12 @@ node scripts/test-invoice.mjs # ZUGFeRD in Chromium und WebKit prüfen (nach dem
 node scripts/test-beta.mjs    # Office-Dokumente, Vergleich, Befehlssuche und Entwürfe
 npm run media   # Screenshots und Demo-Video in docs/media neu erzeugen
 npm run tauri dev     # Desktop-App im Entwicklungsmodus (braucht Rust)
-npm run tauri build   # Desktop-App für das aktuelle System bauen
+uv run --locked --project integrations/eidas python -m unittest discover -s integrations/eidas
+node scripts/build-eidas.mjs   # Lokales Prüfmodul bauen (benötigt uv und Rust)
+npm run tauri build -- --config src-tauri/eidas-bin/bundle.json
 ```
+
+Für eine universelle macOS-App beide Rust-Ziele (`aarch64-apple-darwin` und `x86_64-apple-darwin`) und auf Apple Silicon Rosetta installieren. Das Prüfmodul mit `node scripts/build-eidas.mjs --universal` erzeugen und dem Tauri-Build `--target universal-apple-darwin` mitgeben. Das Intel-Modul benötigt einen lokalen OpenSSL-Build, den das Skript automatisch erstellt. Die fertige App bringt die Python-Laufzeit mit. Java wird weder beim Bauen noch zur Laufzeit benötigt.
 
 `npm run media` baut die App, öffnet fiktive Dokumente und ausgewählte [Beispieldaten](Beispieldaten) in Chromium und legt Screenshots, `demo.mp4` und `demo.gif` ab (Video nur mit installiertem `ffmpeg`; `-- --no-video` überspringt es). Dasselbe läuft per Knopfdruck auf GitHub unter *Actions → Bilder und Video → Run workflow* und öffnet einen Pull Request mit den neuen Bildern.
 
@@ -259,7 +279,7 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.4` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.5` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 

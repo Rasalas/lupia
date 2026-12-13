@@ -17,11 +17,11 @@ jobs:
       matrix:
         include:
           - platform: macos-latest
-            args: --target universal-apple-darwin
+            args: --target universal-apple-darwin --config src-tauri/eidas-bin/bundle.json
           - platform: ubuntu-22.04
-            args: ''
+            args: --config src-tauri/eidas-bin/bundle.json
           - platform: windows-latest
-            args: ''
+            args: --config src-tauri/eidas-bin/bundle.json
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v4
@@ -40,6 +40,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: npm ci
+      - uses: astral-sh/setup-uv@v7
+      - name: Bundle local EU validation helper
+        run: node scripts/build-eidas.mjs ${{ matrix.platform == 'macos-latest' && '--universal' || '' }}
       - name: Set numeric MSI build version for beta packages
         if: matrix.platform == 'windows-latest' && contains(github.ref_name, '-beta.')
         shell: bash

@@ -1,6 +1,7 @@
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod cups;
 mod default_apps;
+mod eidas;
 #[cfg(target_os = "macos")]
 mod magnify;
 #[cfg(target_os = "macos")]
@@ -11,6 +12,7 @@ mod picker;
 #[cfg(target_os = "macos")]
 mod printing;
 mod recent;
+mod revocation;
 mod save;
 mod video;
 
@@ -447,6 +449,10 @@ pub fn run() {
             thumbnail_bytes,
             trash_file,
             signed_update,
+            eidas::eidas,
+            eidas::eidas_update,
+            revocation::system_roots,
+            revocation::revocation_evidence,
             video::export_video,
             video::video_rate,
             read_text_preview,

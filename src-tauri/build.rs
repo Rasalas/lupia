@@ -1,4 +1,8 @@
 fn main() {
+    println!(
+        "cargo:rustc-env=LUPIA_TARGET={}",
+        std::env::var("TARGET").unwrap()
+    );
     // Tauri omits bundle.fileAssociations from AppHandle::config() at runtime.
     // Keep the picker and the folder browser on the same list as the installer.
     println!("cargo:rerun-if-changed=tauri.conf.json");

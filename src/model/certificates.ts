@@ -1,7 +1,9 @@
+import type { Trust } from '../pdf/trust'
+
 export type Certificate = { fingerprint: string; name: string }
 export type Decision = Certificate & { choice: 'confirmed' | 'rejected' }
 export type Inspection = { status: 'invalid' | 'unsupported' } |
-  { status: 'intact' | 'earlier'; certificate: Certificate }
+  { status: 'intact' | 'earlier'; certificate: Certificate; trust: Trust }
 
 export const decisionsKey = 'lupia-certificate-decisions-v1'
 

@@ -1,28 +1,44 @@
 import { useEffect, useState } from 'react'
 import { ShieldAlert, ShieldCheck } from 'lucide-react'
+import { CertificateTrust, LocalRoot, revoked } from './CertificateTrust'
+import type { Root } from '../pdf/trust'
+import { EuropeanCheck } from './EuropeanCheck'
+import { isDesktop } from '../desktop'
 import { tr } from '../locale'
 import { compareCertificate, decisionsKey, readDecisions, type Certificate, type Decision, type Inspection } from '../model/certificates'
 
 export function useSignatureCheck(bytes?: Uint8Array) {
+  const [root,setRoot] = useState<Root>()
+  const [revision,setRevision] = useState(0)
+  const refresh = ()=>setRevision(v=>v+1)
   const [check,setCheck] = useState<{bytes:Uint8Array; results:Inspection[]}>()
   const [decisions,setDecisions] = useState(readDecisions)
   const [error,setError] = useState(false)
   useEffect(()=>{
-    const refresh = (event:StorageEvent) => {
+    const refreshDecisions = (event:StorageEvent) => {
       if (!event.key || event.key===decisionsKey) setDecisions(readDecisions())
     }
-    window.addEventListener('storage',refresh)
-    return ()=>window.removeEventListener('storage',refresh)
+    window.addEventListener('storage',refreshDecisions)
+    return ()=>window.removeEventListener('storage',refreshDecisions)
   },[])
   useEffect(()=>{
     setCheck(undefined)
     if (!bytes) return
     let current = true
-    void import('../pdf/certificate').then(({inspectSignatures})=>inspectSignatures(bytes))
-      .then(results=>{ if (current) setCheck({bytes,results}) })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    void import('../pdf/certificate').then(({inspectSignatures})=>inspectSignatures(bytes,root))
+      .then(results=>{
+        if (!current) return
+        setCheck({bytes,results})
+        const deadlines = results.flatMap(result=>'trust' in result
+          ? [result.trust.from,result.trust.until,result.trust.recheckAt ?? 0,...result.trust.members.map(m=>m.finding?.until ?? 0)] : [])
+        const now = Date.now()
+        const next = Math.min(...deadlines.filter(time=>time>now))
+        if (Number.isFinite(next)) timer=setTimeout(()=>setRevision(v=>v+1),Math.min(next-now+1,2147483647))
+      })
       .catch(()=>{ if (current) setCheck({bytes,results:[{status:'unsupported'}]}) })
-    return ()=>{current=false}
-  },[bytes])
+    return ()=>{current=false;clearTimeout(timer)}
+  },[bytes,root,revision])
   const decide = (cert:Certificate, choice?:Decision['choice'])=>{
     const next = readDecisions().filter(d=>d.fingerprint!==cert.fingerprint)
     if (choice) next.push({name:cert.name, fingerprint:cert.fingerprint, choice})
@@ -33,7 +49,7 @@ export function useSignatureCheck(bytes?: Uint8Array) {
       setError(false)
     } catch { setError(true) }
   }
-  return {results:check?.bytes === bytes ? check?.results : undefined, decisions, decide, error}
+  return {bytes,root,setRoot,refresh,results:check?.bytes === bytes ? check?.results : undefined, decisions, decide, error}
 }
 
 type Check = ReturnType<typeof useSignatureCheck>
@@ -47,8 +63,11 @@ export function SignatureWarning({check, open}:{check:Check; open:()=>void}) {
   if (!statuses) return null
   const message = statuses.includes('invalid') || statuses.includes('unsupported') || !statuses.length
     ? tr("Eine digitale Signatur ist ungültig oder konnte nicht geprüft werden.")
+    : check.results?.some(row=>'trust' in row && revoked(row.trust)) ? tr("Ein Zertifikat dieser Signatur wurde gesperrt.")
     : statuses.includes('rejected') ? tr("Diese PDF wurde mit einem von dir abgelehnten Zertifikat signiert.")
     : statuses.includes('changed') ? tr("Bekannter Name, anderes Zertifikat. Bitte prüfe den Fingerabdruck erneut.")
+    : check.results?.some(row=>'trust' in row && (row.trust.chain==='invalid' || row.trust.from>Date.now() || row.trust.until<Date.now()))
+      ? tr("Ein Zertifikat oder seine Kette ist derzeit nicht gültig.")
     : statuses.includes('earlier') ? tr("Nach der Signatur wurde die PDF geändert. Prüfe die Fassungen.")
     : undefined
   return message ? <div className="certificate-warning" role="alert">
@@ -69,6 +88,7 @@ function Signer({result,check}:{result:Inspection;check:Check}) {
   return <section className="certificate-item">
     <strong><bdi>{cert.name || tr("Zertifikat ohne Namen")}</bdi>{result.status==='intact'
       ? tr(" · Signierte Daten unverändert") : tr(" · Frühere Fassung signiert, spätere Änderungen vorhanden")}</strong>
+    <CertificateTrust trust={result.trust} refresh={check.refresh}/>
     <Fingerprint value={cert.fingerprint}/>
     {comparison==='earlier' ? null : comparison==='confirmed' || comparison==='rejected' ? <>
       <p className={comparison==='confirmed'?'is-confirmed':'is-rejected'}>{comparison==='confirmed'
@@ -80,7 +100,7 @@ function Signer({result,check}:{result:Inspection;check:Check}) {
       <p>{tr("Vergleiche den vollständigen Fingerabdruck direkt mit der Person, etwa über eine bekannte Telefonnummer. Name und Schriftzug allein reichen nicht aus.")}</p>
       <label className="certificate-confirm"><input type="checkbox" checked={matching} onChange={e=>setMatching(e.target.checked)}/>
         {tr("Ich habe den Fingerabdruck unabhängig abgeglichen.")}</label>
-      <button className="button is-primary" disabled={!matching} onClick={()=>{setMatching(false);check.decide(cert,'confirmed')}}>
+      <button className="button is-primary" disabled={!matching || revoked(result.trust)} onClick={()=>{setMatching(false);check.decide(cert,'confirmed')}}>
         <ShieldCheck size={15}/>{tr("Fingerabdruck bestätigen")}</button>
       <button className="button" onClick={()=>{setMatching(false);check.decide(cert,'rejected')}}>{tr("Zertifikat ablehnen")}</button>
     </>}
@@ -90,13 +110,15 @@ function Signer({result,check}:{result:Inspection;check:Check}) {
 export function SignatureCheck({check,signed}:{check:Check;signed:boolean}) {
   return <>
     {signed && <>
+      {isDesktop && check.bytes && <EuropeanCheck bytes={check.bytes}/>}
       <p>{tr("Geöffnete Originaldatei")}</p>
       {!check.results ? <p>{tr("Signaturen werden geprüft …")}</p> : check.results.length
         ? check.results.map((result,i)=><Signer key={i} result={result} check={check}/>)
         : <p role="alert">{tr("Prüfung fehlgeschlagen.")}</p>}
-      <p>{tr("Geprüft werden die signierten Daten. Identität, Vertrauenskette, Gültigkeitszeitraum und Sperrstatus des Zertifikats bleiben ungeprüft.")}</p>
+      <p>{tr("Die Basisprüfung gilt für den jetzigen Zeitpunkt. Sie bestätigt weder die Identität noch einen früheren Signaturzeitpunkt oder eine qualifizierte Signatur.")}</p>
     </>}
     <p>{tr("Eine gezeichnete Unterschrift allein lässt sich nicht digital prüfen. Lupia speichert nur deine ausdrücklichen Entscheidungen mit Namen und Fingerabdruck auf diesem Gerät.")}</p>
+    <LocalRoot root={check.root} setRoot={check.setRoot}/>
     {check.error && <p role="alert">{tr("Die Entscheidung konnte nicht gespeichert werden.")}</p>}
     {!!check.decisions.length && <details className="certificate-history">
       <summary>{tr("Gespeicherte Zertifikate")} ({check.decisions.length})</summary>

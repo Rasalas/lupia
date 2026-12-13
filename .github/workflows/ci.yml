@@ -17,6 +17,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
+      - uses: astral-sh/setup-uv@v7
+      - name: Check PDF signatures against temporary test certificates
+        run: uv run --locked --project integrations/eidas python -m unittest discover -s integrations/eidas
       - run: npm run build
       - name: Install preview test dependencies
         run: |

@@ -28,3 +28,8 @@ src-tauri/target
 src-tauri/gen/schemas
 
 !Beispieldaten/Weitere/Mondsee.log
+
+# Local validation helper
+integrations/eidas/__pycache__/
+integrations/eidas/.venv*/
+src-tauri/eidas-bin/

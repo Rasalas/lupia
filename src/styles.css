@@ -2129,3 +2129,23 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .settings .type-row small { display:block; font-size:12px; color:var(--text-2); }
 .settings .type-row > span { display:flex; gap:6px; align-items:center; color:var(--accent-strong); }
 .settings #panel-types [role=alert] { color:var(--danger); }
+
+.certificate-trust { margin:12px 0; padding-block:10px; border-block:1px solid var(--hairline); font-size:13px; line-height:1.55; }
+.certificate-trust dl { display:grid; grid-template-columns:auto 1fr; gap:4px 14px; margin:0 0 8px; }
+.certificate-trust dt, .certificate-trust small { color:var(--text-2); }
+.certificate-trust dd { margin:0; }
+.certificate-status, .certificate-trust small { display:grid; gap:2px; margin-top:5px; }
+.certificate-trust small { font-size:12px; }
+.certificate-online summary { cursor:pointer; color:var(--accent-strong); }
+.certificate-online svg { vertical-align:-2px; }
+.certificate-online bdi { display:block; font-family:monospace; user-select:text; }
+.certificate-online > div { margin-block:8px; }
+.certificate-history { margin-block:12px; }
+.eu-check { margin-block:12px 18px; padding-bottom:14px; border-bottom:1px solid var(--hairline); }
+.eu-check summary { color:var(--accent-strong); cursor:pointer; }
+.eu-check details { margin:8px 0; font-size:12px; }
+.eu-check p { color:var(--text-2); }
+.eu-result { border-left:2px solid var(--hairline); padding-left:12px; margin-block:12px; line-height:1.55; }
+.eu-result code { font-size:11px; }
+.eu-result .button { margin-top:8px; }
+.eu-actions { display:flex; flex-wrap:wrap; gap:8px; }

@@ -2118,7 +2118,7 @@ checksum = "f9f8bd3e56ce4dfc153cf470fffbfa98c7620958b312ca5c3a4b8d5181fd13c6"
 
 [[package]]
 name = "lupia"
-version = "0.5.4"
+version = "0.5.5"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -2128,6 +2128,9 @@ dependencies = [
  "objc2-foundation",
  "objc2-uniform-type-identifiers",
  "percent-encoding",
+ "reqwest",
+ "rustls",
+ "rustls-native-certs",
  "serde_json",
  "sha2",
  "tauri",
@@ -2138,6 +2141,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "tempfile",
+ "tokio",
  "trash",
  "windows-sys 0.61.2",
 ]
@@ -4241,6 +4245,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "windows-sys 0.61.2",
 ]

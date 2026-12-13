@@ -163,6 +163,8 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
         <h3>{tr("Datenschutz")}</h3>
         <p>{tr("Dateien, Texterkennung und gespeicherte Unterschriften bleiben auf diesem Gerät. Lupia benötigt kein Konto und verwendet kein Tracking.")}</p>
         <p>{tr("Die manuelle Updatesuche verbindet sich mit GitHub.")}</p>
+        {isDesktop && <p>{tr("Beim Aktualisieren werden die EU und die nationalen Listenanbieter kontaktiert. Die PDF bleibt auf diesem Gerät.")}</p>}
+        {isDesktop && <p>{tr("Die optionale Sperrprüfung kontaktiert den im Zertifikat angegebenen Dienst. Bei OCSP erhält er die Seriennummer und Prüfwerte des Ausstellers.")}</p>}
         {deployment.host && <p>{tr("Beim Laden der Web-App erhält")} {deployment.host} {tr("deine IP-Adresse.")}</p>}
         <ProjectLinks/>
       </section>

@@ -1,11 +1,13 @@
 import type { Inspection } from '../model/certificates'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber } from 'pdf-lib'
 import { ContentInfo, SignedData } from 'pkijs'
+import { assess, identity, type Root } from './trust'
+import { embeddedData } from './evidence'
 import { fromBER } from 'asn1js'
 
 // Verify detached CMS over exactly the two byte ranges surrounding /Contents.
 // An earlier revision can have intact signed bytes and unsigned changes after them.
-export async function inspectSignatures(bytes: Uint8Array) {
+export async function inspectSignatures(bytes: Uint8Array, root?: Root) {
   const doc = await PDFDocument.load(bytes, { updateMetadata: false })
   const results: Inspection[] = []
   const name = PDFName.of
@@ -21,6 +23,10 @@ export async function inspectSignatures(bytes: Uint8Array) {
       if (!/^<[0-9a-f\s]+>$/i.test(gap) || gap.slice(1, -1).replace(/\s/g, '').toLowerCase() !== contents.asString().toLowerCase()) throw new Error()
       const info = new ContentInfo({ schema: fromBER(contents.asBytes()).result })
       const cms = new SignedData({ schema: info.content })
+      // Document timestamps have encapsulated TSTInfo, not a detached PDF
+      // signature. The EU checker validates these as archival evidence.
+      if (dict.lookup(name('SubFilter')) === name('ETSI.RFC3161') &&
+          cms.encapContentInfo.eContentType === '1.2.840.113549.1.9.16.1.4') continue
       if (info.contentType !== '1.2.840.113549.1.7.2' || cms.encapContentInfo.eContent || cms.signerInfos.length !== 1) throw new Error()
       const data = new Uint8Array(length + rest)
       data.set(bytes.subarray(0, length))
@@ -31,12 +37,9 @@ export async function inspectSignatures(bytes: Uint8Array) {
         results.push({status:'invalid'})
         continue
       }
-      const subject = signer.subject.typesAndValues.find(item => item.type === '2.5.4.3')
-      const commonName = String(subject?.value.valueBlock.value ?? '').replace(/[\p{Cc}\p{Cf}]/gu,'').trim()
-      const hash = await crypto.subtle.digest('SHA-256', signer.toSchema().toBER(false))
-      const fingerprint = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
+      const {certs,proofs} = embeddedData(doc,cms)
       results.push({status:offset + rest === bytes.length ? 'intact' : 'earlier',
-        certificate:{name:commonName, fingerprint}})
+        certificate:await identity(signer), trust:await assess(signer,certs,proofs,root)})
     } catch { results.push({status:'unsupported'}) }
   }
   return results

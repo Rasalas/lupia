@@ -72,6 +72,9 @@ jobs:
           $msi = Get-ChildItem packages -Recurse -Filter "*.msi"
           Install-PackageFile $msi.FullName
           $exe = Join-Path $env:ProgramFiles 'Lupia\lupia.exe'
+          $checker = Join-Path $env:ProgramFiles 'Lupia\lupia-eidas-x86_64.exe'
+          $result = '[]' | & $checker verify (Join-Path $env:RUNNER_TEMP 'empty-lists') | ConvertFrom-Json
+          if ($result.error -ne 'lists') { throw 'EU validation helper failed' }
           if ((Get-FileHash $exe).Hash -eq $before) { throw 'MSI did not replace the previous executable' }
           $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -in 'PDF Preview','Lupia' })
           $apps | Format-Table DisplayName,DisplayVersion
@@ -93,6 +96,7 @@ jobs:
           sudo apt-get install -y ./previous.deb
           sudo apt-get install -y ./preview.deb xvfb xdotool
           test "$(dpkg-query -W -f='${Version}' lupia)" = "$VERSION"
+          echo '[]' | lupia-eidas-x86_64 verify "$RUNNER_TEMP/empty-lists" | jq -e '.error=="lists"'
           xvfb-run -a dbus-run-session -- bash -ec '
             lupia "Beispieldaten/01 Mondsee Querformat.pdf" &
             pid=$!
@@ -115,6 +119,16 @@ jobs:
           [[ " $archs " == *" x86_64 "* && " $archs " == *" arm64 "* ]]
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict --all-architectures "$app"
+          # Inspect both slices, but never start an Intel process under Rosetta.
+          helper="$app/Contents/MacOS/lupia-eidas"
+          lipo -verify_arch arm64 "$helper-aarch64"
+          lipo -verify_arch x86_64 "$helper-x86_64"
+          if [[ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" == 1 ]]; then
+            native=aarch64
+          else
+            native=x86_64
+          fi
+          echo '[]' | "$helper-$native" verify "$RUNNER_TEMP/empty-lists" | jq -e '.error=="lists"'
           "$exe" "$PWD/Beispieldaten/01 Mondsee Querformat.pdf" &
           pid=$!
           sleep 12
