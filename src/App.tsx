@@ -18,6 +18,7 @@ import { CodeHints } from './components/CodeTarget'
 import { codeHintKey } from './model/codeHints'
 import { SignatureWarning, useSignatureCheck } from './components/SignatureCheck'
 import { CertificateDialog } from './components/CertificateDialog'
+import { UpdateNotice } from './components/Updates'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { Bookmarks } from './components/Bookmarks'
 import { BottomBar } from './components/BottomBar'
@@ -2056,6 +2057,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
           onClose={() => setMenu(null)} /> : null}
 
       <div className="toasts" aria-live="polite">
+        {isDesktop && !quick && !focus && !settingsTab && !presenting && <UpdateNotice open={openSettings}/>}
         {!!recognized && searchable && !task && !quick && (
           <div className="toast is-note ocr-notice">
             <div>

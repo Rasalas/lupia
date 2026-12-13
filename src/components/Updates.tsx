@@ -1,51 +1,46 @@
+import { Download, RefreshCw, X } from 'lucide-react'
 import { tr } from '../locale'
-import { Download } from 'lucide-react'
-import { useState } from 'react'
-import { links, version } from '../config'
 import { isDesktop, openExternal } from '../desktop'
-import { newestRelease } from '../model/updates'
+import { links } from '../config'
+import { checkUpdates, dismissUpdate, downloadUpdate, planUpdate, useUpdates } from '../updater'
 
-const beta=version.includes('-')
+function message(state:ReturnType<typeof useUpdates>) {
+  if (state.busy==='check') return tr("Suche nach Updates …")
+  if (state.busy==='download') return tr("Update wird geladen und geprüft …")
+  if (state.error==='install') return tr("Das Update konnte nicht installiert werden. Die bisherige Version bleibt verfügbar.")
+  if (state.error) return tr("Update konnte nicht abgeschlossen werden.")
+  if (state.planned) return tr("Version {0} wird beim nächsten Start ohne Datei installiert.",state.planned)
+  if (state.ready) return tr("Version {0} ist bereit.",state.ready)
+  if (state.available) return 'Version '+state.available+tr(" ist verfügbar.")
+  if (state.checked) return tr("Du verwendest die aktuelle Version.")
+}
+
+export function UpdateNotice({open}:{open:()=>void}) {
+  const state=useUpdates()
+  if (!state.notice || state.busy) return null
+  return <div className="toast is-note update-notice">
+    <div>{message(state)}
+      {state.ready && !state.error
+        ? <button className="toast-action" onClick={planUpdate}>{tr("Beim nächsten Start installieren")}</button>
+        : <button className="toast-action" onClick={()=>{dismissUpdate();open()}}>{tr("Details")}</button>}
+    </div>
+    <button aria-label={tr("Schließen")} onClick={dismissUpdate}><X size={15}/></button>
+  </div>
+}
 
 export function Updates() {
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [release, setRelease] = useState('')
-  const [manual, setManual] = useState(false)
-  const [url,setUrl]=useState(links.source+'/releases')
-  const check = async (install?: string) => {
-    setBusy(true)
-    setMessage(install ? tr("Update wird installiert …") : tr("Suche nach Updates …"))
-    setUrl(links.source+'/releases')
-    setManual(false)
-    setRelease('')
-    try {
-      const { invoke } = await import('@tauri-apps/api/core')
-      const next = isDesktop && !beta ? await invoke<string | null>('signed_update', { install: install ?? null }) : null
-      if (next === null) {
-        const response = await fetch('https://api.github.com/repos/Rasalas/lupia/releases'+(beta?'':'/latest'), { credentials: 'omit', referrerPolicy: 'no-referrer' })
-        if (!response.ok) throw new Error()
-        const data=await response.json()
-        const tag=newestRelease(version,Array.isArray(data)?data:[data])
-        const available=!!tag
-        if (tag) setUrl(links.source+'/releases/tag/'+encodeURIComponent(tag))
-        setMessage(available ? 'Version ' + tag + tr(" ist verfügbar.") : tr("Keine neuere Veröffentlichung gefunden."))
-        setManual(available)
-      } else if (install && next) setMessage(tr("Installiert. Starte die App neu."))
-      else {
-        setMessage(next ? 'Version ' + next + tr(" ist verfügbar.") : tr("Du verwendest die aktuelle Version."))
-        setRelease(next)
-      }
-    } catch { setMessage(tr("Update konnte nicht abgeschlossen werden.")); setManual(true) }
-    finally { setBusy(false) }
-  }
+  const state=useUpdates()
+  const url=state.url||links.source+'/releases'
   return <section className="updates">
-    <button className="button" disabled={busy} onClick={() => void check()}>{tr("Nach Updates suchen")}</button>
-    {message && <p role="status">{message}</p>}
-    {manual && <button className="button" onClick={() => isDesktop ? void openExternal(url) :
+    {!state.planned && <button className="button" disabled={!!state.busy} onClick={()=>void checkUpdates()}>
+      <RefreshCw size={15}/>{tr("Nach Updates suchen")}</button>}
+    {message(state) && <p role="status">{message(state)}</p>}
+    {(state.error || state.url) && <button className="button" onClick={()=>isDesktop ? void openExternal(url) :
       window.open(url,'_blank','noopener')}>{tr("Download auf GitHub öffnen")}</button>}
-    {release && <button className="button is-primary" onClick={() => {
-      if (window.confirm(tr("Bitte sichere offene Dateien. Update jetzt installieren? Die App kann sich dabei schließen."))) void check(release)
-    }}><Download size={15}/>{tr("Update installieren")}</button>}
+    {isDesktop && !state.busy && state.available && (state.ready
+      ? <button className={state.planned?'button':'button is-primary'} onClick={planUpdate}>
+          {!state.planned && <RefreshCw size={15}/>}{state.planned?tr("Installation zurücknehmen"):tr("Beim nächsten Start installieren")}</button>
+      : <button className="button is-primary" onClick={()=>void downloadUpdate(state.available!)}>
+          <Download size={15}/>{tr("Herunterladen")}</button>)}
   </section>
 }

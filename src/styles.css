@@ -909,7 +909,10 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
 .settings-version strong { display:block; font-size:16px; }
 .settings-version span { color:var(--text-2); }
 .settings-version .updates { margin-left:auto; }
-.updates p { margin:6px 0; }
+.updates p { margin:6px 0; max-width:32ch; }
+.update-notice div { font-size:13px; }
+.update-notice .toast-action { padding:5px 0 0; text-align:left; }
+.update-notice .toast-action:hover { text-decoration:underline; }
 .settings > footer { border-top:1px solid var(--hairline); justify-content:flex-end; flex-wrap:wrap; }
 .settings > footer span { color:var(--danger); flex:1 1 190px; font-size:12px; }
 .settings > footer .is-primary { min-width:80px; justify-content:center; }

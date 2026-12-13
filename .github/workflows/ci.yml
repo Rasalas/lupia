@@ -28,6 +28,7 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Check document previews, recovery and print output
         run: |
+          node scripts/test-updates.mjs
           node scripts/test-interface.mjs
           node scripts/test-beta.mjs
           node scripts/test-scan.mjs

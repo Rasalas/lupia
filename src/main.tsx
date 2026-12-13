@@ -2,6 +2,7 @@ import './polyfills'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { startUpdates } from './updater'
 import { isDesktop } from './desktop'
 import './styles.css'
 import { initializePreferences } from './locale'
@@ -42,5 +43,8 @@ const render = (quick: boolean) => createRoot(document.getElementById('root')!).
   </StrictMode>,
 )
 
-if (isDesktop) void import('@tauri-apps/api/core').then(({ invoke }) => invoke<boolean>('quick_preview')).then(render)
+if (isDesktop) void import('@tauri-apps/api/core').then(({ invoke }) => invoke<boolean>('quick_preview')).then(async quick=>{
+  if (!quick) await startUpdates()
+  render(quick)
+})
 else render(false)

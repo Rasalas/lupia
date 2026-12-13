@@ -14,6 +14,7 @@ mod printing;
 mod recent;
 mod revocation;
 mod save;
+mod updates;
 mod video;
 
 use std::path::{Path, PathBuf};
@@ -302,37 +303,6 @@ fn hand_over(app: &AppHandle, paths: Vec<String>) {
     let _ = app.emit("files-opened", ());
 }
 
-#[tauri::command]
-async fn signed_update(app: AppHandle, install: Option<String>) -> Result<Option<String>, String> {
-    use tauri_plugin_updater::UpdaterExt;
-    let Some(key) = option_env!("PREVIEW_UPDATE_PUBLIC_KEY").filter(|s| !s.trim().is_empty())
-    else {
-        return Ok(None);
-    };
-    let endpoint = "https://github.com/Rasalas/lupia/releases/latest/download/latest.json";
-    let updater = app
-        .updater_builder()
-        .pubkey(key.trim())
-        .endpoints(vec![endpoint.parse().unwrap()])
-        .map_err(|e| e.to_string())?
-        .build()
-        .map_err(|e| e.to_string())?;
-    if let Some(update) = updater.check().await.map_err(|e| e.to_string())? {
-        if let Some(version) = install {
-            if version != update.version {
-                return Err("Version changed".into());
-            }
-            update
-                .download_and_install(|_, _| {}, || {})
-                .await
-                .map_err(|e| e.to_string())?;
-        }
-        Ok(Some(update.version))
-    } else {
-        Ok(Some(String::new()))
-    }
-}
-
 // A WebKit copy command can arrive via the Edit menu without a web user
 // activation. Send the actual PNG bytes to the system pasteboard in that case too.
 #[cfg(target_os = "macos")]
@@ -387,13 +357,7 @@ pub fn run() {
             }
         }));
     }
-    if let Some(key) = option_env!("PREVIEW_UPDATE_PUBLIC_KEY").filter(|s| !s.trim().is_empty()) {
-        builder = builder.plugin(
-            tauri_plugin_updater::Builder::new()
-                .pubkey(key.trim())
-                .build(),
-        );
-    }
+    builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     #[cfg(target_os = "macos")]
     let builder = builder.menu(menu::build).on_menu_event(|app, event| {
         if let Some(command) = event.id().as_ref().strip_prefix("pdf-") {
@@ -448,7 +412,7 @@ pub fn run() {
             read_media_range,
             thumbnail_bytes,
             trash_file,
-            signed_update,
+            updates::signed_update,
             eidas::eidas,
             eidas::eidas_update,
             revocation::system_roots,

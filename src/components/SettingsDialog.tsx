@@ -5,6 +5,7 @@ import { marginPresets, papers } from '../model/print'
 import { printDefaults, readPrintDefaults } from '../model/printDefaults'
 import { Shortcuts, commandIds, type Bindings } from './Shortcuts'
 import { DefaultApps } from './DefaultApps'
+import { readUpdates, saveUpdates } from '../updater'
 import { Updates } from './Updates'
 import { deployment, links, version } from '../config'
 import { isDesktop, openExternal } from '../desktop'
@@ -47,13 +48,16 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
   const active = tabs.find(item=>item.id===tab)!
   const [forgotten,setForgotten] = useState(false)
   const [remember, setRemember] = useState(recovery)
+  const [initialUpdates]=useState(readUpdates)
+  const [updates,setUpdates]=useState(initialUpdates)
+  const updatesChanged=JSON.stringify(initialUpdates)!==JSON.stringify(updates)
   const [initialPrint]=useState(readPrintDefaults)
   const [printing,setPrinting]=useState(initialPrint)
   const printChanged=JSON.stringify(initialPrint)!==JSON.stringify(printing)
   const [keys, setKeys] = useState(bindings)
   const [error, setError] = useState(false)
   const keysChanged = commandIds.some(id=>keys[id] !== bindings[id])
-  const changed = choice!==preferences.language || theme!==preferences.theme || printChanged || keysChanged || remember !== recovery
+  const changed = updatesChanged || choice!==preferences.language || theme!==preferences.theme || printChanged || keysChanged || remember !== recovery
   useEffect(() => {
     dialog.current!.showModal()
     dialog.current!.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
@@ -62,6 +66,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
   const save = () => {
     try {
       if (choice!==preferences.language || theme!==preferences.theme) savePreferences(choice, theme)
+      if (updatesChanged) saveUpdates(updates)
       if (printChanged) localStorage.setItem('printDefaults',JSON.stringify(printing))
       if (keysChanged) {
         localStorage.setItem('shortcuts', JSON.stringify(keys))
@@ -98,6 +103,16 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
           <div><strong>Lupia</strong><span>Version {version}</span></div>
           <Updates />
         </div>
+        {isDesktop && <>
+          <h3>{tr("Updates")}</h3>
+          <label className="recovery-setting"><input type="checkbox" checked={updates.automatic}
+            onChange={e=>setUpdates({...updates,automatic:e.target.checked})}/>{tr("Automatisch nach Updates suchen")}</label>
+          <label className="recovery-setting"><input type="checkbox" checked={updates.download}
+            onChange={e=>setUpdates({...updates,download:e.target.checked})}/>{tr("Updates im Hintergrund herunterladen")}</label>
+          <label className="recovery-setting"><input type="checkbox" checked={updates.beta}
+            onChange={e=>setUpdates({...updates,beta:e.target.checked})}/>{tr("Beta-Versionen erhalten")}</label>
+          <p>{tr("Lupia prüft höchstens einmal täglich automatisch auf GitHub. Du entscheidest, wann das Update installiert wird.")}</p>
+        </>}
         <label className="settings-language">{tr('Sprache')}
           <select value={choice} onChange={e=>setChoice(e.target.value as LanguageChoice)}>
             <option value="system">{tr('System')}</option>
@@ -162,7 +177,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
       <section role="tabpanel" id="panel-info" aria-labelledby="tab-info" className="about" hidden={tab!=='info'}>
         <h3>{tr("Datenschutz")}</h3>
         <p>{tr("Dateien, Texterkennung und gespeicherte Unterschriften bleiben auf diesem Gerät. Lupia benötigt kein Konto und verwendet kein Tracking.")}</p>
-        <p>{tr("Die manuelle Updatesuche verbindet sich mit GitHub.")}</p>
+        <p>{isDesktop ? tr("Die Updatesuche und der Download verbinden sich mit GitHub. Die Automatik lässt sich unter „Allgemein“ ausschalten.") : tr("Die manuelle Updatesuche verbindet sich mit GitHub.")}</p>
         {isDesktop && <p>{tr("Beim Aktualisieren werden die EU und die nationalen Listenanbieter kontaktiert. Die PDF bleibt auf diesem Gerät.")}</p>}
         {isDesktop && <p>{tr("Die optionale Sperrprüfung kontaktiert den im Zertifikat angegebenen Dienst. Bei OCSP erhält er die Seriennummer und Prüfwerte des Ausstellers.")}</p>}
         {deployment.host && <p>{tr("Beim Laden der Web-App erhält")} {deployment.host} {tr("deine IP-Adresse.")}</p>}

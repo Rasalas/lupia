@@ -13,6 +13,10 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
+## Neu in Version 0.5.7
+
+**Automatische Updates für die Desktop-App.** Installiere 0.5.7 einmal manuell. Ab dann kann Lupia neue Versionen im Hintergrund laden und nach deiner Bestätigung beim nächsten Start installieren. Unter **Einstellungen → Allgemein** lassen sich die Suche, der Download und der Beta-Kanal getrennt einstellen.
+
 ## Neu in Version 0.5.6
 
 - **Tabellen** haben eine einheitliche Filterleiste. Das × oder die Esc-Taste leert den Suchtext. Sortierung und Spaltenfilter bleiben erhalten. Am Tabellensymbol erkennst du, welche Zeilen als Überschrift verwendet werden.
@@ -191,11 +195,13 @@ Die Pakete haben keine Herausgebersignatur. Die Mac-App ist ad hoc signiert und 
 
 **Einstellungen → Dateitypen** zeigt in der gebündelten Mac-App ab macOS 12 und bei installiertem Linux-Desktop-Eintrag, welche App den jeweiligen Dateityp öffnet. Dort kannst du Lupia für einzelne Formate als Standard wählen. Unter Windows führt die Schaltfläche zu den Standard-Apps der Systemeinstellungen. Im Browser gibt es diese Einstellung nicht.
 
-**Einstellungen → Allgemein → Nach Updates suchen** prüft auf Wunsch die neuesten GitHub-Releases. Builds ohne hinterlegten öffentlichen Update-Schlüssel bieten den manuellen Download an. Bei signierten Updatepaketen kann die Desktop-App das Paket nach Bestätigung installieren.
+**Einstellungen → Allgemein → Nach Updates suchen** prüft jederzeit auf eine neue Version. Die Desktop-App sucht standardmäßig einmal täglich automatisch auf GitHub und lädt neue Pakete in den lokalen Cache. Die Schnellvorschau überspringt beides. Beta-Versionen sind optional. Beim Verlassen des Beta-Kanals wartet Lupia auf die nächste neuere stabile Version.
+
+**Beim nächsten Start installieren** merkt deine Zustimmung für genau diese Version. Unter **Einstellungen → Allgemein** kannst du sie zurücknehmen. Beende Lupia normal und öffne die App ohne Datei. Die Installation erfolgt vor dem Laden des Editors. Lupia prüft dabei nochmals die Signatur und Versionsnummer des Pakets. Beim direkten Öffnen einer Datei wird der Einbau des Updates verschoben. Das Betriebssystem kann eine weitere Bestätigung verlangen. Die Web-App aktualisiert sich beim erneuten Laden.
 
 ## Datenschutz
 
-Die manuelle Updatesuche kontaktiert GitHub. Das Aktualisieren der Vertrauenslisten kontaktiert die EU und die nationalen Listenanbieter. Eine optionale Online-Sperrprüfung kontaktiert den im Zertifikat angegebenen Dienst. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Lupia lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
+Updatesuche und Downloads kontaktieren GitHub. Die Automatik lässt sich unter **Einstellungen → Allgemein** ausschalten. Das Aktualisieren der Vertrauenslisten kontaktiert die EU und die nationalen Listenanbieter. Eine optionale Online-Sperrprüfung kontaktiert den im Zertifikat angegebenen Dienst. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Lupia lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
 
 Öffnen, Bearbeiten und Sichern passieren vollständig im Browser; Dateien werden nirgends hochgeladen. Entwürfe samt erkanntem Text und gezeichnete Unterschriften liegen nur lokal im Browser (IndexedDB bzw. `localStorage`) und lassen sich dort jederzeit verwerfen. Auch die Texterkennung läuft auf dem Gerät: Programm und Sprachdaten (rund 7 MB, erst geladen, wenn die App zum ersten Mal einen Scan liest) kommen von derselben Adresse wie die App, nicht von Dritten, und liegen in den Desktop-Apps gleich bei. Passwörter werden nur zum Entschlüsseln oder Verschlüsseln verwendet und von der App nicht gespeichert. Bei aktiver Wiederherstellung liegt das Original unverschlüsselt in der lokalen Sitzung. Beim Aufruf der Seite verarbeitet allein der jeweilige Hoster technisch notwendige Daten; die App nennt ihn unter „Einstellungen → Info“.
 
@@ -277,11 +283,13 @@ Für eine universelle macOS-App beide Rust-Ziele (`aarch64-apple-darwin` und `x8
 
 ## Veröffentlichung
 
-Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
+Der öffentliche Tauri-Schlüssel in `src-tauri/tauri.conf.json` ist der Vertrauensanker für bestehende Installationen. Sichere den privaten Schlüssel unabhängig vom Repository. Die Actions-Secrets heißen `TAURI_SIGNING_PRIVATE_KEY` und bei passwortgeschützten Schlüsseln zusätzlich `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Nur der Signierschritt benötigt sie. Eine Update-Signatur ersetzt keine Herausgebersignatur oder Apple-Notarisierung.
 
-Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
+Bei Versions-Tags wie `v0.5.7` baut **Desktop-Release** die Pakete. Ein separater Job signiert die Updatepakete einschließlich Versionsnummer, prüft die Signaturen und erzeugt einen GitHub-Entwurf mit `latest.json` und SHA-256-Prüfsummen. Beta-Tags wie `v0.5.8-beta.1` bleiben Vorabversionen. Die Installer stehen sieben Tage als Build-Artefakte bereit.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/lupia/). Bei Versions-Tags wie `v0.5.6` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Vor Veröffentlichung **Installer checks** mit der numerischen Lauf-ID des Tag-Builds starten. Der Workflow testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS. Die entpackten Release-Dateien lassen sich mit `GITHUB_REF_NAME=v0.5.7 node scripts/sign-updates.mjs /pfad/zum/entwurf --verify` kontrollieren. Auf macOS testet `LUPIA_UPDATE_FIXTURE=/pfad/zum/entwurf cargo test --manifest-path src-tauri/Cargo.toml --lib install_signed_fixture -- --ignored` den Updatepfad in einer temporären App-Kopie.
+
+Jeder Push auf `main` veröffentlicht die Web-App auf [GitHub Pages](https://rasalas.github.io/lupia/).
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 
