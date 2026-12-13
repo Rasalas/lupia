@@ -13,7 +13,11 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
-Lupia hieß bis einschließlich Version 0.5.1 **PDF Preview**. Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
+## Neu in Version 0.5.2
+
+**PDF Preview heißt jetzt Lupia.** Das neue Symbol zeigt einen Fächer. Die [Web-App](https://rasalas.github.io/pdf-preview/), das Repository und die Updatesuche behalten ihre bisherigen Adressen. Bereits mit PDF Preview erstellte Markierungen und Kommentare lassen sich in Lupia weiter bearbeiten.
+
+Auf dem Mac heißt die App jetzt `Lupia.app`. Wenn du unter Windows die MSI-Version von PDF Preview installiert hast, wähle für das Upgrade wieder die MSI-Datei.
 
 ## Neu in Version 0.5.1
 
@@ -241,7 +245,7 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.1` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.2` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 
