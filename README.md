@@ -13,7 +13,10 @@ Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine
   <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
-## Neu in Version 0.5.3
+## Neu in Version 0.5.4
+
+- **Digitale Signaturen** prüft Lupia beim Öffnen. Vergleiche den SHA-256-Fingerabdruck über einen unabhängigen Kontakt, bevor du ein Zertifikat bestätigst. Bei einem anderen Zertifikat unter demselben Namen, einem abgelehnten Zertifikat, späteren Änderungen oder einer fehlgeschlagenen Prüfung erscheint ein Hinweis.
+- Die folgenden Verbesserungen aus dem Zwischenstand 0.5.3 sind in diesem Update enthalten.
 
 - **Passwort für dieses Fenster merken** ist bei geschützten PDFs freiwillig und zunächst ausgeschaltet. Nur eine bytegleiche Datei wird beim erneuten Öffnen automatisch entsperrt. Unter **Einstellungen → Allgemein** kannst du die Passwörter sofort vergessen. Bereits geöffnete Dokumente bleiben entsperrt. Beim Schließen oder Neuladen des Fensters endet die Speicherung. Neue Entwürfe mit entschlüsselten PDFs bleiben im Arbeitsspeicher. Sichere Änderungen vor dem Schließen selbst und vergib bei Bedarf ein Passwort für die Kopie.
 - **Einstellungen → Dateitypen** zeigt unter macOS und Linux die aktuelle Standard-App für unterstützte Formate. Du kannst Lupia einzeln für die gewünschten Dateitypen auswählen. In Windows öffnest du dort die Systemeinstellungen für Standard-Apps.
@@ -90,6 +93,8 @@ Zum Ausprobieren den Ordner [Beispieldaten](Beispieldaten) öffnen. [Hier starte
 ### Digitale Signaturen
 
 **Mehr → Digitale Signaturen** erstellt mit einem eigenen PKCS#12-Zertifikat samt privatem Schlüssel eine signierte PDF-Kopie. Sichtbar gezeichnete Unterschriften sind davon unabhängig. Die Prüfung umfasst die signierten Daten und erkennt spätere Änderungen. Sie prüft weder die Vertrauenskette noch Sperrstatus, Identität oder Zeitstempel. Bei einer unveränderten signierten PDF ohne Exportoptionen bleibt der ursprüngliche Inhalt erhalten.
+
+Lupia vertraut keinem Zertifikat automatisch. Gleiche den vollständigen Fingerabdruck beispielsweise telefonisch über eine bereits bekannte Nummer ab. Mit **Fingerabdruck bestätigen** oder **Zertifikat ablehnen** speicherst du deine Entscheidung zusammen mit dem Namen und dem Fingerabdruck lokal. Unter **Mehr → Digitale Signaturen → Gespeicherte Zertifikate** kannst du eine frühere Entscheidung ändern. Ein Zertifikatswechsel kann auch eine reguläre Erneuerung sein. Eine kopierte Zeichnung ohne digitale Signatur oder ein frei erfundener anderer Name lösen keinen Namensvergleich aus.
 
 ### XRechnung, ZUGFeRD und Factur-X
 
@@ -254,7 +259,7 @@ Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Varia
 
 Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.3` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.4` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 
