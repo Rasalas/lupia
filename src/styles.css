@@ -862,13 +862,14 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
 .settings > header, .settings > footer {
   grid-column:1 / -1; display:flex; align-items:center; padding:13px var(--gutter); gap:8px;
 }
-.settings > header { border-bottom:1px solid var(--hairline); padding-right:14px; }
+.settings > header { padding-right:14px; }
 .settings > header .tool { margin-left:auto; }
 .settings h2 { font-size:17px; margin:0; }
 .settings-section { display:none; }
 .settings [role=tablist] {
-  display:flex; flex-direction:column; gap:3px; padding:14px 10px; overflow:auto;
-  background:var(--sidebar); border-right:1px solid var(--hairline);
+  display:flex; flex-direction:column; gap:3px; padding:4px 10px; overflow:auto;
+  margin-block:6px 16px;
+  border-inline-end:1px solid var(--hairline);
 }
 .settings [role=tab] {
   display:flex; align-items:center; gap:10px; min-height:36px; padding:0 12px;
@@ -879,7 +880,7 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
 .settings [role=tab][aria-selected=true] { background:var(--accent-soft); color:var(--accent-strong); font-weight:600; }
 .settings [role=tab][aria-selected=true] svg { color:inherit; }
 .settings [role=tabpanel] {
-  min-width:0; padding:22px var(--gutter); overflow:auto; overscroll-behavior:contain;
+  min-width:0; padding:10px var(--gutter) 22px; overflow:auto; overscroll-behavior:contain;
   line-height:1.5;
 }
 .settings-language { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:18px 0; flex-wrap:wrap; }
@@ -934,7 +935,7 @@ dialog:not([data-keyboard-nav]) :focus-visible:not([aria-invalid=true]) { outlin
 }
 @media (max-width:680px) {
   .dialog.settings { --nav-width:58px; --gutter:16px; }
-  .settings [role=tablist] { padding:10px 6px; }
+  .settings [role=tablist] { padding-inline:6px; }
   .settings [role=tab] { justify-content:center; min-height:44px; padding:0; }
   .settings [role=tab] svg { width:19px; height:19px; }
   .settings [role=tab] span { display:none; }

@@ -115,12 +115,12 @@ jobs:
         with:
           pattern: installers-*
           path: packages
-      - run: mkdir assets && find packages -type f -exec cp '{}' assets/ ';'
+      - run: mkdir release-files && find packages -type f -exec cp '{}' release-files/ ';'
       - name: Sign and verify updater packages
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: node scripts/sign-updates.mjs assets
+        run: node scripts/sign-updates.mjs release-files
       - name: Stage release for installer checks
         env:
           GH_TOKEN: ${{ github.token }}
@@ -128,5 +128,5 @@ jobs:
           gh release view "$GITHUB_REF_NAME" --json isDraft,targetCommitish |
             jq -e --arg sha "$(git rev-parse HEAD)" '.isDraft and .targetCommitish == $sha'
           # Do not replace the two Mac downloads already present in the draft.
-          rm assets/*.dmg assets/*.app.tar.gz
-          gh release upload "$GITHUB_REF_NAME" assets/*
+          rm release-files/*.dmg release-files/*.app.tar.gz
+          gh release upload "$GITHUB_REF_NAME" release-files/*

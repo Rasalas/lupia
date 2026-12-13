@@ -41,7 +41,7 @@ for(const engine of [chromium,webkit]) {
         assert.deepEqual(await panels.evaluateAll(nodes=>nodes.map(el=>el.id)),['panel-'+tab])
         const nav=await settings.getByRole('tablist').boundingBox()
         const pane=await panels.boundingBox()
-        assert.ok(pane.x>=nav.x+nav.width-1 && Math.abs(pane.y-nav.y)<1 && pane.width>350)
+        assert.ok(pane.x>=nav.x+nav.width-1 && Math.abs(pane.y-nav.y)<=8 && pane.width>350)
         if (tab==='shortcuts') await panels.locator('input').first().click({trial:true})
       }
     }
