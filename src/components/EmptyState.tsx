@@ -72,7 +72,7 @@ export function EmptyState({ onRecent, sessions, onOptions, onBlank, onOpen, onR
       <div className="start-content">
         <section lang={language} className="open-area">
           <img className="app-mark" src="./icon.svg" width="112" height="112" alt="" />
-          <h1>PDF Preview</h1>
+          <h1>Lupia</h1>
           <p>{touch ? tr("Öffne eine Datei oder durchsuche einen Ordner.") : tr("Öffne eine Datei oder einen Ordner zum Durchblättern.")}</p>
           <div className="open-actions">
             <div className="open-picker">

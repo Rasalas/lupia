@@ -1,6 +1,6 @@
 # Lupia
 
-Ab der nächsten Version nach PDF Preview 0.5.1 heißt die App **Lupia**. Der Name erinnert an eine Lupe und passt zu allen Dateiformaten. In der deutschen und englischen Oberfläche wird er gleich geschrieben.
+Ab Version 0.5.2 heißt die App **Lupia**. Der Name erinnert an eine Lupe und passt zu allen Dateiformaten. In der deutschen und englischen Oberfläche wird er gleich geschrieben.
 
 ## Übergang von PDF Preview
 

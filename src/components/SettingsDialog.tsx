@@ -91,7 +91,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
       <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" hidden={tab!=='general'}>
         <div className="settings-version">
           <img src="./icon.svg" alt="" width="44" height="44"/>
-          <div><strong>PDF Preview</strong><span>Version {version}</span></div>
+          <div><strong>Lupia</strong><span>Version {version}</span></div>
           <Updates />
         </div>
         <label className="settings-language">{tr('Sprache')}
@@ -114,8 +114,8 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
           <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} />
           {tr("Verlauf, Entwürfe, Lesepositionen und Notizen speichern")}
         </label>
-        <p>{tr("Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert PDF Preview Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.")}</p>
-        <p>{tr("Wenn du die Option deaktivierst und sicherst, löscht PDF Preview den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.")}</p>
+        <p>{tr("Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert Lupia Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.")}</p>
+        <p>{tr("Wenn du die Option deaktivierst und sicherst, löscht Lupia den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.")}</p>
       </section>
       <section role="tabpanel" id="panel-shortcuts" aria-labelledby="tab-shortcuts" hidden={tab!=='shortcuts'}>
         <Shortcuts values={keys} onChange={setKeys}/>
@@ -151,7 +151,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
       </section>
       <section role="tabpanel" id="panel-info" aria-labelledby="tab-info" className="about" hidden={tab!=='info'}>
         <h3>{tr("Datenschutz")}</h3>
-        <p>{tr("Dateien, Texterkennung und gespeicherte Unterschriften bleiben auf diesem Gerät. PDF Preview benötigt kein Konto und verwendet kein Tracking.")}</p>
+        <p>{tr("Dateien, Texterkennung und gespeicherte Unterschriften bleiben auf diesem Gerät. Lupia benötigt kein Konto und verwendet kein Tracking.")}</p>
         <p>{tr("Die manuelle Updatesuche verbindet sich mit GitHub.")}</p>
         {deployment.host && <p>{tr("Beim Laden der Web-App erhält")} {deployment.host} {tr("deine IP-Adresse.")}</p>}
         <ProjectLinks/>

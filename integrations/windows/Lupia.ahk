@@ -2,7 +2,7 @@
 #SingleInstance Force
 
 ; Place this file next to the installed executable or set its full path here.
-viewer := A_ScriptDir "\pdf-preview.exe"
+viewer := A_ScriptDir "\lupia.exe"
 
 SelectedFile() {
     hwnd := WinActive("ahk_class CabinetWClass ahk_exe explorer.exe")

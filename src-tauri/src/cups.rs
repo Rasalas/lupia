@@ -82,7 +82,7 @@ fn arguments(printer: &str, copies: u8, options: &serde_json::Value) -> Result<V
         "-n".into(),
         copies.to_string(),
         "-t".into(),
-        "Vorschau".into(),
+        "Lupia".into(),
         "-o".into(),
         "print-scaling=none".into(),
     ];

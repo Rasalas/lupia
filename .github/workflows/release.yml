@@ -83,7 +83,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', '__VERSION__') }}
-          releaseName: PDF Preview __VERSION__
+          releaseName: Lupia __VERSION__
           releaseBody: |
             Installierbare Apps für macOS, Windows und Linux. Die Web-Version gibt es unter https://rasalas.github.io/pdf-preview/.
 

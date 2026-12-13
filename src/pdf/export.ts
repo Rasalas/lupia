@@ -118,8 +118,8 @@ async function compose(pages: Page[], sources: Sources, title: string, onProgres
   const reportPage = options.compress ? subProgress(onProgress, 0, 0.1) : onProgress
   const out = await PDFDocument.create()
   out.setTitle(title)
-  out.setProducer(tr("Vorschau Web"))
-  out.setCreator(tr("Vorschau Web"))
+  out.setProducer('Lupia')
+  out.setCreator('Lupia')
 
   // Copy all PDF pages of one source in a single call so shared resources (fonts, images) are copied once.
   const copied = new Map<Page, ReturnType<PDFDocument['addPage']>>()

@@ -2,5 +2,5 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Die Vorschau benötigt das Mikrofon, wenn du einen neuen Kommentar zum Video aufnimmst.</string>
+  <string>Lupia benötigt das Mikrofon, wenn du einen neuen Kommentar zum Video aufnimmst.</string>
 </dict></plist>

@@ -1,0 +1,3 @@
+#!/bin/sh
+# Existing file manager shortcuts may still invoke the previous binary name.
+exec /usr/bin/lupia "$@"

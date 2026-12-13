@@ -23,7 +23,7 @@ export function writeHighlight(page: PDFPage, mark: Highlight) {
     Rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
     QuadPoints: quads, C: [1,3,5].map((i) => parseInt(mark.color.slice(i,i+2),16) / 255),
     Contents: PDFHexString.fromText(mark.note ?? ''), Subj: PDFHexString.fromText(mark.quote ?? ''),
-    NM: PDFHexString.fromText('Vorschau-' + mark.id),
+    NM: PDFHexString.fromText('Lupia-' + mark.id),
   })
   page.node.addAnnot(ctx.register(data))
 }
@@ -46,7 +46,7 @@ export function takeHighlights(doc: PDFDocument) {
         const val = obj.lookup(name(key))
         return val instanceof PDFHexString ? val.decodeText() : ''
       }
-      if (!string('NM').startsWith('Vorschau-')) continue
+      if (!/^(?:Lupia|Vorschau)-/.test(string('NM'))) continue
       const numbers = (key: string) => {
         const val = obj.lookup(name(key))
         return val instanceof PDFArray ? val.asArray().map((n) => n instanceof PDFNumber ? n.asNumber() : NaN) : []

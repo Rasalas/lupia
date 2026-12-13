@@ -1,7 +1,20 @@
 {
   "bundle": {
+    "linux": {
+      "deb": {
+        "provides": ["pdf-preview"],
+        "conflicts": ["pdf-preview"],
+        "replaces": ["pdf-preview"],
+        "files": { "/usr/bin/pdf-preview": "../integrations/linux/pdf-preview" }
+      },
+      "rpm": {
+        "provides": ["pdf-preview"],
+        "obsoletes": ["pdf-preview"],
+        "files": { "/usr/bin/pdf-preview": "../integrations/linux/pdf-preview" }
+      }
+    },
     "resources": {
-      "../integrations/linux/Vorschau": "nautilus/Vorschau"
+      "../integrations/linux/Lupia": "nautilus/Lupia"
     }
   }
 }

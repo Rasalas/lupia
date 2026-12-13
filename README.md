@@ -1,19 +1,19 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# PDF Preview
+# Lupia
 
 **Dateien ansehen, Ordner durchblättern und PDFs bearbeiten. Alles lokal, ohne Konto oder Upload.**
 
-PDF Preview läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
+Lupia läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
 
 **[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-App herunterladen](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/dark.png">
-  <img src="docs/media/hero.png" alt="Ein Angebot in Vorschau mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
+  <img src="docs/media/hero.png" alt="Ein Angebot in Lupia mit markierter Überschrift, Freigabenotiz, Pfeil und Unterschrift. Links stehen die vier Seiten des Dokuments.">
 </picture>
 
-Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
+Lupia hieß bis einschließlich Version 0.5.1 **PDF Preview**. Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
 
 ## Neu in Version 0.5.1
 
@@ -63,7 +63,7 @@ Zum Ausprobieren den Ordner [Beispieldaten](Beispieldaten) öffnen. [Hier starte
 
 - DRM-freie EPUBs öffnen im Lesemodus. Kapitelwahl, Kapitelanzahl und Schriftgröße stehen über dem Text. Die App merkt sich die Schriftgröße pro Buch, wenn die Wiederherstellung aktiv ist. Die App merkt sich die Lesestelle in EPUBs und unveränderten PDF-Seitenfolgen, wenn die Wiederherstellung aktiv ist. Die Schnellansicht schreibt keine Leseposition.
 - Über **Mehr → Bild kopieren** oder **Seite als Bild kopieren** gelangt das Bild als PNG in die Zwischenablage. Auf einer freien Stelle ein Rechteck aufziehen und ⌘C oder Strg+C drücken. Beginnt das Ziehen auf einem Wort, wird Text ausgewählt. Mit ⌥ oder Alt lässt sich auch dort ein Bildausschnitt aufziehen. Mit **⌘⇧C** oder **Strg+Umschalt+C** startest du die Bereichsauswahl auch per Tastatur. Bei der Texterkennung leuchten erkannte Wörter einmal blau auf, sofern reduzierte Bewegung ausgeschaltet ist.
-- **QR-Codes und Strichcodes** erkennt Vorschau in Bildern, PDFs und den ersten 32 eingebetteten Rasterbildern einer HTML-Datei oder E-Mail. Beim ersten Ansehen am Tag läuft eine dezente Welle über den Code, danach leuchten die Ecken kurz auf. Bei reduzierter Bewegung entfällt die Animation. Den Mauszeiger über den Code führen, um seinen Inhalt zu sehen. Ein Klick hält das Fenster zum Kopieren offen. Lange Adressen lassen sich im Hinweis scrollen und werden vollständig kopiert. HTTP- und HTTPS-Links lassen sich mit **Öffnen** im Browser aufrufen.
+- **QR-Codes und Strichcodes** erkennt Lupia in Bildern, PDFs und den ersten 32 eingebetteten Rasterbildern einer HTML-Datei oder E-Mail. Beim ersten Ansehen am Tag läuft eine dezente Welle über den Code, danach leuchten die Ecken kurz auf. Bei reduzierter Bewegung entfällt die Animation. Den Mauszeiger über den Code führen, um seinen Inhalt zu sehen. Ein Klick hält das Fenster zum Kopieren offen. Lange Adressen lassen sich im Hinweis scrollen und werden vollständig kopiert. HTTP- und HTTPS-Links lassen sich mit **Öffnen** im Browser aufrufen.
 - Text auswählen und **Notiz** anklicken. Ein Klick auf eine Hervorhebung in PDF, EPUB, Markdown, Text, der Mail-Leseansicht oder einer XML-Rechnung öffnet den Kommentar direkt an der Stelle. Außerhalb von PDFs bleiben Markierungen und Notizen lokal. In CSV und TSV öffnet ein Doppelklick auf eine Zelle die Notiz. Über **Markierte Zeilen** findest du sie auch nach dem Sortieren wieder. Mit dem Häkchen oder einem Klick daneben übernimmst du Änderungen, Esc verwirft sie. **Markierungen und Notizen** durchsucht Zitate und Kommentare und springt zur Seite. Mit **Übernehmen** wird eine Notiz Teil des Dokuments. Die App schreibt diese Hervorhebungen als PDF-Annotationen und liest sie aus normalen, unsignierten PDF-Kopien wieder ein. Geschwärzte Kopien enthalten keine Kommentare.
 - **⌘P oder Strg+P** öffnet die Druckvorschau. Scrolle durch die Blätter oder wechsle mit den Pfeiltasten. Wähle alle Seiten, die aktuelle Seite, die Auswahl oder einen Bereich wie `1–3, 5`. **Als PDF sichern …** übernimmt den gezeigten Seitenaufbau. Druckeroptionen wie Kopien, Duplex und Graustufen gelten nur für den Druckauftrag. **⌘S oder Strg+S** sichert bei Texten, E-Mails und Modellen die Druckfassung als PDF.
 - Auf macOS und Linux kannst du mit einem eingerichteten CUPS-Drucker direkt drucken. Der Treiber bestimmt, welche Optionen für Duplex, Farbe, Qualität und Papierfach erscheinen. Über die Druckerauswahl erreichst du auf dem Mac auch **Systemdialog …**. Unter Windows und auf Linux ohne CUPS-Drucker öffnet sich die PDF im Systembetrachter.
@@ -159,7 +159,7 @@ Die Pakete haben keine Herausgebersignatur. Die Mac-App ist ad hoc signiert und 
 
 ## Datenschutz
 
-Nur die manuell gestartete Updatesuche kontaktiert GitHub für Versionsinformationen. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Vorschau lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
+Nur die manuell gestartete Updatesuche kontaktiert GitHub für Versionsinformationen. Die Lesepositionen und Tastenkürzel werden lokal gespeichert. Damit der Hinweis auf einen Code nur einmal am Tag erscheint, merkt sich Lupia lokal das Datum und einen Prüfwert. Wenn du den Verlauf deaktivierst, gilt das nur für die laufende Sitzung.
 
 Öffnen, Bearbeiten und Sichern passieren vollständig im Browser; Dateien werden nirgends hochgeladen. Entwürfe samt erkanntem Text und gezeichnete Unterschriften liegen nur lokal im Browser (IndexedDB bzw. `localStorage`) und lassen sich dort jederzeit verwerfen. Auch die Texterkennung läuft auf dem Gerät: Programm und Sprachdaten (rund 7 MB, erst geladen, wenn die App zum ersten Mal einen Scan liest) kommen von derselben Adresse wie die App, nicht von Dritten, und liegen in den Desktop-Apps gleich bei. Passwörter werden nur zum Entschlüsseln oder Verschlüsseln verwendet und von der App nicht gespeichert. Bei aktiver Wiederherstellung liegt das Original unverschlüsselt in der lokalen Sitzung. Beim Aufruf der Seite verarbeitet allein der jeweilige Hoster technisch notwendige Daten; die App nennt ihn unter „Einstellungen → Info“.
 
@@ -239,7 +239,7 @@ npm run tauri build   # Desktop-App für das aktuelle System bauen
 
 Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
 
-Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von Beta 4 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
+Der Workflow **Installer checks** prüft die Pakete eines erfolgreichen Desktop-Builds ohne Update-Schlüssel vor der Veröffentlichung. Als Eingabe dient die numerische Lauf-ID von **Desktop-Release**. Er testet das Upgrade von PDF Preview 0.5.1 unter Windows und Ubuntu und den Start der Universal-App auf macOS mit einer Beispiel-PDF.
 
 Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Versions-Tags wie `v0.5.1` stellt der Desktop-Workflow die Installationspakete für die manuelle Veröffentlichung sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen veröffentlicht. Beta-Tags werden als Vorabversion gekennzeichnet. Bei konfiguriertem Update-Schlüssel erstellt der Workflow für stabile Versionen direkt einen Release-Entwurf.
 

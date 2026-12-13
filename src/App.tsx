@@ -290,7 +290,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   useEffect(() => setScrollRequest((n) => n + 1), [layoutKey])
 
   useEffect(() => {
-    document.title = pages.length ? `${state.title || tr("Unbenannt")} – PDF Preview` : 'PDF Preview'
+    document.title = pages.length ? `${state.title || tr("Unbenannt")} – Lupia` : 'Lupia'
   }, [pages.length, state.title])
 
   useEffect(() => setActiveHit(null), [q, pages, state.sources])

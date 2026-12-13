@@ -55,7 +55,7 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ inputs.run_id }}
           path: packages
-      - name: Install MSI over the previous public beta and open a PDF
+      - name: Install MSI over the previous stable release and open a PDF
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -64,17 +64,18 @@ jobs:
             if ($process.ExitCode -notin 0,3010) { throw "MSI returned $($process.ExitCode)" }
           }
           $previous = Join-Path $env:RUNNER_TEMP 'previous.msi'
-          Invoke-WebRequest "https://github.com/Rasalas/pdf-preview/releases/download/v0.5.0-beta.4/PDF-Preview_0.5.0-beta.4_x64_en-US.msi" -OutFile $previous
-          if ((Get-FileHash $previous).Hash -ne '028f610713a009506cf3c9e3ee9bf35249ee22a4520ee8d291605e3e411c3e20') { throw 'Unexpected previous installer' }
+          Invoke-WebRequest "https://github.com/Rasalas/pdf-preview/releases/download/v0.5.1/PDF-Preview_0.5.1_x64_en-US.msi" -OutFile $previous
+          if ((Get-FileHash $previous).Hash -ne '1c53f0adafe6654b5a6fe25ab00d7bb55ea8f7be66af41171e514c8924124e8a') { throw 'Unexpected previous installer' }
           Install-PackageFile $previous
           $exe = Join-Path $env:ProgramFiles 'PDF Preview\pdf-preview.exe'
           $before = (Get-FileHash $exe).Hash
           $msi = Get-ChildItem packages -Recurse -Filter "*.msi"
           Install-PackageFile $msi.FullName
+          $exe = Join-Path $env:ProgramFiles 'Lupia\lupia.exe'
           if ((Get-FileHash $exe).Hash -eq $before) { throw 'MSI did not replace the previous executable' }
-          $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object DisplayName -eq 'PDF Preview')
+          $apps = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' | Where-Object { $_.DisplayName -in 'PDF Preview','Lupia' })
           $apps | Format-Table DisplayName,DisplayVersion
-          if ($apps.Count -ne 1) { throw 'Expected exactly one installed app' }
+          if ($apps.Count -ne 1 -or $apps[0].DisplayName -ne 'Lupia') { throw 'Expected exactly one installed app' }
           $pdf = (Resolve-Path 'Beispieldaten/01 Mondsee Querformat.pdf').Path
           $app = Start-Process $exe -ArgumentList "`"$pdf`"" -PassThru
           Start-Sleep 12
@@ -86,16 +87,16 @@ jobs:
         run: |
           cp "$(find packages -name '*.deb')" ./preview.deb
           test "$(dpkg-deb -f preview.deb Version)" = "$VERSION"
-          curl -fsSL --retry 3 https://github.com/Rasalas/pdf-preview/releases/download/v0.5.0-beta.4/PDF-Preview_0.5.0-beta.4_amd64.deb -o previous.deb
-          echo '82bdb1e07d61a66d1af1f47cf2fe1691e39c685e31fe43c0ae9f96d236014ad7  previous.deb' | sha256sum --check
+          curl -fsSL --retry 3 https://github.com/Rasalas/pdf-preview/releases/download/v0.5.1/PDF-Preview_0.5.1_amd64.deb -o previous.deb
+          echo '714f9f16b910eee38e073d7d60f7d4c88c586405c2f73bf9a2583ba0bdf4994f  previous.deb' | sha256sum --check
           sudo apt-get update -qq
           sudo apt-get install -y ./previous.deb
           sudo apt-get install -y ./preview.deb xvfb xdotool
-          test "$(dpkg-query -W -f='${Version}' pdf-preview)" = "$VERSION"
+          test "$(dpkg-query -W -f='${Version}' lupia)" = "$VERSION"
           xvfb-run -a dbus-run-session -- bash -ec '
-            pdf-preview "Beispieldaten/01 Mondsee Querformat.pdf" &
+            lupia "Beispieldaten/01 Mondsee Querformat.pdf" &
             pid=$!
-            timeout 40 xdotool search --sync --onlyvisible --name "PDF Preview"
+            timeout 40 xdotool search --sync --onlyvisible --name "Lupia"
             sleep 8
             kill -0 "$pid"
             kill "$pid"
@@ -105,11 +106,11 @@ jobs:
         run: |
           mkdir mounted
           hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$PWD/mounted" "$(find packages -name '*.dmg')"
-          app="$RUNNER_TEMP/PDF Preview.app"
-          ditto "mounted/PDF Preview.app" "$app"
+          app="$RUNNER_TEMP/Lupia.app"
+          ditto "mounted/Lupia.app" "$app"
           hdiutil detach "$PWD/mounted"
           test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION"
-          exe="$app/Contents/MacOS/pdf-preview"
+          exe="$app/Contents/MacOS/lupia"
           archs=$(lipo -archs "$exe")
           [[ " $archs " == *" x86_64 "* && " $archs " == *" arm64 "* ]]
           codesign --force --deep --sign - "$app"

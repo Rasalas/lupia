@@ -21,10 +21,13 @@ for (const engine of [chromium,webkit]) {
         await button(lang==='en'?'Blank document':'Leeres Dokument').waitFor()
       }
       await verify(expected,'dark')
+      assert.equal(await page.title(),'Lupia')
+      await page.getByRole('heading',{name:'Lupia',exact:true}).waitFor()
       await page.emulateMedia({colorScheme:'light'})
       await verify(expected,'light')
       if (locale==='fr-FR') {
         await button('Settings').click()
+        await settings.getByText('Lupia',{exact:true}).waitFor()
         assert.equal(await select.inputValue(),'system')
         await settings.getByRole('radio',{name:'Dark'}).check()
         await button('Cancel').click()
@@ -47,6 +50,7 @@ for (const engine of [chromium,webkit]) {
         await verify('en','light')
         await button('Blank document').click()
         await page.locator('.viewer-page').first().waitFor()
+        await page.waitForFunction(()=>document.title.endsWith(' – Lupia'))
         await page.keyboard.press('Control+Shift+p')
         const input = page.getByRole('combobox',{name:'Find command'})
         await input.fill('highlight')

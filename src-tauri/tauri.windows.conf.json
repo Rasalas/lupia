@@ -1,7 +1,8 @@
 {
   "bundle": {
+    "windows": { "wix": { "upgradeCode": "86207e30-cfb1-5a65-b73b-c71e80dd0d01" } },
     "resources": {
-      "../integrations/windows/Vorschau.ahk": "Vorschau.ahk"
+      "../integrations/windows/Lupia.ahk": "Lupia.ahk"
     }
   }
 }

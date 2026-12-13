@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "PDF Preview",
+  "productName": "Lupia",
   "version": "../package.json",
   "identifier": "de.tbuck.pdfpreview",
   "build": {
@@ -13,7 +13,7 @@
   "app": {
     "windows": [
       {
-        "title": "PDF Preview",
+        "title": "Lupia",
         "width": 1280,
         "height": 860,
         "minWidth": 720,

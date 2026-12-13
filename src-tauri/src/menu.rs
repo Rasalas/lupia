@@ -7,18 +7,18 @@ use tauri::{
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let command =
         |id: &str, title: &str, key: &str| MenuItem::with_id(app, id, title, true, Some(key));
-    let application = SubmenuBuilder::new(app, "PDF Preview")
-        .text("pdf-about", ui("Über PDF Preview", "About PDF Preview"))
+    let application = SubmenuBuilder::new(app, "Lupia")
+        .text("pdf-about", ui("Über Lupia", "About Lupia"))
         .separator()
         .text("pdf-settings", ui("Einstellungen …", "Settings …"))
         .separator()
         .services_with_text(ui("Dienste", "Services"))
         .separator()
-        .hide_with_text(ui("PDF Preview ausblenden", "Hide PDF Preview"))
+        .hide_with_text(ui("Lupia ausblenden", "Hide Lupia"))
         .hide_others_with_text(ui("Andere ausblenden", "Hide Others"))
         .show_all_with_text(ui("Alle einblenden", "Show All"))
         .separator()
-        .quit_with_text(ui("PDF Preview beenden", "Quit PDF Preview"))
+        .quit_with_text(ui("Lupia beenden", "Quit Lupia"))
         .build()?;
     let file = SubmenuBuilder::new(app, ui("Ablage", "File"))
         .item(&command("pdf-open", ui("Öffnen …", "Open …"), "Cmd+O")?)

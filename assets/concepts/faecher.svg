@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="base" x2=".2" y2="1">
+      <stop stop-color="#16435e"/><stop offset="1" stop-color="#08172c"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2=".7" y2="1">
+      <stop stop-color="#88fff0"/><stop offset="1" stop-color="#00b6a2"/>
+    </linearGradient>
+    <linearGradient id="blue" x1=".4" y1="0" x2=".65" y2="1">
+      <stop stop-color="#65baff"/><stop offset="1" stop-color="#194ee9"/>
+    </linearGradient>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#c5e1ff"/>
+    </linearGradient>
+  </defs>
+  <rect x="29" y="29" width="454" height="454" rx="105" fill="url(#base)"/>
+  <g transform="translate(193 341)">
+    <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(73)" fill="url(#blue)"/>
+    <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(41)" fill="#061f55" opacity=".22"/>
+    <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(36)" fill="url(#leaf)"/>
+    <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(4)" fill="#061f55" opacity=".22"/>
+    <g transform="rotate(-4)">
+      <rect x="-75" y="-260" width="150" height="330" rx="35" fill="url(#paper)"/>
+      <path d="M-34-201h68m-68 44h43" fill="none" stroke="#2466c9" stroke-width="20" stroke-linecap="round"/>
+      <circle r="33" fill="#123359"/>
+      <circle r="18" fill="#ffcf72"/>
+    </g>
+  </g>
+</svg>
