@@ -5,6 +5,16 @@ import App from './App'
 import { isDesktop } from './desktop'
 import './styles.css'
 
+// showModal() transfers focus immediately. Keep the caret and keyboard target,
+// but wait for navigation inside this dialog before drawing a focus ring.
+document.addEventListener('keydown', (event) => {
+  if (!(event.target instanceof Element) || !['Tab', 'Home', 'End', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+  event.target.closest('dialog[open]')?.setAttribute('data-keyboard-nav', '')
+}, true)
+document.addEventListener('close', (event) => {
+  if (event.target instanceof HTMLDialogElement) event.target.removeAttribute('data-keyboard-nav')
+}, true)
+
 // A drag that starts inside the dialog must not close it when released outside.
 let backdrop: HTMLDialogElement | null = null
 const outside = (e: MouseEvent) => {

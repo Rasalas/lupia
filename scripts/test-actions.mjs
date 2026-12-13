@@ -79,7 +79,7 @@ try {
       await input.setInputFiles(epub)
       await page.locator('.book-content h1').waitFor()
       await menu('Einstellungen')
-      await settings.getByRole('button',{name:'Fertig'}).click()
+      await settings.getByRole('button',{name:'Schließen',exact:true}).click()
       await page.locator('dialog.settings').waitFor({state:'detached'})
       await page.waitForFunction(() => document.querySelector('.book-content img')?.naturalWidth === 420)
       assert.equal(await page.locator('.book-content script').count(),0)

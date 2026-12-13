@@ -18,10 +18,10 @@ const external = (e: React.MouseEvent<HTMLAnchorElement>) => {
 
 
 const tabs = [
-  { id: 'general', name: 'Allgemein', icon: SlidersHorizontal },
-  { id: 'shortcuts', name: 'Tastenkürzel', icon: Keyboard },
-  { id: 'print', name: 'Drucken', icon: Printer },
-  { id: 'info', name: 'Info', icon: Info },
+  { id: 'general', name: 'Allgemein', english: 'General', icon: SlidersHorizontal },
+  { id: 'shortcuts', name: 'Tastenkürzel', english: 'Shortcuts', icon: Keyboard },
+  { id: 'print', name: 'Drucken', english: 'Printing', icon: Printer },
+  { id: 'info', name: 'Info', english: 'Info', icon: Info },
 ] as const
 export type SettingsTab = typeof tabs[number]['id']
 
@@ -40,6 +40,8 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
   const language=useLanguage()
   const [choice,setChoice]=useState(language)
   const en=language==='en'
+  const title = en ? 'Settings' : 'Einstellungen'
+  const active = tabs.find(item=>item.id===tab)!
   const [remember, setRemember] = useState(recovery)
   const [initialPrint]=useState(readPrintDefaults)
   const [printing,setPrinting]=useState(initialPrint)
@@ -68,21 +70,23 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
   return (
     <dialog ref={dialog} className="dialog settings" onClose={onClose} aria-labelledby="settings-title">
       <header>
-        <h2 id="settings-title">{en?'Settings':'Einstellungen'}</h2>
-        <button className="tool" aria-label="Schließen" onClick={()=>dialog.current!.close()}><Icon name="close" width={16}/></button>
+        <h2 id="settings-title">{title}</h2>
+        <span className="settings-section" aria-hidden="true">{en?active.english:active.name}</span>
+        <button className="tool" aria-label={en?'Close':'Schließen'} onClick={()=>dialog.current!.close()}><Icon name="close" width={16}/></button>
       </header>
-      <div role="tablist" aria-label="Einstellungen">
-        {tabs.map(({id,name,icon: Symbol},i)=><button key={id} role="tab" id={'tab-'+id} aria-controls={'panel-'+id}
-          tabIndex={tab===id ? 0 : -1} aria-selected={tab===id} onClick={()=>setTab(id)}
+      <div role="tablist" aria-orientation="vertical" aria-label={title}>
+        {tabs.map(({id,name,english,icon: Symbol},i)=><button key={id} role="tab" id={'tab-'+id} aria-controls={'panel-'+id}
+          title={en?english:name} aria-label={en?english:name} tabIndex={tab===id ? 0 : -1} aria-selected={tab===id} onClick={()=>setTab(id)}
           onKeyDown={e=>{
-            const next = e.key==='ArrowRight' ? i+1 : e.key==='ArrowLeft' ? i-1 :
+            const next = e.key==='ArrowDown' || e.key==='ArrowRight' ? i+1 :
+              e.key==='ArrowUp' || e.key==='ArrowLeft' ? i-1 :
               e.key==='Home' ? 0 : e.key==='End' ? tabs.length-1 : undefined
             if (next===undefined) return
             e.preventDefault()
             const index = (next+tabs.length)%tabs.length
             setTab(tabs[index].id)
             e.currentTarget.parentElement!.querySelectorAll('button')[index].focus()
-          }}><Symbol size={16} aria-hidden="true"/>{en?['General','Shortcuts','Printing','Info'][i]:name}</button>)}
+          }}><Symbol size={16} aria-hidden="true"/><span>{en?english:name}</span></button>)}
       </div>
       <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" hidden={tab!=='general'}>
         <div className="settings-version">
@@ -90,7 +94,7 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
           <div><strong>PDF Preview</strong><span>Version {version}</span></div>
           <Updates />
         </div>
-        <label className="print-row">{en?'Language · home and settings':'Sprache · Start und Einstellungen'}
+        <label className="settings-language">{en?'Language · home and settings':'Sprache · Start und Einstellungen'}
           <select value={choice} onChange={e=>setChoice(e.target.value as Language)}>
             <option value="de">Deutsch</option><option value="en">English (Beta)</option>
           </select>
@@ -100,8 +104,8 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
           <input type="checkbox" checked={remember} onChange={e=>setRemember(e.target.checked)} />
           {en?'Remember recent items, drafts, reading positions and notes':'Verlauf, Entwürfe, Lesepositionen und Notizen speichern'}
         </label>
-        {en ? <p>File paths, source documents and recognized text are saved locally without encryption, including before redaction. Turning this off clears history, drafts, reading positions and notes. Open files and signatures are kept.</p> : <><p>Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert Vorschau Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.</p>
-        <p>Wenn du die Option deaktivierst und sicherst, löscht Vorschau den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.</p></>}
+        {en ? <p>File paths, source documents and recognized text are saved locally without encryption, including before redaction. Turning this off clears history, drafts, reading positions and notes. Open files and signatures are kept.</p> : <><p>Der Verlauf enthält lokale Datei- und Ordnerpfade. Für die Wiederherstellung speichert PDF Preview Originale und erkannten Text unverschlüsselt, auch beim Schwärzen oder beim Export mit Passwort.</p>
+        <p>Wenn du die Option deaktivierst und sicherst, löscht PDF Preview den Verlauf, die Entwürfe, Lesepositionen und lokale Notizen. Das offene Dokument und Unterschriften bleiben erhalten.</p></>}
       </section>
       <section role="tabpanel" id="panel-shortcuts" aria-labelledby="tab-shortcuts" hidden={tab!=='shortcuts'}>
         <Shortcuts values={keys} onChange={setKeys}/>
@@ -137,17 +141,17 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
       </section>
       <section role="tabpanel" id="panel-info" aria-labelledby="tab-info" className="about" hidden={tab!=='info'}>
         <h3>Datenschutz</h3>
-        <p>Vorschau öffnet, bearbeitet und sichert deine Dateien auf diesem Gerät. Auch die Texterkennung läuft lokal. Es gibt kein Tracking und keine Konten. Gespeicherte Unterschriften bleiben auf diesem Gerät.</p>
+        <p>Dateien, Texterkennung und gespeicherte Unterschriften bleiben auf diesem Gerät. PDF Preview benötigt kein Konto und verwendet kein Tracking.</p>
         <p>Die manuelle Updatesuche verbindet sich mit GitHub.</p>
-        {deployment.host && <p>Beim Laden der Seite verarbeitet der Hoster ({deployment.host}) technisch notwendige Daten wie die IP-Adresse.</p>}
+        {deployment.host && <p>Beim Laden der Web-App erhält {deployment.host} deine IP-Adresse.</p>}
         <ProjectLinks/>
       </section>
-      <footer>
+      {changed && <footer>
         {error ? <span role="alert">Einstellungen konnten nicht gespeichert werden.</span> :
           recovery && !remember && <span role="status">Sichern löscht auch lokale Notizen und die Entwürfe.</span>}
-        {changed && <button className="button" onClick={()=>dialog.current!.close()}>{en?'Cancel':'Abbrechen'}</button>}
-        <button className="button is-primary" onClick={save}>{changed && <Save size={15}/>}{changed ? (en?'Save':'Sichern') : (en?'Done':'Fertig')}</button>
-      </footer>
+        <button className="button" onClick={()=>dialog.current!.close()}>{en?'Cancel':'Abbrechen'}</button>
+        <button className="button is-primary" onClick={save}><Save size={15}/>{en?'Save':'Sichern'}</button>
+      </footer>}
     </dialog>
   )
 }
@@ -183,12 +187,10 @@ function ProjectLinks() {
             <a href={links.coffee} target="_blank" rel="noreferrer" onClick={external}>
               <BrandIcon name="coffee" />
               <strong>Buy Me a Coffee</strong>
-              <span>Einmaliger Beitrag</span>
             </a>
             <a href={links.sponsors} target="_blank" rel="noreferrer" onClick={external}>
               <BrandIcon name="sponsors" />
               <strong>GitHub Sponsors</strong>
-              <span>Regelmäßige Unterstützung</span>
             </a>
           </div>
         </>
