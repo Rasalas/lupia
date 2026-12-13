@@ -14,7 +14,7 @@
     </linearGradient>
   </defs>
   <rect x="29" y="29" width="454" height="454" rx="105" fill="url(#base)"/>
-  <g transform="translate(193 341)">
+  <g transform="translate(174 348)">
     <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(73)" fill="url(#blue)"/>
     <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(41)" fill="#061f55" opacity=".22"/>
     <path d="M-75-225Q-75-260-40-260H40Q75-260 75-225V-20A75 75 0 0 1-75-20Z" transform="rotate(36)" fill="url(#leaf)"/>
