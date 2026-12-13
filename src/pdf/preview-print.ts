@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import pdfMake from 'pdfmake/build/pdfmake'
 import fonts from 'pdfmake/build/vfs_fonts'
 import type { Content, ContentText, TDocumentDefinitions } from 'pdfmake/interfaces'
@@ -17,12 +18,12 @@ function fail(message: string): never {
 
 function table(rows: string[][], heading: boolean): Content[] {
   const count = rows.reduce((max, row) => Math.max(max, row.length), 0)
-  if (rows.length * count > 90000) fail('Die Tabelle ist für den Druck zu groß. Bitte wähle einen kleineren Ausschnitt.')
+  if (rows.length * count > 90000) fail(tr("Die Tabelle ist für den Druck zu groß. Bitte wähle einen kleineren Ausschnitt."))
   const blocks: Content[] = []
   // Split wide sheets into readable column bands, never omit the offscreen rows.
   for (let start = 0; start < count; start += 8) {
     const length = Math.min(8, count - start)
-    if (count > 8) blocks.push({ text: `Spalten ${start + 1}–${start + length}`, bold: true, margin: [0, 5] })
+    if (count > 8) blocks.push({ text: tr("Spalten {0}–{1}", start + 1, start + length), bold: true, margin: [0, 5] })
     const body = rows.map((row, i) => Array.from({ length }, (_, j) => ({
       text: row[start+j] ?? '', bold: heading && !i, fillColor: heading && !i ? '#e5ebf4' : i % 2 ? '#f5f7fa' : '#ffffff',
     })))
@@ -45,11 +46,11 @@ async function picture(source: HTMLVideoElement | HTMLCanvasElement | HTMLImageE
   }
   if (source instanceof HTMLImageElement) {
     if (!/^(blob:|data:image\/)/i.test(source.src)) return source.alt
-    try { await source.decode() } catch { return source.alt || 'Bild nicht verfügbar' }
+    try { await source.decode() } catch { return source.alt || tr("Bild nicht verfügbar") }
   }
   const [w,h] = source instanceof HTMLVideoElement ? [source.videoWidth,source.videoHeight]
     : source instanceof HTMLImageElement ? [source.naturalWidth,source.naturalHeight] : [source.width,source.height]
-  if (!w || !h) fail('Das Bild ist noch nicht verfügbar.')
+  if (!w || !h) fail(tr("Das Bild ist noch nicht verfügbar."))
   const scale = Math.min(1, 2200 / Math.max(w, h))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, w * scale)
@@ -110,7 +111,7 @@ async function blocks(root: ParentNode): Promise<Content[]> {
 async function printContent(file: File): Promise<Content[]> {
   const workspace = document.querySelector('main.workspace')!
   const type = previewType(file.name)
-  if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail('Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt.')
+  if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail(tr("Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt."))
   const media = workspace.querySelector<HTMLVideoElement | HTMLCanvasElement | SVGSVGElement | HTMLImageElement>(
     '.media-preview > video, .media-preview > img, .model-stage canvas, .model-stage svg')
   if (media) return [{ text: file.name, bold: true, fontSize: 15 }, await picture(media)]
@@ -129,7 +130,7 @@ async function printContent(file: File): Promise<Content[]> {
       margin: [0,0,0,3],
     })
     const names = Array.from(mail.querySelectorAll('button span'), el => el.textContent)
-    if (names.length) output.push({ text: 'Anhänge · ' + names.join(', '), fontSize: 9, color: '#52617b' })
+    if (names.length) output.push({ text: tr("Anhänge · ") + names.join(', '), fontSize: 9, color: '#52617b' })
     output.push({ canvas: [{ type: 'line', x1: 0, x2: 498, y1: 0, y2: 0, lineWidth: 0.6, lineColor: '#c4ccd7' }], margin: [0,12] })
   }
   const frame = workspace.querySelector<HTMLIFrameElement>('iframe.html-preview')
@@ -154,7 +155,7 @@ async function printContent(file: File): Promise<Content[]> {
 
 export async function previewPdf(file: File) {
   const content = await printContent(file)
-  if (!content.length) fail('Noch kein druckbarer Inhalt verfügbar.')
+  if (!content.length) fail(tr("Noch kein druckbarer Inhalt verfügbar."))
   return contentPdf(file.name,content)
 }
 
@@ -163,11 +164,11 @@ export async function attachmentPdf(file: File) {
     const mail = await readMessage(file)
     const content: Content[] = [{text:mail.subject || file.name, bold:true, fontSize:18,margin:[0,0,0,10]}]
     const date=Date.parse(mail.date ?? '')
-    const fields = {Von:mail.from, An:mail.to, Cc:mail.cc, Bcc:mail.bcc, 'Antwort an':mail.replyTo, Datum:isNaN(date)?mail.date:new Date(date).toLocaleString('de-DE')}
+    const fields = {[tr("Von")]:mail.from, [tr("An")]:mail.to, Cc:mail.cc, Bcc:mail.bcc, [tr("Antwort an")]:mail.replyTo, [tr("Datum")]:isNaN(date)?mail.date:new Date(date).toLocaleString(language())}
     for (const [label,text] of Object.entries(fields)) if (text) content.push({
       columns:[{text:label,width:58,color:'#52617b'},{text}],margin:[0,0,0,3],
     })
-    if (mail.attachments.length) content.push({text:'Anhänge · '+mail.attachments.map(a=>a.name).join(', '),fontSize:9,color:'#52617b'})
+    if (mail.attachments.length) content.push({text:tr("Anhänge · ")+mail.attachments.map(a=>a.name).join(', '),fontSize:9,color:'#52617b'})
     content.push({canvas:[{type:'line',x1:0,x2:498,y1:0,y2:0,lineWidth:0.6,lineColor:'#c4ccd7'}],margin:[0,12]})
     if (mail.html) {
       const template=document.createElement('template')
@@ -176,7 +177,7 @@ export async function attachmentPdf(file: File) {
     } else content.push({text:mail.text ?? ''})
     return contentPdf(file.name,content)
   }
-  if (file.size>2*1024*1024) fail('Der Text ist zu lang.')
+  if (file.size>2*1024*1024) fail(tr("Der Text ist zu lang."))
   const text=await file.text()
   const heading:Content={text:file.name,bold:true,fontSize:15,margin:[0,0,0,10]}
   if (/\.(csv|tsv)$/i.test(file.name)) {

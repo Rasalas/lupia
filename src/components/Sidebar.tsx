@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react'
 import { displayedSize, visibleRect } from '../model/crop'
 import { rotatedSize } from '../model/pages'
@@ -92,7 +93,7 @@ export function Sidebar({ pages, sources, fields, selection, current, width, onS
       }}
       onDrop={onDrop}
     >
-      <div className="page-list" role="listbox" aria-label="Seiten" aria-multiselectable="true" tabIndex={0} onKeyDown={onKeyDown}>
+      <div className="page-list" role="listbox" aria-label={tr("Seiten")} aria-multiselectable="true" tabIndex={0} onKeyDown={onKeyDown}>
         {pages.map((page, i) => (
           <Thumb
             key={page.id}
@@ -182,7 +183,7 @@ function Thumb({ page, sources, entered: enteredNow, number, width, selected, cu
       .catch(() => null)
       .then((entries) => thumbnailUrl(source, page.index, page.rotation, renderWidth, entries))
       .then((u) => live && setUrl(u))
-      .catch((e) => console.error('Miniatur fehlgeschlagen', e))
+      .catch((e) => console.error(tr("Miniatur fehlgeschlagen"), e))
     return () => {
       live = false
     }
@@ -195,7 +196,7 @@ function Thumb({ page, sources, entered: enteredNow, number, width, selected, cu
       className={`thumb${selected ? ' is-selected' : ''}${current ? ' is-current' : ''}${hits === 0 ? ' is-dimmed' : ''}${gapBefore ? ' gap-before' : ''}${gapAfter ? ' gap-after' : ''}`}
       role="option"
       aria-selected={selected}
-      aria-label={`Seite ${number}`}
+      aria-label={tr("Seite {0}", number)}
       draggable
       onMouseDown={(e) => {
         if (e.button !== 0 || onTap) return
@@ -226,7 +227,7 @@ function Thumb({ page, sources, entered: enteredNow, number, width, selected, cu
             ) : null}
           </div>
         </div>
-        {hits ? <span className="thumb-hits" aria-label={`${hits} Treffer`}>{hits}</span> : null}
+        {hits ? <span className="thumb-hits" aria-label={tr("{0} Treffer", hits)}>{hits}</span> : null}
       </div>
       <span className="thumb-number">{number}</span>
     </div>

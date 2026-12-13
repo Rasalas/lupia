@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 export { savingsMessage } from './compress'
 import {
   BlendMode,
@@ -66,7 +67,7 @@ async function documentFor(source: Source, entered: Record<string, FieldValue> |
   }
   if (!entered || Object.keys(entered).length === 0) return doc
   const skipped = await fillForm(doc, entered)
-  if (skipped.length) console.warn(`Felder in „${source.name}“ nicht übernommen:`, skipped)
+  if (skipped.length) console.warn(tr("Felder in „{0}“ nicht übernommen:", source.name), skipped)
   return doc
 }
 
@@ -117,8 +118,8 @@ async function compose(pages: Page[], sources: Sources, title: string, onProgres
   const reportPage = options.compress ? subProgress(onProgress, 0, 0.1) : onProgress
   const out = await PDFDocument.create()
   out.setTitle(title)
-  out.setProducer('Vorschau Web')
-  out.setCreator('Vorschau Web')
+  out.setProducer(tr("Vorschau Web"))
+  out.setCreator(tr("Vorschau Web"))
 
   // Copy all PDF pages of one source in a single call so shared resources (fonts, images) are copied once.
   const copied = new Map<Page, ReturnType<PDFDocument['addPage']>>()

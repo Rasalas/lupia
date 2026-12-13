@@ -13,7 +13,7 @@ const samples = Object.fromEntries(files.map(path=>[path,readFileSync(path).toSt
 for (const engine of [chromium,webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({viewport:{width:1250,height:800}})
+    const page = await browser.newPage({locale:'de-DE',viewport:{width:1250,height:800}})
     page.setDefaultTimeout(12000)
     const errors = []
     page.on('pageerror', e=>errors.push(e.message))

@@ -1,3 +1,4 @@
+import { translateLabel, tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { Printer } from 'lucide-react'
 import { isDesktop, printerOptions, printQueues } from '../desktop'
@@ -5,9 +6,8 @@ import { choices, mediaFor, optionLabel, primary, sides, type Capabilities, type
 import type { Paper } from '../model/print'
 
 const system = !isDesktop || navigator.platform.startsWith('Mac')
-const fallbackLabel = system ? (isDesktop?'Systemdialog …':'Drucken …') : 'Im PDF-Programm öffnen …'
-
 export function useDestination(paper:Paper|undefined,preferSystem:boolean) {
+  const fallbackLabel = system ? (isDesktop?tr("Systemdialog …"):tr("Drucken …")) : tr("Im PDF-Programm öffnen …")
   const [queues,setQueues]=useState<string[]>()
   const [printer,setPrinter]=useState('')
   const [caps,setCaps]=useState<Capabilities>()
@@ -49,39 +49,39 @@ export function useDestination(paper:Paper|undefined,preferSystem:boolean) {
     else options[name]=value
     return <label className="print-row"><span>{label}</span>
       <select value={value} onChange={e=>setValues({...values,[name]:e.target.value})}>
-        {list.map(v=><option key={v} value={v}>{Object.hasOwn(optionLabel,v)?optionLabel[v]:v}</option>)}
+        {list.map(v=><option key={v} value={v}>{Object.hasOwn(optionLabel,v)?translateLabel(optionLabel[v]):v}</option>)}
       </select>
     </label>
   }
   const duplex=option('Duplex','Duplex')
-  const color=option('ColorModel','Farbmodus')
-  const quality=option('cupsPrintQuality','Qualität')
-  const tray=option('InputSlot','Papierfach')
-  const stock=option('MediaType','Papierart')
+  const color=option('ColorModel',tr("Farbmodus"))
+  const quality=option('cupsPrintQuality',tr("Qualität"))
+  const tray=option('InputSlot',tr("Papierfach"))
+  const stock=option('MediaType',tr("Papierart"))
   const extra=(quality || tray || stock) && <details className="print-extra">
-    <summary>Weitere Druckeroptionen</summary>
+    <summary>{tr("Weitere Druckeroptionen")}</summary>
     {quality}{tray}{stock}
   </details>
   const controls=<div className="print-destination">
     {!!queues?.length && <label className="print-printer"><Printer size={16}/>
-      <select aria-label="Drucker" value={printer} title={printer} onChange={e=>{
+      <select aria-label={tr("Drucker")} value={printer} title={printer} onChange={e=>{
         setCaps(undefined); setValues({}); setUnavailable(false); setPrinter(e.target.value)
       }}>
         {queues.map(name=><option key={name} value={name}>{name.replaceAll('_',' ')}</option>)}
         <option value="">{fallbackLabel}</option>
       </select>
     </label>}
-    {waiting && <small role="status">Drucker werden abgefragt …</small>}
+    {waiting && <small role="status">{tr("Drucker werden abgefragt …")}</small>}
     {printer && <>
-      <label className="print-row"><span>Kopien</span><input type="number" min={1} max={99} value={copies}
+      <label className="print-row"><span>{tr("Kopien")}</span><input type="number" min={1} max={99} value={copies}
         aria-invalid={invalid} onChange={e=>setCopies(e.target.value)}/></label>
-      {count>1 && <label className="print-check"><input type="checkbox" checked={collate} onChange={e=>setCollate(e.target.checked)}/>Sortieren</label>}
+      {count>1 && <label className="print-check"><input type="checkbox" checked={collate} onChange={e=>setCollate(e.target.checked)}/>{tr("Sortieren")}</label>}
       {duplex}{color}
-      {unavailable && <small>Geräteoptionen nicht verfügbar. Es gelten die Druckervorgaben.</small>}
-      {unsupported && <small role="alert">Dieses Format wird vom Drucker nicht angeboten. Bitte wähle ein anderes Format oder sichere eine PDF.</small>}
+      {unavailable && <small>{tr("Geräteoptionen nicht verfügbar. Es gelten die Druckervorgaben.")}</small>}
+      {unsupported && <small role="alert">{tr("Dieses Format wird vom Drucker nicht angeboten. Bitte wähle ein anderes Format oder sichere eine PDF.")}</small>}
     </>}
   </div>
   const job:DirectJob|undefined=printer ? {printer,copies:count,options} : undefined
   return {controls,extra,job,duplex:!!options.sides?.startsWith('two-sided'),disabled:waiting || invalid || unsupported,
-    label:printer?'Drucken':fallbackLabel,grayscale:/^(Gray|Grayscale|Black)$/.test(options.ColorModel ?? '')}
+    label:printer?tr("Drucken"):fallbackLabel,grayscale:/^(Gray|Grayscale|Black)$/.test(options.ColorModel ?? '')}
 }

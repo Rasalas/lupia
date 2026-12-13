@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import { type FolderEntry, fileType, imageTypes, makeFolder, previewTypes } from './model/folder'
 
 // Native integration for the Tauri desktop app. The Tauri packages load on demand, so the web build stays lean.
@@ -26,12 +27,12 @@ export async function chooseFiles(insert = false) {
 
     // A mixed selection is a gallery. Defer reads until an item is shown.
     const groups = await Promise.all(items.map(([path, directory]) => directory ? listFolder(path) : [path]))
-    return makeFolder('Auswahl', [...new Set(groups.flat())].map(entryForPath))
+    return makeFolder(tr("Auswahl"), [...new Set(groups.flat())].map(entryForPath))
   }
   const { open } = await import('@tauri-apps/plugin-dialog')
   const paths = await open({
     multiple: true,
-    filters: [{ name: insert ? 'PDFs und Bilder' : 'Unterstützte Dateien', extensions: ['pdf', ...Object.keys(imageTypes), ...(insert ? [] : Object.keys(previewTypes))] }],
+    filters: [{ name: insert ? tr("PDFs und Bilder") : tr("Unterstützte Dateien"), extensions: ['pdf', ...Object.keys(imageTypes), ...(insert ? [] : Object.keys(previewTypes))] }],
   })
   return readFiles(paths ?? [])
 }

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { timestamp } from './Playback'
 
@@ -41,7 +42,7 @@ export function Filmstrip({url,duration,now,from,to,cuts,seek,setFrom,setTo}:Pro
   }
   return <section className="filmstrip">
     <div><time>{timestamp(0)}</time><strong>{timestamp(now,true)}</strong><time>{timestamp(duration,true)}</time></div>
-    <div className="film-track" role="slider" aria-label="Schnittposition" tabIndex={0} aria-valuenow={now} aria-valuemin={0} aria-valuemax={duration}
+    <div className="film-track" role="slider" aria-label={tr("Schnittposition")} tabIndex={0} aria-valuenow={now} aria-valuemin={0} aria-valuemax={duration}
       onKeyDown={e=>{if (['ArrowLeft','ArrowRight'].includes(e.key)) {e.preventDefault();seek(Math.min(duration,Math.max(0,now+(e.key==='ArrowRight'?.1:-.1))))}}}
       onPointerDown={e=>{
         e.currentTarget.setPointerCapture(e.pointerId)

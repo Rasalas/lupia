@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist'
 import { sheetMargins, type PrintSettings } from '../model/print'
@@ -73,7 +74,7 @@ export function PrintStack({stage,proof,page,setPage,zoom,guides,grayscale,onRea
     for (const child of root.children) observer.observe(child)
     return ()=>observer.disconnect()
   },[pdf,stage])
-  return <div ref={stage} className={'print-stage'+(zoom?' zoomed':'')} tabIndex={0} role="region" aria-label="Druckseiten"
+  return <div ref={stage} className={'print-stage'+(zoom?' zoomed':'')} tabIndex={0} role="region" aria-label={tr("Druckseiten")}
     onScroll={e=>{
       const el=e.currentTarget
       if (el.clientWidth===bounds.current.width && el.clientHeight===bounds.current.height) setPage(activeSheet(el))
@@ -121,5 +122,5 @@ function Sheet({pdf,number,grayscale,onReady,onFailure}:Pick<Props,'grayscale'|'
     void paint().catch(()=>{if (live) onFailure(pdf)})
     return ()=>{live=false;task?.cancel();canvas.width=canvas.height=0}
   },[pdf,number,onReady,onFailure])
-  return <canvas ref={ref} aria-label={'Druckseite '+number} style={{filter:grayscale?'grayscale(1)':undefined}}/>
+  return <canvas ref={ref} aria-label={tr("Druckseite ")+number} style={{filter:grayscale?'grayscale(1)':undefined}}/>
 }

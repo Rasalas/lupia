@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useCallback, useRef, useState, type Dispatch } from 'react'
 import type { OcrResults } from '../model/ocr'
 import type { Page, Sources } from '../model/types'
@@ -17,7 +18,7 @@ interface Deps {
   toast: (text: string, note?: boolean) => void
 }
 
-const pagesWord = (n: number) => (n === 1 ? 'Seite' : 'Seiten')
+const pagesWord = (n: number) => (n === 1 ? tr("Seite") : tr("Seiten"))
 
 /**
  * Reads the text of pages, one run at a time, with its own status beside the app's task so that
@@ -38,12 +39,12 @@ export function useRecognition({ sources, ocr, dispatch, toast }: Deps) {
       const stale = () => token !== generation.current
       setBusy(true)
       // Checking a long document for text takes a moment; the status only shows if it does.
-      const checking = auto ? undefined : setTimeout(() => !stale() && setStatus({ label: 'Seiten werden geprüft', progress: null }), 250)
+      const checking = auto ? undefined : setTimeout(() => !stale() && setStatus({ label: tr("Seiten werden geprüft"), progress: null }), 250)
       try {
         const jobs = await planRecognition(pages, sources, ocr).finally(() => clearTimeout(checking))
         if (stale()) return
         if (jobs.length === 0) {
-          if (!auto) toast(pages.length === 1 ? 'Diese Seite hat schon Text oder ist leer.' : 'Die Seiten haben schon Text oder sind leer.', true)
+          if (!auto) toast(pages.length === 1 ? tr("Diese Seite hat schon Text oder ist leer.") : tr("Die Seiten haben schon Text oder sind leer."), true)
           return
         }
         await run(jobs, auto, { dispatch, setStatus, toast, stale })
@@ -76,14 +77,14 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
     const now = performance.now()
     if (fraction > 0 && fraction < 1 && now - last < 120) return
     last = now
-    const label = jobs.length === 1 ? 'Text wird erkannt' : `Text wird erkannt – Seite ${finished + 1} von ${jobs.length}`
+    const label = jobs.length === 1 ? tr("Text wird erkannt") : tr("Text wird erkannt – Seite {0} von {1}", finished + 1, jobs.length)
     setStatus({ label, progress: (finished + fraction) / jobs.length, cancel: cancel })
   }
   const cancel = () => {
     cancelled = true
-    setStatus({ label: 'Wird nach dieser Seite beendet', progress: null })
+    setStatus({ label: tr("Wird nach dieser Seite beendet"), progress: null })
   }
-  setStatus({ label: 'Texterkennung wird vorbereitet', progress: null, cancel })
+  setStatus({ label: tr("Texterkennung wird vorbereitet"), progress: null, cancel })
   try {
     const { recognizePages } = await import('./recognize')
     if (stale() || cancelled) return
@@ -103,20 +104,20 @@ async function run(jobs: Awaited<ReturnType<typeof planRecognition>>, auto: bool
     })
     if (stale()) return
     if (outcome.failed.length) {
-      toast(outcome.failed.length === 1 ? 'Auf einer Seite ist die Texterkennung fehlgeschlagen.' : `Auf ${outcome.failed.length} Seiten ist die Texterkennung fehlgeschlagen.`)
+      toast(outcome.failed.length === 1 ? tr("Auf einer Seite ist die Texterkennung fehlgeschlagen.") : tr("Auf {0} Seiten ist die Texterkennung fehlgeschlagen.", outcome.failed.length))
     }
     // Nobody asked for an automatic run, so only failures are worth a word.
     if (auto) return
     if (outcome.cancelled) {
-      toast(withText ? `Abgebrochen. Text auf ${withText} von ${jobs.length} ${pagesWord(jobs.length)} erkannt.` : 'Abgebrochen.', true)
+      toast(withText ? tr("Abgebrochen. Text auf {0} von {1} {2} erkannt.", withText, jobs.length, pagesWord(jobs.length)) : tr("Abgebrochen."), true)
     } else if (withText) {
-      toast(`Text auf ${withText} ${pagesWord(withText)} erkannt. Er lässt sich nun suchen und kopieren, und das gesicherte PDF ist durchsuchbar.`, true)
-      if (empty) toast(`${empty === 1 ? 'Auf einer Seite' : `Auf ${empty} Seiten`} wurde kein Text gefunden. Liegt eine Seite seitlich, zuerst aufrichten.`, true)
+      toast(tr("Text auf {0} {1} erkannt. Er lässt sich nun suchen und kopieren, und das gesicherte PDF ist durchsuchbar.", withText, pagesWord(withText)), true)
+      if (empty) toast(tr("{0} wurde kein Text gefunden. Liegt eine Seite seitlich, zuerst aufrichten.", empty === 1 ? tr("Auf einer Seite") : tr("Auf {0} Seiten", empty)), true)
     } else if (!outcome.failed.length) {
-      toast('Es wurde kein Text gefunden. Liegt die Seite seitlich, zuerst aufrichten.', true)
+      toast(tr("Es wurde kein Text gefunden. Liegt die Seite seitlich, zuerst aufrichten."), true)
     }
   } catch (e) {
-    console.error('Texterkennung konnte nicht starten', e)
-    if (!auto) toast('Die Texterkennung konnte nicht gestartet werden.')
+    console.error(tr("Texterkennung konnte nicht starten"), e)
+    if (!auto) toast(tr("Die Texterkennung konnte nicht gestartet werden."))
   }
 }

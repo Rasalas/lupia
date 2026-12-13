@@ -6,7 +6,7 @@
 
 PDF Preview läuft im Browser und als Desktop-App für macOS, Windows und Linux. Deine Dateien bleiben auf deinem Gerät.
 
-**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Beta herunterladen](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.2) · [Stabile Version](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
+**[Im Browser öffnen](https://rasalas.github.io/pdf-preview/)** · [Desktop-Beta herunterladen](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.3) · [Stabile Version](https://github.com/Rasalas/pdf-preview/releases/latest) · [Screenshots](#einblicke) · [Demo-Video (MP4)](docs/media/demo.mp4)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/dark.png">
@@ -15,15 +15,18 @@ PDF Preview läuft im Browser und als Desktop-App für macOS, Windows und Linux.
 
 Die Bilder und Beschreibungen zeigen den aktuellen Entwicklungsstand. Die [Web-App](https://rasalas.github.io/pdf-preview/) wird laufend aktualisiert. Die Desktop-Downloads können noch einen älteren Funktionsumfang haben.
 
-## Öffentliche Testversion 0.5.0-beta.2
+## Öffentliche Testversion 0.5.0-beta.3
 
+- **Sprache und Darstellung** lassen sich unabhängig vom System wählen. Die App ist auf Deutsch und Englisch verfügbar und folgt auf Wunsch dem hellen oder dunklen Systemdesign.
 - **Befehl suchen** mit ⌘⇧P oder Strg+Umschalt+P. Suche beispielsweise nach „vergleichen“, öffne eine zweite PDF und wechsle zwischen der Gegenüberstellung und einer Ansicht der Bildunterschiede. Der Vergleich ordnet Seiten anhand ihrer Nummer zu.
 - **Erkannten Text korrigieren** bearbeitet einzelne erkannte Wörter. Die Korrektur lässt sich widerrufen und mit dem durchsuchbaren PDF sichern. Sie ändert keine gedruckten Buchstaben im Bild.
 - **Druckvorschau** mit fortlaufenden Seiten, Rändern, Papierformaten und auswählbaren Mailanhängen. Für die vollständige, unveränderte ZUGFeRD-Rechnung bleibt bei Originalpapier auch in der gesicherten PDF-Kopie die eingebettete XML erhalten.
 - **Testen** mit den [Beispieldaten](Beispieldaten). Rückmeldungen bitte mit Betriebssystem und Dateityp [als Issue](https://github.com/Rasalas/pdf-preview/issues) einreichen. Private Dokumente bitte weglassen.
-- Die Beta prüft auf Wunsch auch auf neuere Testversionen. Die Installation erfolgt manuell. Die Desktop-Pakete sind nicht vom Herausgeber signiert oder von Apple notarisiert. Englisch ist als erste Teilübersetzung für den Start und die allgemeinen Einstellungen verfügbar.
+- Die Beta prüft auf Wunsch auch auf neuere Testversionen. Die Installation erfolgt manuell. Die Desktop-Pakete sind nicht vom Herausgeber signiert oder von Apple notarisiert.
 
 ## Schnellstart
+
+Unter **Einstellungen → Allgemein** wählst du die Sprache und das Erscheinungsbild. Mit „System“ verwendet die App bei deutscher Systemsprache Deutsch, sonst Englisch. Du kannst Deutsch oder Englisch sowie Hell oder Dunkel unabhängig voneinander festlegen. Die Auswahl wird auf diesem Gerät gespeichert. Deine Dokumente und die Druckfarben bleiben unverändert.
 
 Die Einstellungen erreichst du auf der Startseite über das Zahnrad oben rechts und im geöffneten Dokument über das Dreipunktmenü. Die Tastenkombination ist ⌘, auf macOS und Strg+, auf Windows und Linux.
 
@@ -147,7 +150,7 @@ Für EUR-Rechnungen mit eindeutigem Überweisungskonto und positivem Zahlbetrag 
 
 ## Desktop-Apps
 
-[Öffentliche Testversion](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.2)
+[Öffentliche Testversion](https://github.com/Rasalas/pdf-preview/releases/tag/v0.5.0-beta.3)
 
 Für macOS, Windows und Linux gibt es installierbare Apps unter [Releases](https://github.com/Rasalas/pdf-preview/releases/latest). Unter macOS stehen die Befehle auch in der Menüleiste unter „Ablage“, „Darstellung“ und „Werkzeuge“. Die Apps funktionieren offline, öffnen PDFs per Doppelklick oder „Öffnen mit“, sichern über den Systemdialog und drucken über den PDF-Viewer des Systems.
 
@@ -237,7 +240,7 @@ npm run tauri build   # Desktop-App für das aktuelle System bauen
 
 Der Release-Workflow aktiviert signierte Updatepakete, wenn die Repository-Variable `PREVIEW_UPDATE_PUBLIC_KEY` den öffentlichen Tauri-Schlüssel enthält. Der zugehörige private Schlüssel und dessen Passwort gehören in die Actions-Secrets `TAURI_SIGNING_PRIVATE_KEY` und `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Vor dem Veröffentlichen des Entwurfs die Plattformpakete, ihre Signaturen und `latest.json` prüfen. Die Signaturen für den Updater ersetzen keine Signierung der App durch das Betriebssystem.
 
-Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Beta-Tags wie `v0.5.0-beta.2` stellt der Desktop-Workflow die Installationspakete sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen als Vorabversion veröffentlicht. Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
+Die Quelle ist dieses Repository auf GitHub. Jeder Push auf `main` veröffentlicht die App auf [GitHub Pages](https://rasalas.github.io/pdf-preview/). Bei Beta-Tags wie `v0.5.0-beta.3` stellt der Desktop-Workflow die Installationspakete sieben Tage als Build-Artefakte bereit. Nach der Prüfung werden die Pakete mit SHA-256-Prüfsummen als Vorabversion veröffentlicht. Ein Tag wie `v0.1.0` baut die Desktop-Apps für alle drei Systeme und legt sie als Entwurf unter Releases ab.
 
 Auf [git.nrw](https://git.nrw) liegt ein Spiegel, der Änderungen von hier übernimmt und die App per GitLab Pages veröffentlicht (`.gitlab-ci.yml`). Einrichtung dort:
 

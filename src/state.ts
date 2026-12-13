@@ -1,3 +1,4 @@
+import { tr } from './locale'
 import type { DiskVersion } from './model/save'
 import { hasRedactions } from './model/redactions'
 import { sameValue, type FieldValue, type FieldValues } from './model/forms'
@@ -329,7 +330,7 @@ const sourceSize = (state: State, p: Page) => state.sources[p.sourceId].pages[p.
 /** A blank A4 sheet with `pages` laid onto it in that order. */
 function newSheet(state: State, pages: Page[]): { sheet: Source; page: Page } {
   const { size, places } = layoutSheet(pages.map((p) => displayedSize(sourceSize(state, p), p)))
-  const sheet: Source = { id: newId(), name: 'Leere Seite', kind: 'blank', mime: null, bytes: null, pages: [size] }
+  const sheet: Source = { id: newId(), name: tr("Leere Seite"), kind: 'blank', mime: null, bytes: null, pages: [size] }
   const annotations = pages.map((p, i): Annotation => ({ id: newId(), type: 'page', page: p, ...places[i] }))
   return { sheet, page: { id: newId(), sourceId: sheet.id, index: 0, rotation: 0, annotations } }
 }

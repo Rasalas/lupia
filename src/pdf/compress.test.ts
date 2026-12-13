@@ -1,3 +1,4 @@
+import '../testGermanLocale'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef, PDFStream, StandardFonts, type PDFObject } from 'pdf-lib'
 import { describe, expect, it, vi } from 'vitest'
 import type { Page, Rect, Source } from '../model/types'

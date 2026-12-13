@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef } from 'react'
 import { Icon } from './icons'
 
@@ -12,15 +13,15 @@ export function Jbig2Dialog({ onAnswer }: { onAnswer: (save: boolean) => void })
 
   return (
     <dialog ref={dialog} className="dialog jbig2" onClose={() => onAnswer(saving.current)} aria-labelledby="jbig2-title">
-      <h2 id="jbig2-title">Scan vor dem Sichern prüfen</h2>
+      <h2 id="jbig2-title">{tr("Scan vor dem Sichern prüfen")}</h2>
       <p className="jbig2-warning">
-        Dieser Scan wurde mit Mustererkennung komprimiert. Dabei können schon beim Scannen Zeichen vertauscht worden sein, etwa <b>6</b> und <b>8</b>.
+        {tr("Dieser Scan wurde mit Mustererkennung komprimiert. Dabei können schon beim Scannen Zeichen vertauscht worden sein, etwa")} <b>6</b> {tr("und")} <b>8</b>.
       </p>
-      <p>Die Umwandlung übernimmt den Scan genau so. Vergleiche wichtige Zahlen mit dem Papier, bevor du das Original wegwirfst.</p>
+      <p>{tr("Die Umwandlung übernimmt den Scan genau so. Vergleiche wichtige Zahlen mit dem Papier, bevor du das Original wegwirfst.")}</p>
       <div className="dialog-actions">
         <span />
         <button type="button" className="button" onClick={() => dialog.current!.close()}>
-          Abbrechen
+          {tr("Abbrechen")}
         </button>
         <button
           type="button"
@@ -32,7 +33,7 @@ export function Jbig2Dialog({ onAnswer }: { onAnswer: (save: boolean) => void })
           }}
         >
           <Icon name="save" width={15} />
-          Sichern
+          {tr("Sichern")}
         </button>
       </div>
     </dialog>

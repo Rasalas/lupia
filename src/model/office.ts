@@ -1,9 +1,10 @@
+import { tr, language } from '../locale'
 import { strFromU8, unzipSync } from 'fflate'
 import Papa from 'papaparse'
 
 export type Sheet={name:string;text:string}
 export type DocumentView={kind:'document';text:string}|{kind:'sheets';sheets:Sheet[]}|{kind:'archive';entries:{name:string;size:number}[]}
-const limit=()=>{throw new Error('Die Datei ist für die Vorschau zu groß.')}
+const limit=()=>{throw new Error(tr("Die Datei ist für die Vorschau zu groß."))}
 const elements=(parent:Element|Document,tag:string)=>Array.from(parent.getElementsByTagNameNS('*',tag))
 function xml(bytes:Uint8Array) {
   if (!bytes) throw Error()
@@ -27,9 +28,9 @@ export async function inspectDocument(file:File):Promise<DocumentView> {
   const ext=file.name.split('.').at(-1)!.toLowerCase()
   if (ext==='ics'||ext==='vcf') {
     if (file.size>2*1024*1024) limit()
-    const labels:Record<string,string>={SUMMARY:'Termin',DTSTART:'Beginn',DTEND:'Ende',DESCRIPTION:'Beschreibung',
-      LOCATION:'Ort',ORGANIZER:'Organisation',ATTENDEE:'Teilnahme',FN:'Name',EMAIL:'E-Mail',ORG:'Firma',TEL:'Telefon',
-      TITLE:'Position',ADR:'Adresse',URL:'URL',NOTE:'Notiz',BDAY:'Geburtstag'}
+    const labels:Record<string,string>={SUMMARY:tr("Termin"),DTSTART:tr("Beginn"),DTEND:tr("Ende"),DESCRIPTION:tr("Beschreibung"),
+      LOCATION:tr("Ort"),ORGANIZER:tr("Organisation"),ATTENDEE:tr("Teilnahme"),FN:'Name',EMAIL:tr("E-Mail"),ORG:tr("Firma"),TEL:tr("Telefon"),
+      TITLE:tr("Berufsbezeichnung"),ADR:tr("Adresse"),URL:'URL',NOTE:tr("Notiz"),BDAY:tr("Geburtstag")}
     const text=(await file.text()).replace(/\r?\n[ \t]/g,'').split(/\r?\n/).flatMap(line=>{
       const i=line.indexOf(':')
       if (i<0) return []
@@ -40,7 +41,7 @@ export async function inspectDocument(file:File):Promise<DocumentView> {
       if (key.startsWith('DT')) {
         const zone=/;TZID=([^;:]+)/i.exec(line.slice(0,i))?.[1]
         value=value.replace(/^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z)?)?$/,(_,y,m,d,h,min,s,z)=>
-          [d,m,y].join('.')+(h?' '+h+':'+min+(s==='00'?'':':'+s):'')+(z?' UTC':zone?' '+zone:''))
+          (language()==='de' ? [d,m,y].join('.') : [y,m,d].join('-'))+(h?' '+h+':'+min+(s==='00'?'':':'+s):'')+(z?' UTC':zone?' '+zone:''))
       }
       return [labels[key]+'   '+value]
     }).join('\n').trim()
@@ -92,7 +93,7 @@ export async function inspectDocument(file:File):Promise<DocumentView> {
           const value=elements(c,'v')[0]?.textContent??''
           const type=attr(c,'t')
           row[index]=type==='s'?strings[Number(value)]??'':type==='inlineStr'?elements(c,'is')[0]?.textContent??'':
-            type==='b'?(value==='1'?'TRUE':'FALSE'):value|| (elements(c,'f').length?'[kein gespeicherter Wert]':'')
+            type==='b'?(value==='1'?'TRUE':'FALSE'):value|| (elements(c,'f').length?tr("[kein gespeicherter Wert]"):'')
         }
         if(row.length) add(rows,row)
       }

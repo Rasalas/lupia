@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Mic, Square } from 'lucide-react'
 
@@ -39,7 +40,7 @@ export function Narration({player,play,change,busy,recording,setRecording}: Prop
         if (!live.current) return
         setRecording(false)
         player.current?.pause()
-        if (!size || size>16*1024*1024) return setMessage('Keine Aufnahme oder Aufnahme größer als 16 MiB.')
+        if (!size || size>16*1024*1024) return setMessage(tr("Keine Aufnahme oder Aufnahme größer als 16 MiB."))
         const reader=new FileReader()
         reader.onload=()=>{
           if (!live.current) return
@@ -55,15 +56,15 @@ export function Narration({player,play,change,busy,recording,setRecording}: Prop
       play()
     } catch {
       stream?.getTracks().forEach(t=>t.stop())
-      setMessage('Mikrofon nicht verfügbar. Prüfe die Berechtigung.')
+      setMessage(tr("Mikrofon nicht verfügbar. Prüfe die Berechtigung."))
     } finally {setWaiting(false)}
   }
   return <div className="narration">
     <button className="button" disabled={busy||waiting} onClick={()=>{
       if(recording) current.current?.stop()
       else void start()
-    }}>{recording?<><Square size={13}/>Aufnahme stoppen</>:<><Mic size={14}/>Neu einsprechen</>}</button>
-    {audio && !recording && <><audio controls src={audio}/><button className="button" disabled={busy} onClick={()=>{setAudio('');change('')}}>Aufnahme entfernen</button></>}
-    <small role="status">{message || (recording?'Mikrofon aktiv':audio?'Aufnahme ersetzt den Originalton ab Schnittbeginn.':'')}</small>
+    }}>{recording?<><Square size={13}/>{tr("Aufnahme stoppen")}</>:<><Mic size={14}/>{tr("Neu einsprechen")}</>}</button>
+    {audio && !recording && <><audio controls src={audio}/><button className="button" disabled={busy} onClick={()=>{setAudio('');change('')}}>{tr("Aufnahme entfernen")}</button></>}
+    <small role="status">{message || (recording?tr("Mikrofon aktiv"):audio?tr("Aufnahme ersetzt den Originalton ab Schnittbeginn."):'')}</small>
   </div>
 }

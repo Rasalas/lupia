@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import type { PageSize } from '../model/types'
 import { orientPixels, type Orientation } from './exif'
 import { fromRgba, type PngImage } from './png'
@@ -57,15 +58,15 @@ export async function* tiffPages(bytes: Uint8Array): AsyncGenerator<TiffPage> {
   try {
     ifds = pageIfds(utif.decode(buffer))
   } catch {
-    throw new TiffError('Die Datei ist beschädigt.')
+    throw new TiffError(tr("Die Datei ist beschädigt."))
   }
-  if (ifds.length === 0) throw new TiffError('Die Datei enthält keine Seiten.')
+  if (ifds.length === 0) throw new TiffError(tr("Die Datei enthält keine Seiten."))
   for (const [i, ifd] of ifds.entries()) {
     try {
       yield decodePage(utif, buffer, ifd)
     } catch (e) {
       if (e instanceof TiffError) throw e
-      throw new TiffError(ifds.length > 1 ? `Seite ${i + 1} konnte nicht gelesen werden.` : 'Das Bild konnte nicht gelesen werden.')
+      throw new TiffError(ifds.length > 1 ? tr("Seite {0} konnte nicht gelesen werden.", i + 1) : tr("Das Bild konnte nicht gelesen werden."))
     }
   }
 }
@@ -74,8 +75,8 @@ function checkHeader(b: Uint8Array) {
   const little = b[0] === 0x49 && b[1] === 0x49
   const big = b[0] === 0x4d && b[1] === 0x4d
   const magic = little ? b[2] | (b[3] << 8) : (b[2] << 8) | b[3]
-  if (!(little || big) || (magic !== 42 && magic !== 43)) throw new TiffError('Die Datei ist kein gültiges TIFF.')
-  if (magic === 43) throw new TiffError('BigTIFF (Dateien über 4 GB) wird nicht unterstützt.')
+  if (!(little || big) || (magic !== 42 && magic !== 43)) throw new TiffError(tr("Die Datei ist kein gültiges TIFF."))
+  if (magic === 43) throw new TiffError(tr("BigTIFF (Dateien über 4 GB) wird nicht unterstützt."))
 }
 
 /** Skips reduced-resolution copies and masks, which are no pages of their own. */
@@ -85,16 +86,16 @@ export function pageIfds(ifds: Ifd[]): Ifd[] {
 }
 
 function decodePage(utif: Utif, buffer: ArrayBuffer, ifd: Ifd): TiffPage {
-  if (!ifd.t256 || !ifd.t257) throw new TiffError('Die Datei ist beschädigt.')
+  if (!ifd.t256 || !ifd.t257) throw new TiffError(tr("Die Datei ist beschädigt."))
   const compression = tag(ifd, 259) ?? 1
   const photometric = tag(ifd, 262)
-  if (!COMPRESSIONS.includes(compression)) throw new TiffError('Die Kompression dieses TIFFs wird nicht unterstützt.')
-  if (photometric === undefined || !PHOTOMETRICS.includes(photometric)) throw new TiffError('Die Farbdarstellung dieses TIFFs wird nicht unterstützt.')
+  if (!COMPRESSIONS.includes(compression)) throw new TiffError(tr("Die Kompression dieses TIFFs wird nicht unterstützt."))
+  if (photometric === undefined || !PHOTOMETRICS.includes(photometric)) throw new TiffError(tr("Die Farbdarstellung dieses TIFFs wird nicht unterstützt."))
   const raw = Math.ceil(((tag(ifd, 256) ?? 0) * (tag(ifd, 258) ?? 1) * (tag(ifd, 277) ?? 1)) / 8) * (tag(ifd, 257) ?? 0)
-  if (raw > MAX_RAW_BYTES) throw new TiffError('Die Seite ist zu groß für diesen Browser.')
+  if (raw > MAX_RAW_BYTES) throw new TiffError(tr("Die Seite ist zu groß für diesen Browser."))
   utif.decodeImage(buffer, ifd)
   const { width, height } = ifd
-  if (!(width > 0 && height > 0) || !ifd.data) throw new TiffError('Das Bild konnte nicht gelesen werden.')
+  if (!(width > 0 && height > 0) || !ifd.data) throw new TiffError(tr("Das Bild konnte nicht gelesen werden."))
 
   const size = physicalSize(width, height, rational(ifd.t282), rational(ifd.t283), tag(ifd, 296))
   const stored = tag(ifd, 274) ?? 1
@@ -102,7 +103,7 @@ function decodePage(utif: Utif, buffer: ArrayBuffer, ifd: Ifd): TiffPage {
   const lossy = compression === 6 || compression === 7
   const direct = orientation === 1 && !lossy ? directImage(ifd) : null
   if (direct) return { width, height, size, image: direct }
-  if (width * height > MAX_RGBA_PIXELS) throw new TiffError('Die Seite ist zu groß für diesen Browser.')
+  if (width * height > MAX_RGBA_PIXELS) throw new TiffError(tr("Die Seite ist zu groß für diesen Browser."))
   const turned = orientPixels(utif.toRGBA8(ifd), width, height, orientation)
   const image = lossy ? turned : fromRgba(turned.rgba, turned.width, turned.height)
   const swapped = turned.width !== width && size

@@ -17,7 +17,7 @@ for (const path of process.argv.slice(2)) tests.push(readFileSync(path))
 for (const engine of [chromium,webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({locale:'de-DE'})
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async v=>{window.clip=v}}}))
     await page.addInitScript(()=>{
       window.waves=0

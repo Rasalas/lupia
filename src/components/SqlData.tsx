@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Binary, Braces, CalendarDays, Hash, KeyRound, Link2, Shapes, ToggleLeft, Type } from 'lucide-react'
 import type { Column, SqlTable } from '../model/schema'
@@ -18,8 +19,8 @@ function typeIcon(type:string) {
 function details(column:Column) {
   const ref = column.reference
   return {
-    type:column.type || 'Typ unbekannt',
-    constraints:[column.primary && 'Primärschlüssel',column.required && 'NOT NULL'].filter(Boolean).join(' · '),
+    type:column.type || tr("Typ unbekannt"),
+    constraints:[column.primary && tr("Primärschlüssel"),column.required && 'NOT NULL'].filter(Boolean).join(' · '),
     target:ref && [ref.table,ref.column].filter(Boolean).join('.'),
   }
 }
@@ -52,7 +53,7 @@ export default function SqlData({table,tables,select,reveal}:Props) {
         <thead><tr><th scope="col">#</th>{table.columns.map((column,i)=>{
           const Icon = types[i]
           const {type,constraints,target} = details(column)
-          const hint = [type,constraints,target && 'Verweis auf '+target].filter(Boolean).join(' · ')
+          const hint = [type,constraints,target && tr("Verweis auf ")+target].filter(Boolean).join(' · ')
           return <th scope="col" key={i}>
             <button title={hint} aria-label={column.name} aria-description={hint} aria-expanded={active?.column===column}
               onClick={e=>setActive({column,button:e.currentTarget})}>
@@ -65,25 +66,25 @@ export default function SqlData({table,tables,select,reveal}:Props) {
         })}</tr></thead>
         <tbody>{table.rows.slice(start,start+50).map((row,i)=><tr key={i}><th scope="row">{start+i+1}</th>
           {row.map((cell,j)=><td key={j} className={types[j]===Hash ? 'number' : undefined}>
-            {cell===null ? <em>NULL</em> : cell===undefined ? <em title="Im INSERT nicht angegeben">–</em> :
+            {cell===null ? <em>NULL</em> : cell===undefined ? <em title={tr("Im INSERT nicht angegeben")}>–</em> :
               !reveal && sensitive(table.columns[j].name) ? <SecretValue value={cell}/> : cell}
           </td>)}
         </tr>)}</tbody>
       </table>
     </div>
     <footer className="sql-count">{table.rows.length
-      ? (table.rows.length===1000 ? 'Erste 1.000 Zeilen' : table.rows.length===1 ? '1 Zeile' : table.rows.length+' Zeilen')+' aus INSERT'
-      : 'Keine lesbaren INSERT-Zeilen'} · {table.columns.length} {table.columns.length===1 ? 'Spalte' : 'Spalten'}{table.rows.length>50 && <>
-        <button className="tool" aria-label="Vorherige Zeilen" disabled={!start} onClick={()=>setPage(start/50-1)}>‹</button>
+      ? (table.rows.length===1000 ? tr("Erste 1.000 Zeilen") : table.rows.length===1 ? tr("1 Zeile") : table.rows.length+tr(" Zeilen"))+tr(" aus INSERT")
+      : tr("Keine lesbaren INSERT-Zeilen")} · {table.columns.length} {table.columns.length===1 ? tr("Spalte") : tr("Spalten")}{table.rows.length>50 && <>
+        <button className="tool" aria-label={tr("Vorherige Zeilen")} disabled={!start} onClick={()=>setPage(start/50-1)}>‹</button>
         {start+1}–{Math.min(start+50,table.rows.length)}
-        <button className="tool" aria-label="Nächste Zeilen" disabled={start+50>=table.rows.length} onClick={()=>setPage(start/50+1)}>›</button>
+        <button className="tool" aria-label={tr("Nächste Zeilen")} disabled={start+50>=table.rows.length} onClick={()=>setPage(start/50+1)}>›</button>
       </>}</footer>
     <div className="sql-detail" popover="auto" ref={panel} onToggle={e=>{if(e.newState==='closed') setActive(undefined)}}>
       {active && meta && <>
         <strong>{active.column.name}</strong>
         <code>{meta.type}</code>
         {meta.constraints && <span>{meta.constraints}</span>}
-        {target && <div>Verweis auf {tables.some(t=>t.name.toLowerCase()===target.toLowerCase())
+        {target && <div>{tr("Verweis auf")} {tables.some(t=>t.name.toLowerCase()===target.toLowerCase())
           ? <button className="reference-link" onClick={()=>{panel.current?.hidePopover();select(target)}}>{meta.target}</button>
           : meta.target}</div>}
       </>}

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { fileType } from '../model/folder'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
@@ -26,7 +27,7 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
       return doc ? [{...doc, slideFormat:/\.odp$/i.test(file.name)?'odp':'pptx'}] : []
     } catch (e) {
       if (e instanceof ImportError) throw e
-      throw new ImportError('Die Präsentation konnte nicht gelesen werden.')
+      throw new ImportError(tr("Die Präsentation konnte nicht gelesen werden."))
     }
   }
   const byName = fileType(file.name)
@@ -36,11 +37,11 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
   }
   const type = file.type.startsWith('image/') ? file.type : byName
   if (type.startsWith('image/')) return importImage(file, type)
-  if (file.size === 0 && !file.type) throw new ImportError(`„${file.name}“ ist ein Ordner oder leer. Bitte die Dateien darin auswählen.`)
-  throw new ImportError(`„${file.name}“ ist weder ein PDF noch ein Bild.`)
+  if (file.size === 0 && !file.type) throw new ImportError(tr("„{0}“ ist ein Ordner oder leer. Bitte die Dateien darin auswählen.", file.name))
+  throw new ImportError(tr("„{0}“ ist weder ein PDF noch ein Bild.", file.name))
 }
 
-const unreadable = (file: File) => new ImportError(`„${file.name}“ konnte nicht gelesen werden. Die Datei ist vielleicht beschädigt.`)
+const unreadable = (file: File) => new ImportError(tr("„{0}“ konnte nicht gelesen werden. Die Datei ist vielleicht beschädigt.", file.name))
 
 async function importPdf(file: File, options: ImportOptions): Promise<Source | null> {
   const id = newId()
@@ -102,7 +103,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
     const { width, height } = (await doc.getPage(i)).getViewport({ scale: 1 })
     pages.push({ width, height })
   }
-  if (pages.length === 0) throw new ImportError(`„${file.name}“ enthält keine Seiten.`)
+  if (pages.length === 0) throw new ImportError(tr("„{0}“ enthält keine Seiten.", file.name))
   const { readBookmarks } = await import('./bookmarks')
   const bookmarks = await readBookmarks(doc).catch(() => undefined)
   const { detectJbig2 } = await import('./jbig2')
@@ -119,17 +120,17 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, notify }: Im
       const plain = await decryptPdf(bytes, password)
       notify?.(
         password
-          ? `„${file.name}“ ist entsperrt. Für eine geschützte Kopie unter „Sichern“ ein neues Passwort festlegen.`
-          : `„${file.name}“ hat Nutzungsbeschränkungen, etwa gegen Drucken. Gesicherte Kopien enthalten sie nicht mehr.`,
+          ? tr("„{0}“ ist entsperrt. Für eine geschützte Kopie unter „Sichern“ ein neues Passwort festlegen.", file.name)
+          : tr("„{0}“ hat Nutzungsbeschränkungen, etwa gegen Drucken. Gesicherte Kopien enthalten sie nicht mehr.", file.name),
       )
       return plain
     } catch (e) {
       if (e instanceof UnsupportedEncryptionError) {
-        throw new ImportError(`„${file.name}“ ist mit einem Verfahren geschützt, das hier nicht geöffnet werden kann (etwa Zertifikat oder Rechteverwaltung).`)
+        throw new ImportError(tr("„{0}“ ist mit einem Verfahren geschützt, das hier nicht geöffnet werden kann (etwa Zertifikat oder Rechteverwaltung).", file.name))
       }
       if (!(e instanceof PasswordError)) throw unreadable(file)
     }
-    if (!askPassword) throw new ImportError(`„${file.name}“ ist passwortgeschützt.`)
+    if (!askPassword) throw new ImportError(tr("„{0}“ ist passwortgeschützt.", file.name))
     const next = await askPassword({ name: file.name, wrong: password !== '' })
     if (next === null) return null
     password = next
@@ -137,7 +138,7 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, notify }: Im
 }
 
 export function blankSource(size: PageSize): Source {
-  return { id: newId(), name: 'Leere Seite', kind: 'blank', mime: null, bytes: null, pages: [size] }
+  return { id: newId(), name: tr("Leere Seite"), kind: 'blank', mime: null, bytes: null, pages: [size] }
 }
 
 export { A4 } from '../model/pages'

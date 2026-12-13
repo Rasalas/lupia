@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Captions, Settings2 } from 'lucide-react'
 import { webVtt } from '../model/subtitles'
@@ -6,7 +7,7 @@ import { webVtt } from '../model/subtitles'
 interface AudioTrack { label: string; language: string; enabled: boolean }
 type Media = HTMLMediaElement & { audioTracks?: ArrayLike<AudioTrack> & EventTarget }
 const speeds = [.5,.75,1,1.25,1.5,2]
-const speedLabel = (rate:number) => rate.toLocaleString('de-DE') + '×'
+const speedLabel = (rate:number) => rate.toLocaleString(language()) + '×'
 
 export function PlaybackSettings({player,video}:{player:RefObject<HTMLMediaElement|null>;video:boolean}) {
   const [speed,setSpeed] = useState(1)
@@ -49,7 +50,7 @@ export function PlaybackSettings({player,video}:{player:RefObject<HTMLMediaEleme
   const load = async (file:File) => {
     const id = ++pending.current
     setError('')
-    if (file.size>5*1024*1024) return setError('Untertitel dürfen höchstens 5 MB groß sein.')
+    if (file.size>5*1024*1024) return setError(tr("Untertitel dürfen höchstens 5 MB groß sein."))
     try {
       const vtt = webVtt(await file.text())
       const el = player.current
@@ -62,7 +63,7 @@ export function PlaybackSettings({player,video}:{player:RefObject<HTMLMediaEleme
       const reject = () => {
         URL.revokeObjectURL(track.src)
         track.remove()
-        if (id===pending.current) setError('Keine lesbaren Untertitel in dieser Datei.')
+        if (id===pending.current) setError(tr("Keine lesbaren Untertitel in dieser Datei."))
       }
       track.onerror = reject
       track.onload = () => {
@@ -71,13 +72,13 @@ export function PlaybackSettings({player,video}:{player:RefObject<HTMLMediaEleme
       }
       el.appendChild(track)
       track.track.mode = 'hidden'
-    } catch { if(id===pending.current) setError('Wähle eine SRT- oder VTT-Datei mit Zeitangaben.') }
+    } catch { if(id===pending.current) setError(tr("Wähle eine SRT- oder VTT-Datei mit Zeitangaben.")) }
   }
 
   return <>
-    <button className="tool playback-options" title="Wiedergabeeinstellungen" aria-label="Wiedergabeeinstellungen"
+    <button className="tool playback-options" title={tr("Wiedergabeeinstellungen")} aria-label={tr("Wiedergabeeinstellungen")}
       ref={anchor} popoverTarget="playback-settings"><Settings2 size={16}/>{speed!==1 && speedLabel(speed)}</button>
-    <div className="playback-settings" id="playback-settings" popover="auto" role="group" aria-label="Wiedergabeoptionen"
+    <div className="playback-settings" id="playback-settings" popover="auto" role="group" aria-label={tr("Wiedergabeoptionen")}
       onToggle={e=>{
         const el = e.currentTarget
         if (!el.matches(':popover-open')) return
@@ -85,25 +86,25 @@ export function PlaybackSettings({player,video}:{player:RefObject<HTMLMediaEleme
         el.style.left = Math.max(8,bounds.right-el.offsetWidth)+'px'
         el.style.bottom = Math.max(8,innerHeight-bounds.top+6)+'px'
       }}>
-      <strong>Geschwindigkeit</strong>
+      <strong>{tr("Geschwindigkeit")}</strong>
       <div>{speeds.map(rate=><button key={rate} aria-pressed={rate===speed}
         onClick={()=>{player.current!.playbackRate=rate}}>{speedLabel(rate)}</button>)}</div>
-      {audio.length>1 && <label>Tonspur
-        <select aria-label="Tonspur" value={audio.findIndex(t=>t.enabled)} onChange={e=>{
+      {audio.length>1 && <label>{tr("Tonspur")}
+        <select aria-label={tr("Tonspur")} value={audio.findIndex(t=>t.enabled)} onChange={e=>{
           const selected = audio[Number(e.target.value)]
           selected.enabled=true
           for (const t of audio) if(t!==selected) t.enabled=false
           setAudio([...audio])
-        }}>{audio.map((t,i)=><option value={i} key={i}>{t.label || t.language || 'Spur '+(i+1)}</option>)}</select>
+        }}>{audio.map((t,i)=><option value={i} key={i}>{t.label || t.language || tr("Spur ")+(i+1)}</option>)}</select>
       </label>}
       {video && <>
-        {!!subtitles.length && <label>Untertitel
-          <select aria-label="Untertitel" value={subtitles.findIndex(t=>t.mode==='showing')} onChange={e=>choose(subtitles[Number(e.target.value)])}>
-            <option value="-1">Aus</option>
-            {subtitles.map((t,i)=><option value={i} key={i}>{t.label || t.language || 'Spur '+(i+1)}</option>)}
+        {!!subtitles.length && <label>{tr("Untertitel")}
+          <select aria-label={tr("Untertitel")} value={subtitles.findIndex(t=>t.mode==='showing')} onChange={e=>choose(subtitles[Number(e.target.value)])}>
+            <option value="-1">{tr("Aus")}</option>
+            {subtitles.map((t,i)=><option value={i} key={i}>{t.label || t.language || tr("Spur ")+(i+1)}</option>)}
           </select>
         </label>}
-        <button className="button" onClick={()=>picker.current?.click()}><Captions size={16}/>Untertitel laden …</button>
+        <button className="button" onClick={()=>picker.current?.click()}><Captions size={16}/>{tr("Untertitel laden …")}</button>
         <input hidden ref={picker} type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" onChange={e=>{
           const file = e.currentTarget.files?.[0]
           if(file) void load(file)

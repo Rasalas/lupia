@@ -12,7 +12,7 @@ const file={name:'Zitate.pdf',mimeType:'application/pdf',buffer:Buffer.from(awai
 for (const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
-    const page=await browser.newPage({viewport:{width:1250,height:840}})
+    const page=await browser.newPage({locale:'de-DE',viewport:{width:1250,height:840}})
     page.setDefaultTimeout(10000)
     await page.route('http://localhost/**',route=>route.fulfill({path:resolve('dist',new URL(route.request().url()).pathname.slice(1)||'index.html')}))
     await page.goto('http://localhost/')

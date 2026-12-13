@@ -65,7 +65,7 @@ async function assertNoAttachment(bytes) {
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+    const page = await browser.newPage({locale:'de-DE', viewport: { width: 1280, height: 840 } })
     await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copied=text}}}))
     const errors = []
     page.on('pageerror', (error) => errors.push(error))

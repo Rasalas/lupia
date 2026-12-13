@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { lazy, Suspense, useEffect, useRef, useMemo, useState } from 'react'
 import { codeLanguages } from '../model/folder'
 import SqlData from './SqlData'
@@ -51,21 +52,21 @@ export default function SourcePreview({ file, text }: { file: File; text: string
   }
   const tab = (id: string, label: string) => <button key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>
   const large = code.length > (json ? 1024 : 256) * 1024
-  return <section className="source-preview" aria-label="Dateivorschau">
-    {(html || json || guarded || tables.length > 0) && <div className="source-tabs" role="group" aria-label="Darstellung">
-      {html && tab('html', 'Vorschau')}
-      {json && text.length <= 1024 * 1024 && tab('pretty','Formatiert')}
-      {graph && tab('graph', 'Beziehungen')}
-      {(html || json || sql) && tab('source', 'Quelltext')}
-      {guarded && <button className="reveal-values" onClick={() => setReveal(!reveal)}>{reveal ? 'Werte verbergen' : 'Verborgene Werte zeigen'}</button>}
+  return <section className="source-preview" aria-label={tr("Dateivorschau")}>
+    {(html || json || guarded || tables.length > 0) && <div className="source-tabs" role="group" aria-label={tr("Darstellung")}>
+      {html && tab('html', tr("Vorschau"))}
+      {json && text.length <= 1024 * 1024 && tab('pretty',tr("Formatiert"))}
+      {graph && tab('graph', tr("Beziehungen"))}
+      {(html || json || sql) && tab('source', tr("Quelltext"))}
+      {guarded && <button className="reveal-values" onClick={() => setReveal(!reveal)}>{reveal ? tr("Werte verbergen") : tr("Verborgene Werte zeigen")}</button>}
       {tables.length > 0 && <div className="table-tabs" ref={tabs} onWheel={e => {
         if (Math.abs(e.deltaY)>Math.abs(e.deltaX)) e.currentTarget.scrollLeft += e.deltaY
       }}>{tables.map((table, i) => tab(String(i), table.name))}</div>}
     </div>}
-    {file.size > limit * 1024 * 1024 && <p role="status">Die Vorschau berücksichtigt nur die ersten {limit} MiB.</p>}
-    {mode === 'loading' && <p role="status">Tabellen und Beziehungen werden gelesen …</p>}
-    {mode === 'html' && needsScript && <p role="status">Diese Seite benötigt vermutlich JavaScript. Die lokale Vorschau führt keine Skripte aus. <button className="button" onClick={() => setMode('source')}>HTML ansehen</button></p>}
-    <Suspense fallback={<p className="preview-message">Wird formatiert …</p>}>
+    {file.size > limit * 1024 * 1024 && <p role="status">{tr("Die Vorschau berücksichtigt nur die ersten")} {limit} MiB.</p>}
+    {mode === 'loading' && <p role="status">{tr("Tabellen und Beziehungen werden gelesen …")}</p>}
+    {mode === 'html' && needsScript && <p role="status">{tr("Diese Seite benötigt vermutlich JavaScript. Die lokale Vorschau führt keine Skripte aus.")} <button className="button" onClick={() => setMode('source')}>{tr("HTML ansehen")}</button></p>}
+    <Suspense fallback={<p className="preview-message">{tr("Wird formatiert …")}</p>}>
       {mode === 'loading' ? null : mode === 'html' ? <HtmlPreview text={text} /> :
         mode === 'graph' ? <SchemaPreview tables={tables} select={select} /> :
         current ? <SqlData key={mode} table={current} tables={tables} select={select} reveal={reveal}/> : <div className="source-code" tabIndex={0}>
@@ -95,11 +96,11 @@ function PagedCode({ text, language, secrets }: CodeProps) {
   const [page,setPage] = useState(0)
   const index = Math.min(sections.length-2,page)
   return <>
-    <div className="code-pages">Abschnitt
-      <select aria-label="Quelltextabschnitt" value={index} onChange={e=>{setPage(Number(e.target.value)); e.currentTarget.parentElement!.parentElement!.scrollTop=0}}>
-        {sections.slice(1).map((_,i)=><option key={i} value={i}>{i+1} von {sections.length-1}</option>)}
+    <div className="code-pages">{tr("Abschnitt")}
+      <select aria-label={tr("Quelltextabschnitt")} value={index} onChange={e=>{setPage(Number(e.target.value)); e.currentTarget.parentElement!.parentElement!.scrollTop=0}}>
+        {sections.slice(1).map((_,i)=><option key={i} value={i}>{i+1} {tr("von")} {sections.length-1}</option>)}
       </select>
-      <span>Gedruckt wird der angezeigte Abschnitt.</span>
+      <span>{tr("Gedruckt wird der angezeigte Abschnitt.")}</span>
     </div>
     <Code key={index} language={language} secrets={secrets} text={text.slice(sections[index],sections[index+1])}/>
   </>

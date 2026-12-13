@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { strFromU8, unzipSync } from 'fflate'
 import pdfMake from 'pdfmake/build/pdfmake'
 import fonts from 'pdfmake/build/vfs_fonts'
@@ -26,16 +27,16 @@ function relationPath(base:string,path:string) {
 // Static slide import. Resolve only in-archive relationships, never external URLs,
 // scripts, actions, macros or embedded executable objects.
 export async function slidesPdf(file: File) {
-  if (file.size>96*1024*1024) throw new ImportError('Die Präsentation ist größer als 96 MiB.')
+  if (file.size>96*1024*1024) throw new ImportError(tr("Die Präsentation ist größer als 96 MiB."))
   let budget=180*1024*1024
   const files=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:({name,originalSize})=>{
     if (!/\.(?:xml|rels|png|jpe?g)$/i.test(name)) return false
-    if (originalSize>32*1024*1024 || (budget-=originalSize)<0) throw new ImportError('Die entpackten Folien sind zu groß.')
+    if (originalSize>32*1024*1024 || (budget-=originalSize)<0) throw new ImportError(tr("Die entpackten Folien sind zu groß."))
     return true
   }})
   const xml=(name:string)=>{
     const text=files[name] ? strFromU8(files[name]) : '<empty/>'
-    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new ImportError('Nicht unterstütztes Folien-XML.')
+    if (/<!DOCTYPE|<!ENTITY/i.test(text)) throw new ImportError(tr("Nicht unterstütztes Folien-XML."))
     return new DOMParser().parseFromString(text,'application/xml')
   }
   const rels=(path:string)=>{
@@ -62,7 +63,7 @@ export async function slidesPdf(file: File) {
       const path=order.get(item.getAttribute('r:id') || '') || ''
       return {path,slide:xml(path).documentElement}
     })
-  if (!pages.length || pages.length>400 || !(width>0 && width<10000 && height>0 && height<10000)) throw new ImportError('Die Vorschau benötigt 1 bis 400 lesbare Folien.')
+  if (!pages.length || pages.length>400 || !(width>0 && width<10000 && height>0 && height<10000)) throw new ImportError(tr("Die Vorschau benötigt 1 bis 400 lesbare Folien."))
   const content: Content[]=[]
   const images: Record<string,string>={}
   for (const [i,{slide,path}] of pages.entries()) {

@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import { PDFArray, PDFBool, PDFDict, PDFName, PDFNull, PDFNumber, PDFRawStream, PDFRef, PDFStream, decodePDFRawStream, type PDFDocument, type PDFObject, type PDFPage } from 'pdf-lib'
 import type { PageSize } from '../model/types'
 import { browserCodec, type Codec } from './codec'
@@ -329,7 +330,7 @@ export async function compressImages(
         stats.saved += saved
       }
     } catch (e) {
-      console.warn('Bild nicht verkleinert', e)
+      console.warn(tr("Bild nicht verkleinert"), e)
     }
     onStep?.(i + 1, jobs.length)
   }
@@ -345,13 +346,13 @@ export function formatSize(bytes: number): string {
   const mb = bytes >= 1e6
   const value = mb ? bytes / 1e6 : bytes >= 1e3 ? bytes / 1e3 : bytes
   const unit = mb ? 'MB' : bytes >= 1e3 ? 'KB' : 'Byte'
-  return `${value.toLocaleString('de-DE', { minimumFractionDigits: mb ? 1 : 0, maximumFractionDigits: mb ? 1 : 0 })} ${unit}`
+  return `${value.toLocaleString(language(), { minimumFractionDigits: mb ? 1 : 0, maximumFractionDigits: mb ? 1 : 0 })} ${unit}`
 }
 
 /** What to tell the user about the saved file, including the case where nothing got smaller. */
 export function savingsMessage(size: number, { images, saved }: CompressStats): string {
   const before = size + saved
-  if (saved >= 1000 && saved >= before * 0.02) return `Gesichert: ${formatSize(size)} statt ${formatSize(before)}`
-  if (images === 0) return `Gesichert: ${formatSize(size)}. Das Dokument enthält keine Bilder, die sich verkleinern ließen.`
-  return `Gesichert: ${formatSize(size)}. Die Bilder ließen sich nicht weiter verkleinern.`
+  if (saved >= 1000 && saved >= before * 0.02) return tr("Gesichert: {0} statt {1}", formatSize(size), formatSize(before))
+  if (images === 0) return tr("Gesichert: {0}. Das Dokument enthält keine Bilder, die sich verkleinern ließen.", formatSize(size))
+  return tr("Gesichert: {0}. Die Bilder ließen sich nicht weiter verkleinern.", formatSize(size))
 }

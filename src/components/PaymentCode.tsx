@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CodeTarget } from './CodeTarget'
@@ -26,8 +27,8 @@ export function PaymentCode({data}:{data:Invoice}) {
   if (!payment) {
     if (data.type!=='380' || data.currency!=='EUR' || !(Number(data.due)>0)) return null
     return <p className="payment-hint">{!data.iban
-      ? 'Kein Zahlungs-QR-Code verfügbar. Die Rechnung enthält keine eindeutige IBAN für eine Überweisung.'
-      : 'Kein Zahlungs-QR-Code verfügbar. Die Angaben für eine SEPA-Überweisung sind unvollständig oder nicht eindeutig.'}</p>
+      ? tr("Kein Zahlungs-QR-Code verfügbar. Die Rechnung enthält keine eindeutige IBAN für eine Überweisung.")
+      : tr("Kein Zahlungs-QR-Code verfügbar. Die Angaben für eine SEPA-Überweisung sind unvollständig oder nicht eindeutig.")}</p>
   }
   if (!image || image.payment!==payment) return null
   const showDetails = () => {
@@ -45,43 +46,43 @@ export function PaymentCode({data}:{data:Invoice}) {
     } catch { setStatus('failed') }
   }
   const account = payment.iban.replace(/(.{4})(?=.)/g,'$1 ')
-  const amount = payment.amount.replace('.',',')
+  const amount = language()==='de' ? payment.amount.replace('.',',') : payment.amount
   const fields = [
-    ['Empfänger',payment.payee],
+    [tr("Empfänger"),payment.payee],
     ['IBAN',payment.iban,account],
     ['BIC',payment.bic],
-    ['Betrag',amount,amount+' EUR'],
-    [payment.structured ? 'Zahlungsreferenz' : 'Verwendungszweck',payment.reference],
+    [tr("Betrag"),amount,amount+' EUR'],
+    [payment.structured ? tr("Zahlungsreferenz") : tr("Verwendungszweck"),payment.reference],
   ]
-  return <section className="payment-code" aria-label="SEPA-Überweisung">
+  return <section className="payment-code" aria-label={tr("SEPA-Überweisung")}>
     <span className="payment-target">
-      <img alt="SEPA-QR-Code" src={image.src} width={176} height={176}
+      <img alt={tr("SEPA-QR-Code")} src={image.src} width={176} height={176}
         onLoad={({currentTarget:img})=>img.parentElement?.style.setProperty('--code-inset',100*margin*scale/img.naturalWidth+'%')}/>
-      <CodeTarget hint={JSON.stringify(['payment',data.number,payment.bytes])} aria-haspopup="dialog" aria-label="Zahlungsdaten anzeigen und kopieren"
-        title="QR-Code vergrößern und Zahlungsdaten anzeigen" onClick={showDetails}/>
+      <CodeTarget hint={JSON.stringify(['payment',data.number,payment.bytes])} aria-haspopup="dialog" aria-label={tr("Zahlungsdaten anzeigen und kopieren")}
+        title={tr("QR-Code vergrößern und Zahlungsdaten anzeigen")} onClick={showDetails}/>
     </span>
     <div>
-      <strong>Mit der Banking-App scannen</strong>
+      <strong>{tr("Mit der Banking-App scannen")}</strong>
       <p>{payment.payee}</p>
       <p>{account}</p>
       {payment.bic && <p>BIC {payment.bic}</p>}
       <p>{amount} EUR · {payment.reference}</p>
-      <small>Vor der Freigabe Empfänger, IBAN und Betrag mit der Rechnung abgleichen.</small>
+      <small>{tr("Vor der Freigabe Empfänger, IBAN und Betrag mit der Rechnung abgleichen.")}</small>
     </div>
-    {createPortal(<dialog className="dialog payment-dialog" ref={dialog} aria-label="Zahlungsdaten" onClose={e=>e.stopPropagation()}>
-      <header><h2>Zahlungsdaten</h2><button className="tool" aria-label="Zahlungsdaten schließen" onClick={()=>dialog.current?.close()}><X size={17}/></button></header>
+    {createPortal(<dialog className="dialog payment-dialog" ref={dialog} aria-label={tr("Zahlungsdaten")} onClose={e=>e.stopPropagation()}>
+      <header><h2>{tr("Zahlungsdaten")}</h2><button className="tool" aria-label={tr("Zahlungsdaten schließen")} onClick={()=>dialog.current?.close()}><X size={17}/></button></header>
       <div>
-        <img alt="SEPA-QR-Code zum Scannen" src={image.src} width={256} height={256}/>
+        <img alt={tr("SEPA-QR-Code zum Scannen")} src={image.src} width={256} height={256}/>
         <dl>{fields.map(([label,value,display])=>value && <div key={label}>
           <dt>{label}</dt><dd>{display || value}</dd>
-          <CopyValue label={label+' kopieren'} value={value}/>
+          <CopyValue label={tr("{0} kopieren", label)} value={value}/>
         </div>)}</dl>
       </div>
-      <p>Aus der Rechnungs-XML übernommen. Bitte vor der Freigabe in der Banking-App mit der Rechnung abgleichen.</p>
+      <p>{tr("Aus der Rechnungs-XML übernommen. Bitte vor der Freigabe in der Banking-App mit der Rechnung abgleichen.")}</p>
       {payment.payto && handler && <footer>
-        {status==='failed' ? <span role="alert">Übergabe fehlgeschlagen. Bitte scanne den Code oder kopiere die Felder einzeln.</span> :
+        {status==='failed' ? <span role="alert">{tr("Übergabe fehlgeschlagen. Bitte scanne den Code oder kopiere die Felder einzeln.")}</span> :
           <button className="button is-primary" disabled={status==='opening'} onClick={open}
-            title="Zahlungsdaten an diese App übergeben"><ExternalLink size={16}/>In „{handler[1]}“ öffnen</button>}
+            title={tr("Zahlungsdaten an diese App übergeben")}><ExternalLink size={16}/>{tr("In „")}{handler[1]}{tr("“ öffnen")}</button>}
       </footer>}
     </dialog>,document.body)}
   </section>

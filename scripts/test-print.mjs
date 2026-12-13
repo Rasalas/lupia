@@ -9,7 +9,7 @@ const files=readdirSync('Beispieldaten')
 for(const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
-    const page=await browser.newPage({viewport:{width:1250,height:855},colorScheme:'dark'})
+    const page=await browser.newPage({locale:'de-DE',viewport:{width:1250,height:855},colorScheme:'dark'})
     page.setDefaultTimeout(12000)
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
@@ -18,6 +18,7 @@ for(const engine of [chromium,webkit]) {
       Object.defineProperty(navigator,'platform',{value:'MacIntel'})
       window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(name,bytes,config)=>{
         switch(name) {
+          case 'set_interface':window.interfaceOptions=bytes;return
           case 'quick_preview':return false
           case 'recent_items':case 'take_opened_files':return []
           case 'plugin:event|listen':return 1
@@ -43,6 +44,7 @@ for(const engine of [chromium,webkit]) {
       await page.locator(selector).first().waitFor()
       await page.keyboard.press('Meta+p')
       await modal.locator('canvas:visible').first().waitFor()
+      assert.deepEqual(await page.evaluate(()=>window.interfaceOptions),{german:true,theme:'system'})
       await modal.getByRole('combobox',{name:'Drucker',exact:true}).waitFor()
     }
     const shot=async label=>{if(process.env.PREVIEW_SHOTS) {

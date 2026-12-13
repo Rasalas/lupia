@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, Barcode, Globe, QrCode } from 'lucide-react'
 import { isDesktop, openExternal } from '../desktop'
@@ -53,7 +54,7 @@ export function CodePopover({ anchor, label, value, close }: Props) {
   const url = webAddress(value)
   const address = url && /^(https?:\/\/)([^/?#]+)([\s\S]*)$/i.exec(value)
   const Icon = url ? Globe : /QR/i.test(label) ? QrCode : Barcode
-  const open = <>Öffnen<ArrowUpRight size={14} strokeWidth={2.2}/></>
+  const open = <>{tr("Öffnen")}<ArrowUpRight size={14} strokeWidth={2.2}/></>
   return <div className="value-popover" role="group" tabIndex={-1} aria-label={label} ref={panel}
     onPointerDown={e=>e.stopPropagation()}>
     <Icon className="code-kind" size={17} aria-hidden="true"/>
@@ -66,6 +67,6 @@ export function CodePopover({ anchor, label, value, close }: Props) {
         ? <button className="code-open" onClick={()=>void openExternal(url).catch(()=>setFailed(true))}>{open}</button>
         : <a className="code-open" href={url} rel="noopener noreferrer" target="_blank">{open}</a>)}
     </footer>
-    {failed && <span role="alert">Link konnte nicht geöffnet werden.</span>}
+    {failed && <span role="alert">{tr("Link konnte nicht geöffnet werden.")}</span>}
   </div>
 }

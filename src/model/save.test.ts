@@ -1,3 +1,4 @@
+import '../testGermanLocale'
 import { describe, expect, it } from 'vitest'
 import { initialState, pagesOf, reducer } from '../state'
 import { directFormat, diskMatches, originalFormat, saveName } from './save'

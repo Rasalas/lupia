@@ -1,3 +1,4 @@
+import { translateLabel, tr, language } from '../locale'
 import { useNoteKey } from './useNoteKey'
 import { useReaderMarks } from './useReaderMarks'
 import { PaymentCode } from './PaymentCode'
@@ -10,18 +11,23 @@ function decimal(value: string) {
   const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(value)
   if (!match || value.length > 50) return value
   const [, sign, whole, fraction] = match
-  return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (fraction ? ',' + fraction : '')
+  const de = language() === 'de'
+  return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, de ? '.' : ',') + (fraction ? (de ? ',' : '.') + fraction : '')
 }
 
-const units: Record<string, string> = { H87: 'Stück', C62: 'Stück', HUR: 'Std.', KGM: 'kg', LTR: 'l', DAY: 'Tage', MTR: 'm', MTK: 'm²' }
+function invoiceDate(date: string) {
+  return language() === 'en' ? date.replace(/^(\d{2})\.(\d{2})\.(\d{4})$/, '$3-$2-$1') : date
+}
+
+const units: Record<string, string> = { H87: "Stück", C62: "Stück", HUR: "Std.", KGM: 'kg', LTR: 'l', DAY: "Tage", MTR: 'm', MTK: 'm²' }
 const amount = (value: string, currency: string) => value && [decimal(value), currency].filter(Boolean).join(' ')
-const title = (data: Invoice) => data.type === '381' ? 'Gutschrift' : data.type === '384' ? 'Rechnungskorrektur' : 'Rechnung'
+const title = (data: Invoice) => data.type === '381' ? tr("Gutschrift") : data.type === '384' ? tr("Rechnungskorrektur") : tr("Rechnung")
 
 export function InvoiceBar({ file, open, onToggle }: { file: InvoiceFile; open: boolean; onToggle: () => void }) {
   if (file.kind !== 'invoice') return (
     <div className="invoice-bar" role="status">
       <Icon name="info" width={16} />
-      {file.kind === 'ambiguous' ? 'Mehrere Rechnungsdateien gefunden. Die Zuordnung ist unklar.' : 'Die eingebettete Rechnungs-XML konnte nicht gelesen werden.'}
+      {file.kind === 'ambiguous' ? tr("Mehrere Rechnungsdateien gefunden. Die Zuordnung ist unklar.") : tr("Die eingebettete Rechnungs-XML konnte nicht gelesen werden.")}
     </div>
   )
   const { data } = file
@@ -30,7 +36,7 @@ export function InvoiceBar({ file, open, onToggle }: { file: InvoiceFile; open: 
       <Icon name="invoice" width={17} />
       <strong>{data.profile === 'XRechnung' ? 'XRechnung' : data.syntax ?? 'ZUGFeRD'}</strong>
       <span>{[data.seller, data.number, amount(data.gross, data.currency)].filter(Boolean).join(' · ')}</span>
-      <button className="button" aria-expanded={open} onClick={onToggle}>{open ? 'Daten ausblenden' : 'Rechnungsdaten'}</button>
+      <button className="button" aria-expanded={open} onClick={onToggle}>{open ? tr("Daten ausblenden") : tr("Rechnungsdaten")}</button>
     </div>
   )
 }
@@ -53,37 +59,37 @@ export function InvoicePanel({ file, compact, standalone, onClose, onDownload }:
   )
   const content = <>
     <header>
-      <strong>Rechnungsdaten</strong>
-      <button className="tool" aria-label="Rechnungsdaten schließen" onClick={onClose}><Icon name="close" /></button>
+      <strong>{tr("Rechnungsdaten")}</strong>
+      <button className="tool" aria-label={tr("Rechnungsdaten schließen")} onClick={onClose}><Icon name="close" /></button>
     </header>
     <div className="invoice-body">
       <div className="invoice-profile" title={data.guideline}>{data.syntax ?? (standalone ? 'CII' : 'ZUGFeRD / Factur-X')} {data.profile && ' · ' + data.profile}</div>
       <h2>{title(data)} {data.number}</h2>
-      {fields([['Ausgestellt', data.issued], ['Von', data.seller], ['An', data.buyer], ['Käuferreferenz', data.buyerReference]])}
+      {fields([[tr("Ausgestellt"), invoiceDate(data.issued)], [tr("Von"), data.seller], [tr("An"), data.buyer], [tr("Käuferreferenz"), data.buyerReference]])}
       {data.lines.length > 0 && (
         <details>
-          <summary>{data.lines.length} {data.lines.length === 1 ? 'Position' : 'Positionen'}</summary>
+          <summary>{data.lines.length} {data.lines.length === 1 ? tr("Position") : tr("Positionen")}</summary>
           <ol>{data.lines.map((line, i) => <li key={i}>
-            <strong>{line.name || 'Position ' + (i + 1)}</strong>
-            <div><span>{decimal(line.quantity.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''))} {Object.hasOwn(units, line.unit) ? units[line.unit] : line.unit}</span>
+            <strong>{line.name || tr("Position ") + (i + 1)}</strong>
+            <div><span>{decimal(line.quantity.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''))} {Object.hasOwn(units, line.unit) ? translateLabel(units[line.unit]) : line.unit}</span>
               <span>{money(line.total)}</span></div>
           </li>)}</ol>
         </details>
       )}
-      {fields([['Netto', money(data.net)], ['Steuer', money(data.tax)], ['Brutto', money(data.gross)]])}
-      {data.due && <div className="invoice-due">Zu zahlen<strong>{money(data.due)}</strong></div>}
-      {fields([['Fällig am', data.dueDate], ['Verwendungszweck', data.paymentReference], ['IBAN', data.iban]])}
+      {fields([[tr("Netto"), money(data.net)], [tr("Steuer"), money(data.tax)], [tr("Brutto"), money(data.gross)]])}
+      {data.due && <div className="invoice-due">{tr("Zu zahlen")}<strong>{money(data.due)}</strong></div>}
+      {fields([[tr("Fällig am"), invoiceDate(data.dueDate)], [tr("Verwendungszweck"), data.paymentReference], ['IBAN', data.iban]])}
       {!standalone && <PaymentCode data={data}/>}
-      <p>Angaben aus der Original-XML. {!standalone && 'Bitte mit der sichtbaren Rechnung vergleichen.'} Die App prüft weder die Übereinstimmung noch die Normkonformität.</p>
+      <p>{tr("Angaben aus der Original-XML.")} {!standalone && tr("Bitte mit der sichtbaren Rechnung vergleichen.")} {tr("Die App prüft weder die Übereinstimmung noch die Normkonformität.")}</p>
     </div>
     <footer>
       <span title={filename}>{filename}</span>
-      <button className="button" onClick={onDownload}><Icon name="save" width={15} />XML sichern</button>
+      <button className="button" onClick={onDownload}><Icon name="save" width={15} />{tr("XML sichern")}</button>
     </footer>
   </>
   return compact
-    ? <dialog className="invoice-panel" aria-label="Rechnungsdaten" ref={dialog} onClose={onClose}>{content}</dialog>
-    : <aside className="invoice-panel" aria-label="Rechnungsdaten">{content}</aside>
+    ? <dialog className="invoice-panel" aria-label={tr("Rechnungsdaten")} ref={dialog} onClose={onClose}>{content}</dialog>
+    : <aside className="invoice-panel" aria-label={tr("Rechnungsdaten")}>{content}</aside>
 }
 
 export function InvoicePreview({data,children,remember}:{data?:Invoice; children:ReactNode; remember:boolean}) {
@@ -99,34 +105,34 @@ function InvoiceReader({data,children,remember}:{data:Invoice;children:ReactNode
   const notes = useReaderMarks({article,scroll,content:data.number,storageKey,disabled:raw})
   const money = (s:string) => amount(s,data.currency)
   const field = (label:string,value:string) => value && <p><span>{label}</span> <strong>{value}</strong></p>
-  return <section className="source-preview" aria-label="E-Rechnung">
-    <div className="source-tabs" role="group" aria-label="Darstellung">
-      <button aria-pressed={!raw} onClick={()=>setRaw(false)}>Rechnung</button>
-      <button aria-pressed={raw} onClick={()=>setRaw(true)}>XML-Quelltext</button>
+  return <section className="source-preview" aria-label={tr("E-Rechnung")}>
+    <div className="source-tabs" role="group" aria-label={tr("Darstellung")}>
+      <button aria-pressed={!raw} onClick={()=>setRaw(false)}>{tr("Rechnung")}</button>
+      <button aria-pressed={raw} onClick={()=>setRaw(true)}>{tr("XML-Quelltext")}</button>
       {notes.button}
     </div>
     {raw ? children : <div className="reading-area"><section ref={scroll} className="text-preview invoice-preview" tabIndex={0}>
       <article className="invoice-paper" ref={article} onClickCapture={notes.click}>
-        <p className="invoice-kind">{['E-Rechnung','XML',data.syntax || 'CII',data.profile].filter(Boolean).join(' · ')}</p>
+        <p className="invoice-kind">{[tr("E-Rechnung"),'XML',data.syntax || 'CII',data.profile].filter(Boolean).join(' · ')}</p>
         <h1>{title(data)} {data.number}</h1>
-        <div className="invoice-parties">{field('Von',data.seller)}{field('An',data.buyer)}</div>
-        {field('Ausgestellt am',data.issued)}
-        {field('Käuferreferenz',data.buyerReference)}
+        <div className="invoice-parties">{field(tr("Von"),data.seller)}{field(tr("An"),data.buyer)}</div>
+        {field(tr("Ausgestellt am"),invoiceDate(data.issued))}
+        {field(tr("Käuferreferenz"),data.buyerReference)}
         {!!data.lines.length && <table>
-          <thead><tr><th>Leistung</th><th>Menge</th><th>Betrag</th></tr></thead>
+          <thead><tr><th>{tr("Leistung")}</th><th>{tr("Menge")}</th><th>{tr("Betrag")}</th></tr></thead>
           <tbody>{data.lines.map((line,i)=><tr key={i}>
-            <td>{line.name || 'Position '+(i+1)}</td>
-            <td>{decimal(line.quantity)} {Object.hasOwn(units,line.unit) ? units[line.unit] : line.unit}</td>
+            <td>{line.name || tr("Position ")+(i+1)}</td>
+            <td>{decimal(line.quantity)} {Object.hasOwn(units,line.unit) ? translateLabel(units[line.unit]) : line.unit}</td>
             <td>{money(line.total)}</td>
           </tr>)}</tbody>
         </table>}
         <div className="invoice-totals">
-          {field('Netto',money(data.net))}{field('Steuer',money(data.tax))}{field('Brutto',money(data.gross))}
+          {field(tr("Netto"),money(data.net))}{field(tr("Steuer"),money(data.tax))}{field(tr("Brutto"),money(data.gross))}
         </div>
-        {data.due && <div className="invoice-payable">{field('Zu zahlen',money(data.due))}</div>}
-        {field('Fällig am',data.dueDate)}{field('Verwendungszweck',data.paymentReference)}{field('IBAN',data.iban)}
+        {data.due && <div className="invoice-payable">{field(tr("Zu zahlen"),money(data.due))}</div>}
+        {field(tr("Fällig am"),invoiceDate(data.dueDate))}{field(tr("Verwendungszweck"),data.paymentReference)}{field('IBAN',data.iban)}
         <PaymentCode data={data}/>
-        <p className="invoice-origin">Aus der Rechnungs-XML erstellt. Die Angaben wurden nicht geprüft.</p>
+        <p className="invoice-origin">{tr("Aus der Rechnungs-XML erstellt. Die Angaben wurden nicht geprüft.")}</p>
       </article>
       {notes.actions}
     </section>{notes.panel}</div>}

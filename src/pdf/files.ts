@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { printSize } from '../model/print'
 import type { SaveFormat } from '../model/save'
 import { imageCopy } from './image-copy'
@@ -42,7 +43,7 @@ export async function exportFiles(
   for (const [i, n] of numbers.entries()) {
     progress(i, numbers.length)
     const page = pages[n - 1]
-    const name = `Seite ${String(n).padStart(String(pages.length).length, '0')}`
+    const name = tr("Seite {0}", String(n).padStart(String(pages.length).length, '0'))
     if (format !== 'split') {
       const source = sources[page.sourceId]
       const single = source.kind === 'image' && pages.length === 1
@@ -51,7 +52,7 @@ export async function exportFiles(
       const data = await imageCopy(bytes, direct ? source.mime! : 'image/png', format, printSize(page,source), direct ? page.rotation : 0)
       const ext = format === 'jpeg' ? (/\.(jpe?g|jfif|jpe)$/i.exec(source.name)?.[1] ?? 'jpg') : format
       if (numbers.length === 1) {
-        const label = single ? (source.photo ? ' – bearbeitet' : '') : ` – ${name}`
+        const label = single ? (source.photo ? tr(" – bearbeitet") : '') : ` – ${name}`
         return { bytes: data, suffix: `${label}.${ext}`, mime: 'image/' + format }
       }
       files[`${name}.${ext}`] = data

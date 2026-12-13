@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, MessageSquare, Trash2 } from 'lucide-react'
@@ -45,7 +46,7 @@ export function MarkNote({anchor,note,onSave,onClose,label,onRemove,onEscape}: P
       window.removeEventListener('resize',resize)
     }
   })
-  return createPortal(<div ref={box} className="mark-note" role="dialog" aria-label="Kommentar zur Markierung"
+  return createPortal(<div ref={box} className="mark-note" role="dialog" aria-label={tr("Kommentar zur Markierung")}
     onPointerDown={e=>e.stopPropagation()} onKeyDown={e=>{
       e.stopPropagation()
       if (e.nativeEvent.isComposing) return
@@ -61,11 +62,11 @@ export function MarkNote({anchor,note,onSave,onClose,label,onRemove,onEscape}: P
       }
       if (e.key==='Enter' && (e.metaKey || e.ctrlKey)) finish(true)
     }}>
-    <header><MessageSquare size={15}/><span>{label || 'Kommentar'}</span>
-      {onRemove && <button className="tool mark-remove" aria-label="Markierung entfernen" title="Markierung und Kommentar entfernen" onClick={remove}><Trash2 size={15}/></button>}
-      <button className="tool" aria-label="Kommentar übernehmen" title="Übernehmen" onClick={()=>finish(true)}><Check size={17}/></button>
+    <header><MessageSquare size={15}/><span>{label || tr("Kommentar")}</span>
+      {onRemove && <button className="tool mark-remove" aria-label={tr("Markierung entfernen")} title={tr("Markierung und Kommentar entfernen")} onClick={remove}><Trash2 size={15}/></button>}
+      <button className="tool" aria-label={tr("Kommentar übernehmen")} title={tr("Übernehmen")} onClick={()=>finish(true)}><Check size={17}/></button>
     </header>
     <textarea ref={field} rows={Math.min(8, Math.max(2, note.split('\n').reduce((n,s)=>n+Math.max(1, Math.ceil(s.length/36)),0)))}
-      aria-label="Kommentar zur Markierung" placeholder="Kommentar hinzufügen …" defaultValue={note} />
+      aria-label={tr("Kommentar zur Markierung")} placeholder={tr("Kommentar hinzufügen …")} defaultValue={note} />
   </div>,document.body)
 }

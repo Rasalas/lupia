@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber } from 'pdf-lib'
 import { ContentInfo, SignedData } from 'pkijs'
 import { fromBER } from 'asn1js'
@@ -26,11 +27,11 @@ export async function inspectSignatures(bytes: Uint8Array) {
       data.set(bytes.subarray(offset, offset + rest), length)
       const result = await cms.verify({ signer: 0, data: data.buffer, checkChain: false, extendedMode: true })
       const subject = result.signerCertificate?.subject.typesAndValues.find((item) => item.type === '2.5.4.3')
-      const who = subject?.value.valueBlock.value || 'Zertifikat ohne Namen'
+      const who = subject?.value.valueBlock.value || tr("Zertifikat ohne Namen")
       results.push(result.signatureVerified
-        ? who + (offset + rest === bytes.length ? ' · Signierte Daten unverändert' : ' · Frühere Fassung signiert, spätere Änderungen vorhanden')
-        : 'Signatur stimmt nicht mit den Daten überein.')
-    } catch { results.push('Signatur ungültig oder Format nicht unterstützt.') }
+        ? who + (offset + rest === bytes.length ? tr(" · Signierte Daten unverändert") : tr(" · Frühere Fassung signiert, spätere Änderungen vorhanden"))
+        : tr("Signatur stimmt nicht mit den Daten überein."))
+    } catch { results.push(tr("Signatur ungültig oder Format nicht unterstützt.")) }
   }
   return results
 }

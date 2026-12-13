@@ -1,3 +1,4 @@
+import { translateLabel, tr } from '../locale'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { dragCrop, sourceRect, viewRect, type CropHandle } from '../model/crop'
 import { rotatedSize } from '../model/pages'
@@ -8,14 +9,14 @@ type Edge = Exclude<CropHandle, 'move'>
 
 /** `fx` and `fy` place a handle on the rectangle: 0 is left or top, 1 right or bottom. */
 const HANDLES: { id: Edge; fx: number; fy: number; label: string }[] = [
-  { id: 'n', fx: 0.5, fy: 0, label: 'Oberer Rand' },
-  { id: 's', fx: 0.5, fy: 1, label: 'Unterer Rand' },
-  { id: 'w', fx: 0, fy: 0.5, label: 'Linker Rand' },
-  { id: 'e', fx: 1, fy: 0.5, label: 'Rechter Rand' },
-  { id: 'nw', fx: 0, fy: 0, label: 'Ecke oben links' },
-  { id: 'ne', fx: 1, fy: 0, label: 'Ecke oben rechts' },
-  { id: 'sw', fx: 0, fy: 1, label: 'Ecke unten links' },
-  { id: 'se', fx: 1, fy: 1, label: 'Ecke unten rechts' },
+  { id: 'n', fx: 0.5, fy: 0, label: "Oberer Rand" },
+  { id: 's', fx: 0.5, fy: 1, label: "Unterer Rand" },
+  { id: 'w', fx: 0, fy: 0.5, label: "Linker Rand" },
+  { id: 'e', fx: 1, fy: 0.5, label: "Rechter Rand" },
+  { id: 'nw', fx: 0, fy: 0, label: "Ecke oben links" },
+  { id: 'ne', fx: 1, fy: 0, label: "Ecke oben rechts" },
+  { id: 'sw', fx: 0, fy: 1, label: "Ecke unten links" },
+  { id: 'se', fx: 1, fy: 1, label: "Ecke unten rechts" },
 ]
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
@@ -66,7 +67,7 @@ export function CropOverlay({ size, rotation, scale, draft, onChange, locked }: 
   const pointer = { onPointerMove: move, onPointerUp: end, onPointerCancel: end }
 
   return (
-    <div className="crop-overlay" role="group" aria-label="Beschnittbereich">
+    <div className="crop-overlay" role="group" aria-label={tr("Beschnittbereich")}>
       <div className="crop-dim">
         <div
           className="crop-rect"
@@ -80,8 +81,8 @@ export function CropOverlay({ size, rotation, scale, draft, onChange, locked }: 
           key={id}
           type="button"
           className={`crop-handle is-${id}`}
-          aria-label={label}
-          aria-description="Mit den Pfeiltasten verschieben, mit Umschalt in größeren Schritten"
+          aria-label={translateLabel(label)}
+          aria-description={tr("Mit den Pfeiltasten verschieben, mit Umschalt in größeren Schritten")}
           style={handleStyle((view.x + fx * view.w) * scale, (view.y + fy * view.h) * scale, fx, fy)}
           onPointerDown={down(id)}
           onKeyDown={key(id)}
@@ -130,26 +131,26 @@ export function CropBar({ count, hasCrop, onApply, onReset, onCancel }: BarProps
   })
 
   return (
-    <div className="crop-bar" role="toolbar" aria-label="Beschneiden">
+    <div className="crop-bar" role="toolbar" aria-label={tr("Beschneiden")}>
       {count > 1 ? (
         <label className="crop-all">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-          Auf alle {count} ausgewählten Seiten anwenden
+          {tr("Auf alle")} {count} {tr("ausgewählten Seiten anwenden")}
         </label>
       ) : null}
       <div className="crop-actions">
         {hasCrop ? (
           <button className="button is-quiet" onClick={() => onReset(everyone)}>
             <Icon name="undo" width={15} />
-            Zurücksetzen
+            {tr("Zurücksetzen")}
           </button>
         ) : null}
         <button className="button" onClick={onCancel}>
-          Abbrechen
+          {tr("Abbrechen")}
         </button>
         <button className="button is-primary" onClick={() => onApply(everyone)}>
           <Icon name="crop" width={15} />
-          Beschneiden
+          {tr("Beschneiden")}
         </button>
       </div>
     </div>

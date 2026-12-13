@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import type { Page } from '../model/types'
 import { gapNear } from './hover'
@@ -112,8 +113,8 @@ export function PageHover({ root, pages, actions, suspended }: Props) {
           key={shown.gap}
           className="hover-ui gap-add"
           style={{ left: at.x, top: at.y }}
-          title="Hier einfügen"
-          aria-label="Hier einfügen"
+          title={tr("Hier einfügen")}
+          aria-label={tr("Hier einfügen")}
           aria-haspopup="menu"
           onMouseDown={keepFocus}
           onClick={(e) => actions.onGap(shown.gap, e.currentTarget.getBoundingClientRect())}
@@ -126,11 +127,11 @@ export function PageHover({ root, pages, actions, suspended }: Props) {
 
   const id = shown.page
   return (
-    <div key={id} className="hover-ui thumb-actions" role="group" aria-label="Seitenaktionen" style={{ left: at.x, top: at.y }} onMouseDown={keepFocus}>
-      <ActionButton icon="rotateLeft" label={`Nach links drehen (${actions.mod}L)`} onClick={() => actions.onRotate(id, -90)} />
-      <ActionButton icon="rotateRight" label={`Nach rechts drehen (${actions.mod}R)`} onClick={() => actions.onRotate(id, 90)} />
-      <ActionButton icon="more" label="Mehr" menu onClick={(e) => actions.onMore(id, e.currentTarget.getBoundingClientRect())} />
-      <ActionButton icon="trash" danger label="Seite löschen (⌫)" onClick={() => actions.onRemove(id)} />
+    <div key={id} className="hover-ui thumb-actions" role="group" aria-label={tr("Seitenaktionen")} style={{ left: at.x, top: at.y }} onMouseDown={keepFocus}>
+      <ActionButton icon="rotateLeft" label={tr("Nach links drehen ({0}L)", actions.mod)} onClick={() => actions.onRotate(id, -90)} />
+      <ActionButton icon="rotateRight" label={tr("Nach rechts drehen ({0}R)", actions.mod)} onClick={() => actions.onRotate(id, 90)} />
+      <ActionButton icon="more" label={tr("Mehr")} menu onClick={(e) => actions.onMore(id, e.currentTarget.getBoundingClientRect())} />
+      <ActionButton icon="trash" danger label={tr("Seite löschen (⌫)")} onClick={() => actions.onRemove(id)} />
     </div>
   )
 }

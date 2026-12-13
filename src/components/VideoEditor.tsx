@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { FileVideo } from 'lucide-react'
 import { Filmstrip } from './Filmstrip'
 import { Narration } from './Narration'
@@ -51,7 +52,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   const play = () => {
     preview.current = true
     player.current!.currentTime = segments[0][0]
-    void player.current!.play().catch(() => setMessage('Die Wiedergabe konnte nicht gestartet werden.'))
+    void player.current!.play().catch(() => setMessage(tr("Die Wiedergabe konnte nicht gestartet werden.")))
   }
   const time = (label: string, value: number, set: (n: number) => void) => <label>{label}
     <input type="number" step="0.01" min="0" max={duration} value={value}
@@ -61,7 +62,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
         set(n)
         player.current!.currentTime = Math.max(0, Math.min(duration,n))
       }} />
-    <button className="button" title={label + ' auf aktuelle Position setzen'} onClick={() => set(Number(player.current!.currentTime.toFixed(3)))}>Hier</button>
+    <button className="button" title={tr("{0} auf aktuelle Position setzen", label)} onClick={() => set(Number(player.current!.currentTime.toFixed(3)))}>{tr("Hier")}</button>
   </label>
   const point = (e: PointerEvent): Point => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -71,7 +72,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   return <dialog className="dialog video-editor" onKeyDown={e=>{
     if (!(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLAudioElement)) mediaKey(player.current!,e.nativeEvent)
   }} ref={dialog} onClose={close} onCancel={(e) => { if (busy) e.preventDefault() }}>
-    <h2>Video bearbeiten</h2>
+    <h2>{tr("Video bearbeiten")}</h2>
     <div className="video-stage">
       <video playsInline muted={muted||recording||!!voice} controls={!drawing} onSeeked={e=>setNow(e.currentTarget.currentTime)} src={url} ref={player}
         onLoadedMetadata={({ currentTarget: el }) => { setDuration(el.duration); setTo(el.duration) }}
@@ -102,37 +103,37 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
     </div>
     <Filmstrip url={url} now={now} duration={duration} from={from} to={to} cuts={cuts} setFrom={setFrom} setTo={setTo}
       seek={n=>{preview.current=false;player.current!.pause();player.current!.currentTime=n;setNow(n)}}/>
-    <div>{time('Anfang (s)',from,setFrom)}{time('Ende (s)',to,setTo)}</div>
+    <div>{time(tr("Anfang (s)"),from,setFrom)}{time(tr("Ende (s)"),to,setTo)}</div>
     {cuts.map(([a,b],i) => {
       const change = (range: Segment) => setCuts(cuts.map((v,j) => i === j ? range : v))
-      return <div key={i}>{time('Entfernen von',a,(v) => change([v,b]))}{time('bis',b,(v) => change([a,v]))}
-        <button className="button" onClick={() => setCuts(cuts.filter((_,j) => j !== i))}>Schnitt aufheben</button></div>
+      return <div key={i}>{time(tr("Entfernen von"),a,(v) => change([v,b]))}{time(tr('bis'),b,(v) => change([a,v]))}
+        <button className="button" onClick={() => setCuts(cuts.filter((_,j) => j !== i))}>{tr("Schnitt aufheben")}</button></div>
     })}
     <div>
       <button className="button" disabled={cuts.length >= 10} onClick={() => {
         const now = Math.max(from, player.current!.currentTime)
         setCuts([...cuts, [now, Math.min(now+1,to)]])
-      }}>Teil entfernen</button>
+      }}>{tr("Teil entfernen")}</button>
       <button className="button" disabled={boxes.length >= 12} onClick={() => { player.current!.pause(); setDrawing(!drawing) }}>
-        {drawing ? 'Zeichnen abbrechen' : 'Bereich verdecken'}</button>
-      {boxes.length > 0 && <button className="button" onClick={() => setBoxes(boxes.slice(0,-1))}>Letzte Abdeckung entfernen</button>}
+        {drawing ? tr("Zeichnen abbrechen") : tr("Bereich verdecken")}</button>
+      {boxes.length > 0 && <button className="button" onClick={() => setBoxes(boxes.slice(0,-1))}>{tr("Letzte Abdeckung entfernen")}</button>}
     </div>
-    <div><button className="button" aria-pressed={muted} disabled={recording || !!voice} onClick={()=>setMuted(!muted)}>{muted?'Originalton einschalten':'Originalton entfernen'}</button>
+    <div><button className="button" aria-pressed={muted} disabled={recording || !!voice} onClick={()=>setMuted(!muted)}>{muted?tr("Originalton einschalten"):tr("Originalton entfernen")}</button>
       <Narration player={player} play={play} change={setVoice} busy={busy||!valid} recording={recording} setRecording={setRecording}/></div>
-    <p>{drawing ? 'Ziehe über dem Video ein Rechteck auf.' : 'Schwarze Flächen bleiben im gesamten Video an derselben Stelle.'}</p>
+    <p>{drawing ? tr("Ziehe über dem Video ein Rechteck auf.") : tr("Schwarze Flächen bleiben im gesamten Video an derselben Stelle.")}</p>
     <div>
-      <button className="button" disabled={busy} onClick={close}>Abbrechen</button>
-      <button className="button" disabled={!valid || drawing || recording} onClick={play}>Vorschau · {seconds.toFixed(2)} s</button>
+      <button className="button" disabled={busy} onClick={close}>{tr("Abbrechen")}</button>
+      <button className="button" disabled={!valid || drawing || recording} onClick={play}>{tr("Vorschau ·")} {seconds.toFixed(2)} s</button>
       <button className="button is-primary" disabled={!valid || busy || drawing || recording} onClick={async () => {
         player.current!.pause()
         setBusy(true)
         setMessage('')
         try {
           const { invoke } = await import('@tauri-apps/api/core')
-          if (await invoke<boolean>('export_video', { path, segments, masks: boxes, muted, voice:voice || null })) setMessage('MP4-Kopie gesichert.')
+          if (await invoke<boolean>('export_video', { path, segments, masks: boxes, muted, voice:voice || null })) setMessage(tr("MP4-Kopie gesichert."))
         } catch (e) { setMessage(String(e)) } finally { setBusy(false) }
-      }}><FileVideo size={15}/>{busy ? 'Export läuft …' : 'MP4-Kopie sichern …'}</button>
+      }}><FileVideo size={15}/>{busy ? tr("Export läuft …") : tr("MP4-Kopie sichern …")}</button>
     </div>
-    <p role="status">{valid ? message : 'Bitte prüfe Anfang, Ende und Schnittbereiche.'}</p>
+    <p role="status">{valid ? message : tr("Bitte prüfe Anfang, Ende und Schnittbereiche.")}</p>
   </dialog>
 }

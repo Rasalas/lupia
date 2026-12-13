@@ -12,10 +12,10 @@ export const papers = {
 export type Paper = keyof typeof papers
 export interface Margins {top:number;right:number;bottom:number;left:number}
 export const marginPresets = {
-  none: {label:'Ohne Rand', values:{top:0,right:0,bottom:0,left:0}},
-  narrow: {label:'Schmal · 8 mm', values:{top:8,right:8,bottom:8,left:8}},
-  punch: {label:'Zum Lochen · links 25 mm', values:{top:10,right:10,bottom:10,left:25}},
-  notes: {label:'Notizrand · rechts 50 mm', values:{top:10,right:50,bottom:10,left:10}},
+  none: {label: "Ohne Rand", values:{top:0,right:0,bottom:0,left:0}},
+  narrow: {label: "Schmal · 8 mm", values:{top:8,right:8,bottom:8,left:8}},
+  punch: {label: "Zum Lochen · links 25 mm", values:{top:10,right:10,bottom:10,left:25}},
+  notes: {label: "Notizrand · rechts 50 mm", values:{top:10,right:50,bottom:10,left:10}},
 }
 export function sheetMargins(settings:PrintSettings, sheet:number):Margins {
   const {top,right,bottom,left}=settings.margins

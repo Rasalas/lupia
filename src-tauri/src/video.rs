@@ -1,3 +1,4 @@
+use crate::ui;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::{AppHandle, Manager};
@@ -14,7 +15,10 @@ fn tool(name: &str) -> Command {
 }
 
 fn filters(segments: &[[f64; 2]], masks: &[[f64; 4]], audio: bool) -> Result<String, String> {
-    let invalid = "Ungültige Schnittmarken oder Bereiche.";
+    let invalid = ui(
+        "Ungültige Schnittmarken oder Bereiche.",
+        "Invalid cuts or areas.",
+    );
     if segments.is_empty() || segments.len() > 12 || masks.len() > 12 {
         return Err(invalid.into());
     }
@@ -66,7 +70,7 @@ fn filters(segments: &[[f64; 2]], masks: &[[f64; 4]], audio: bool) -> Result<Str
 pub async fn video_rate(app: AppHandle, path: PathBuf) -> Result<f64, String> {
     tauri::async_runtime::spawn_blocking(move || {
         if !app.asset_protocol_scope().is_allowed(&path) || !path.is_file() {
-            return Err("Kein Zugriff auf das Video.".into());
+            return Err(ui("Kein Zugriff auf das Video.", "Cannot access the video.").into());
         }
         let output = tool("ffprobe")
             .args([
@@ -88,12 +92,15 @@ pub async fn video_rate(app: AppHandle, path: PathBuf) -> Result<f64, String> {
             .output()
             .map_err(|e| e.to_string())?;
         let data = String::from_utf8_lossy(&output.stdout);
-        let (a, b) = data.trim().split_once('/').ok_or("Keine Bildrate")?;
+        let (a, b) = data
+            .trim()
+            .split_once('/')
+            .ok_or(ui("Keine Bildrate", "No frame rate"))?;
         let fps = a.parse::<f64>().unwrap_or_default() / b.parse::<f64>().unwrap_or_default();
         if fps.is_finite() && fps > 0. {
             Ok(fps)
         } else {
-            Err("Keine Bildrate".into())
+            Err(ui("Keine Bildrate", "No frame rate").into())
         }
     })
     .await
@@ -108,7 +115,10 @@ fn encode(
     muted: bool,
     voice: Option<&Path>,
 ) -> Result<(), String> {
-    let missing = "Für den Videoschnitt werden FFmpeg und FFprobe benötigt.";
+    let missing = ui(
+        "Für den Videoschnitt werden FFmpeg und FFprobe benötigt.",
+        "Video editing requires FFmpeg and FFprobe.",
+    );
     let inputs = [
         "-protocol_whitelist",
         "file",
@@ -132,7 +142,11 @@ fn encode(
         .output()
         .map_err(|_| missing)?;
     if !probe.status.success() {
-        return Err("Video konnte nicht gelesen werden.".into());
+        return Err(ui(
+            "Video konnte nicht gelesen werden.",
+            "Could not read the video.",
+        )
+        .into());
     }
     let audio = !muted && voice.is_none() && !probe.stdout.is_empty();
     let graph = filters(segments, masks, audio)?;
@@ -178,7 +192,7 @@ fn encode(
         .status()
         .map_err(|_| missing)?;
     if !status.success() {
-        return Err("MP4-Export fehlgeschlagen. Prüfe den Speicherplatz und die H.264-Unterstützung von FFmpeg.".into());
+        return Err(ui("MP4-Export fehlgeschlagen. Prüfe den Speicherplatz und die H.264-Unterstützung von FFmpeg.", "MP4 export failed. Check free disk space and FFmpeg H.264 support.").into());
     }
     Ok(())
 }
@@ -195,14 +209,14 @@ pub async fn export_video(
     use tauri_plugin_dialog::DialogExt;
     tauri::async_runtime::spawn_blocking(move || {
         if !app.asset_protocol_scope().is_allowed(&path) || !path.is_file() {
-            return Err("Kein Zugriff auf das Video.".into());
+            return Err(ui("Kein Zugriff auf das Video.", "Cannot access the video.").into());
         }
         let base = path.file_stem().unwrap_or_default().to_string_lossy();
         let Some(file) = app
             .dialog()
             .file()
             .add_filter("MP4", &["mp4"])
-            .set_file_name(format!("{base} – Schnitt.mp4"))
+            .set_file_name(format!("{base} – {}.mp4", ui("Schnitt", "Edited")))
             .blocking_save_file()
         else {
             return Ok(false);
@@ -213,16 +227,24 @@ pub async fn export_video(
                 .extension()
                 .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"))
         {
-            return Err("Bitte wähle einen neuen Dateinamen mit der Endung .mp4.".into());
+            return Err(ui(
+                "Bitte wähle einen neuen Dateinamen mit der Endung .mp4.",
+                "Choose a new file name ending in .mp4.",
+            )
+            .into());
         }
         // Encode into a private directory on the destination volume, then publish without overwriting.
-        let dir = tempfile::tempdir_in(output.parent().ok_or("Ungültiges Ziel")?)
-            .map_err(|e| e.to_string())?;
+        let dir = tempfile::tempdir_in(
+            output
+                .parent()
+                .ok_or(ui("Ungültiges Ziel", "Invalid destination"))?,
+        )
+        .map_err(|e| e.to_string())?;
         let temp = dir.path().join("clip.mp4");
         let sound = if let Some(data) = voice {
             use base64::Engine;
             if data.len() > 23_000_000 {
-                return Err("Aufnahme zu groß.".into());
+                return Err(ui("Aufnahme zu groß.", "Recording too large.").into());
             }
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(data)

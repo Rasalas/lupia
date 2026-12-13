@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useState, type RefObject } from 'react'
 import { usePointNotes } from './usePointNotes'
 import { PlaybackSettings } from './PlaybackSettings'
@@ -65,7 +66,7 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
     const media = player.current!
     media.pause()
     media.currentTime = Number(ms)/1000
-    notes.edit(ms,el,'Zeitmarke · '+timestamp(Number(ms)/1000,true))
+    notes.edit(ms,el,tr("Zeitmarke · ")+timestamp(Number(ms)/1000,true))
   }
   const [time,setTime] = useState(0)
   const [duration,setDuration] = useState(0)
@@ -85,15 +86,15 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
   },[player])
   const action = (label:string, icon:React.ReactNode, run:(el:HTMLMediaElement)=>void) =>
     <button className="tool" aria-label={label} title={label} onClick={e=>{run(player.current!);e.currentTarget.blur()}}>{icon}</button>
-  return <div className="playback" role="group" aria-label="Wiedergabe">
+  return <div className="playback" role="group" aria-label={tr("Wiedergabe")}>
     <div className="playback-track">
       <time>{timestamp(time)}</time>
       <div className="time-rail">
-      <input type="range" min={0} step="any" value={time} max={duration || 1} aria-label="Wiedergabeposition"
+      <input type="range" min={0} step="any" value={time} max={duration || 1} aria-label={tr("Wiedergabeposition")}
         onChange={e=>{player.current!.currentTime=Number(e.target.value);setTime(Number(e.target.value))}}/>
       {duration>0 && [...notes.values].map(([ms,note])=>{
         const label = timestamp(+ms/1000,true)+(note ? ' · '+note : '')
-        return <button className="time-mark" key={ms} title={label} aria-label={'Zeitmarke '+label}
+        return <button className="time-mark" key={ms} title={label} aria-label={tr("Zeitmarke ")+label}
           style={{left:Math.min(100,+ms/(duration*10))+'%'}} onClick={e=>edit(ms,e.currentTarget)}/>
       })}
       </div>
@@ -101,24 +102,24 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
       <PlaybackSettings player={player} video={video}/>
     </div>
     <div className="transport">
-      <div>{action(volume?'Stummschalten':'Ton einschalten',volume?<Volume2/>:<VolumeX/>,el=>{
+      <div>{action(volume?tr("Stummschalten"):tr("Ton einschalten"),volume?<Volume2/>:<VolumeX/>,el=>{
         el.muted=!!volume
         if(!el.volume) el.volume=1
       })}
-      <input type="range" aria-label="Lautstärke" min="0" max="1" step=".01" value={volume} onChange={e=>{
+      <input type="range" aria-label={tr("Lautstärke")} min="0" max="1" step=".01" value={volume} onChange={e=>{
         player.current!.muted=false;player.current!.volume=Number(e.target.value)
       }}/></div>
       <div>
-        {action('10 s zurück (J)',<RotateCcw/>,el=>seek(el,-10))}
-        {video && action('Einzelbild zurück (,)',<StepBack/>,el=>frame(el,-1))}
-        {action(playing?'Pause (Leertaste)':'Abspielen (Leertaste)',playing?<Pause/>:<Play/>,toggle)}
-        {video && action('Einzelbild vor (.)',<StepForward/>,el=>frame(el,1))}
-        {action('10 s vor (L)',<RotateCw/>,el=>seek(el,10))}
+        {action(tr("10 s zurück (J)"),<RotateCcw/>,el=>seek(el,-10))}
+        {video && action(tr("Einzelbild zurück (,)"),<StepBack/>,el=>frame(el,-1))}
+        {action(playing?tr("Pause (Leertaste)"):tr("Abspielen (Leertaste)"),playing?<Pause/>:<Play/>,toggle)}
+        {video && action(tr("Einzelbild vor (.)"),<StepForward/>,el=>frame(el,1))}
+        {action(tr("10 s vor (L)"),<RotateCw/>,el=>seek(el,10))}
       </div>
       <div>
-        <button className="tool" title="Zeitmarke setzen" aria-label="Zeitmarke setzen" disabled={!duration}
+        <button className="tool" title={tr("Zeitmarke setzen")} aria-label={tr("Zeitmarke setzen")} disabled={!duration}
           onClick={e=>edit(String(Math.round(player.current!.currentTime*1000)),e.currentTarget)}><BookmarkPlus/></button>
-        {video && action('Vollbild',<Maximize/>,el=>{
+        {video && action(tr("Vollbild"),<Maximize/>,el=>{
         if(document.fullscreenElement) void document.exitFullscreen()
         else void el.parentElement?.requestFullscreen?.().catch(()=>{})
       })}</div>

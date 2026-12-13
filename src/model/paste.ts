@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 export const formats = {
   txt: 'Text', md: 'Markdown', csv: 'CSV', tsv: 'TSV', json: 'JSON', html: 'HTML', xml: 'XML',
   sql: 'SQL', js: 'JavaScript', ts: 'TypeScript', py: 'Python', css: 'CSS', yaml: 'YAML', sh: 'Shell',
@@ -26,7 +27,7 @@ export function detectFormat(input: string): Format {
 
 export const snippets = new WeakSet<File>()
 export function snippet(text: string | File, format: Format) {
-  const file = new File([text], 'Eingefügt.' + format, { type: 'text/plain' })
+  const file = new File([text], tr("Eingefügt.") + format, { type: 'text/plain' })
   snippets.add(file)
   return file
 }

@@ -19,6 +19,32 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_fs::FsExt;
 
+// The webview resolves the saved preference or the system locale on startup.
+static GERMAN: AtomicBool = AtomicBool::new(false);
+
+fn ui(de: &'static str, en: &'static str) -> &'static str {
+    if GERMAN.load(Ordering::Relaxed) {
+        de
+    } else {
+        en
+    }
+}
+
+#[tauri::command]
+async fn set_interface(app: AppHandle, german: bool, theme: String) -> tauri::Result<()> {
+    app.set_theme(match theme.as_str() {
+        "light" => Some(tauri::Theme::Light),
+        "dark" => Some(tauri::Theme::Dark),
+        _ => None,
+    });
+    let _previous = GERMAN.swap(german, Ordering::Relaxed);
+    #[cfg(target_os = "macos")]
+    if _previous != german {
+        app.set_menu(menu::build(&app)?)?;
+    }
+    Ok(())
+}
+
 /// Files the OS asked us to open ("Open with", double-click) that the web app has not picked up yet.
 #[derive(Default)]
 struct OpenedFiles(Mutex<Vec<String>>);
@@ -86,7 +112,7 @@ async fn list_folder(app: AppHandle, path: PathBuf) -> Result<Vec<String>, Strin
     let scope = app.fs_scope();
     tauri::async_runtime::spawn_blocking(move || {
         if !scope.is_allowed(&path) {
-            return Err("Ordner nicht freigegeben".to_owned());
+            return Err(ui("Ordner nicht freigegeben", "Folder access not granted").to_owned());
         }
         let dir = if path.is_file() {
             path.parent().unwrap_or(&path)
@@ -212,13 +238,17 @@ async fn trash_file(app: AppHandle, path: PathBuf) -> Result<bool, String> {
     let confirmed = app
         .dialog()
         .message(format!(
-            "Diese Datei in den Papierkorb verschieben?\n\n{}",
+            "{}\n\n{}",
+            ui(
+                "Diese Datei in den Papierkorb verschieben?",
+                "Move this file to the trash?"
+            ),
             path.display()
         ))
-        .title("Datei entfernen")
+        .title(ui("Datei entfernen", "Remove file"))
         .buttons(MessageDialogButtons::OkCancelCustom(
-            "In den Papierkorb".into(),
-            "Abbrechen".into(),
+            ui("In den Papierkorb", "Move to Trash").into(),
+            ui("Abbrechen", "Cancel").into(),
         ))
         .blocking_show();
     if confirmed {
@@ -383,6 +413,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            set_interface,
             set_unsaved,
             exit_after_flush,
             take_opened_files,

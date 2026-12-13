@@ -34,7 +34,7 @@ try {
   for (const engine of [chromium, webkit]) {
     const browser = await engine.launch()
     try {
-      const page = await browser.newPage({ viewport: { width: 1260, height: 800 } })
+      const page = await browser.newPage({locale:'de-DE', viewport: { width: 1260, height: 800 } })
       const errors = []
       page.on('pageerror', (err) => errors.push(err))
       page.setDefaultTimeout(10000)

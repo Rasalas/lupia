@@ -1,11 +1,13 @@
+import { tr, usePreferences } from '../locale'
 import { useEffect, useMemo, useState } from 'react'
 import { staticHtml } from '../model/html'
 import { CodeTargets, scanImage, type Codes } from './QrCodes'
 
 export default function HtmlPreview({ text, embedded, originalColors }: { text: string; embedded?: ReadonlyMap<string, string>; originalColors?: boolean }) {
+  const { theme } = usePreferences()
   const html = useMemo(() => {
-    try { return staticHtml(text, embedded, originalColors) } catch { return '' }
-  }, [text, embedded, originalColors])
+    try { return staticHtml(text, embedded, originalColors, theme) } catch { return '' }
+  }, [text, embedded, originalColors, theme])
   const [doc,setDoc] = useState<Document>()
   const [codes,setCodes] = useState<Codes>([])
   // Only for sanitized raster images, the parent needs read access to layout.
@@ -69,12 +71,12 @@ export default function HtmlPreview({ text, embedded, originalColors }: { text: 
       win.removeEventListener('resize',position)
     }
   },[doc,images])
-  if (!html) return <p className="preview-message">HTML-Vorschau nicht möglich. Der Quelltext ist verfügbar.</p>
+  if (!html) return <p className="preview-message">{tr("HTML-Vorschau nicht möglich. Der Quelltext ist verfügbar.")}</p>
   return <div className="html-stage" onWheel={e=>{
     if ((e.target as Element).matches('.qr-codes > button')) doc?.defaultView?.scrollBy(e.deltaX,e.deltaY)
   }}>
     <iframe className="html-preview" sandbox={images ? 'allow-same-origin' : ''} referrerPolicy="no-referrer"
-      title="Isolierte HTML-Vorschau" srcDoc={html} onLoad={e=>{
+      title={tr("Isolierte HTML-Vorschau")} srcDoc={html} onLoad={e=>{
         setCodes([])
         setDoc(images ? e.currentTarget.contentDocument ?? undefined : undefined)
       }}/>

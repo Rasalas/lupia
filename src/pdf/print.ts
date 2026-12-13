@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { translate, PDFDict, PDFDocument, PDFName, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, type PDFPage } from 'pdf-lib'
 import { marginPresets, printLayout, printSize, type PrintSettings } from '../model/print'
 import type { Page, Sources, PageSize, Rect } from '../model/types'
@@ -24,7 +25,7 @@ async function sheets(sizes:PageSize[], settings:PrintSettings, draw:(doc:PDFDoc
   const grid = settings.perSheet>1 ? printLayout(sizes,settings) : undefined
   for (const [i,size] of sizes.entries()) {
     const layout = settings.perSheet>1 ? grid : printLayout([size],settings,i)
-    if (!layout) throw new Error('Das Papier ist für diese Ränder zu klein.')
+    if (!layout) throw new Error(tr("Das Papier ist für diese Ränder zu klein."))
     const {box,image}=layout.slots[grid?i:0]
     if (i%settings.perSheet===0) doc.addPage([layout.width*mm,layout.height*mm])
     const out = doc.getPage(doc.getPageCount()-1)
@@ -101,7 +102,7 @@ export async function withAttachments(source:PrintSource, checked:number[]):Prom
       for (const page of await document.copyPages(doc,doc.getPageIndices())) document.addPage(page)
     } catch {
       attachments.delete(item)
-      throw new Error('„'+item.name+'“ konnte nicht gedruckt werden. Bitte wähle den Anhang ab oder öffne ihn separat.')
+      throw new Error(tr("„")+item.name+tr("“ konnte nicht gedruckt werden. Bitte wähle den Anhang ab oder öffne ihn separat."))
     }
   }
   return {...source,document,bytes:await document.save()}

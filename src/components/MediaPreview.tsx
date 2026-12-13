@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { Playback, toggle, usePlayback } from './Playback'
 import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 import { Film } from 'lucide-react'
@@ -73,8 +74,8 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (Number.isFinite(el.duration)) el.currentTime = Math.min(1, el.duration / 10)
     }} onError={() => setError(true)} />
   }
-  if (error) return <p className="preview-message" role="alert">Wiedergabe nicht möglich. Die Datei ist beschädigt oder der benötigte Codec fehlt auf diesem Gerät.</p>
-  if (!url) return <p className="preview-message">Wird geladen …</p>
+  if (error) return <p className="preview-message" role="alert">{tr("Wiedergabe nicht möglich. Die Datei ist beschädigt oder der benötigte Codec fehlt auf diesem Gerät.")}</p>
+  if (!url) return <p className="preview-message">{tr("Wird geladen …")}</p>
   const props = {
     src: url, controls: false, preload: 'auto',
     onPlay: () => { paused.current = false },
@@ -89,7 +90,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       editingPause.current = !!player.current && !player.current.paused
       player.current?.pause()
       setEditing(true)
-    }}>Video bearbeiten</button>}
+    }}>{tr("Video bearbeiten")}</button>}
     {editing && path && <VideoEditor url={url} path={path} close={() => setEditing(false)} />}
     {video ? <>
       <video crossOrigin="anonymous" playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} />

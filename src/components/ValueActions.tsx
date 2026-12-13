@@ -1,7 +1,8 @@
+import { tr } from '../locale'
 import { useEffect, useState, type RefObject } from 'react'
 import { Check, Copy, TriangleAlert } from 'lucide-react'
 
-export function CopyValue({ value, label:action='Kopieren' }: { value: string; label?:string }) {
+export function CopyValue({ value, label:action=tr("Kopieren") }: { value: string; label?:string }) {
   const [result, setResult] = useState<'copied' | 'failed'>()
   useEffect(() => {
     if (!result) return
@@ -9,7 +10,7 @@ export function CopyValue({ value, label:action='Kopieren' }: { value: string; l
     return () => clearTimeout(reset)
   }, [result])
   const Icon = result === 'copied' ? Check : result === 'failed' ? TriangleAlert : Copy
-  const label = result === 'copied' ? 'Kopiert' : result === 'failed' ? 'Kopieren fehlgeschlagen' : action
+  const label = result === 'copied' ? tr("Kopiert") : result === 'failed' ? tr("Kopieren fehlgeschlagen") : action
   return <button type="button" className="value-action" data-result={result}
     title={label} aria-label={label} aria-live="polite" onClick={async () => {
       try { await navigator.clipboard.writeText(value); setResult('copied') }

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useReaderMarks } from './useReaderMarks'
 import { useMagnify } from '../useMagnify'
 import { useNoteKey } from './useNoteKey'
@@ -28,16 +29,16 @@ export default function TextReader({ text, markdown, remember, clipped, identity
     return () => { save(); window.removeEventListener('pagehide',save) }
   },[id,remember,raw])
   return <div className="reading-area">
-    <section className="text-preview" ref={scroll} aria-label="Textvorschau" tabIndex={0} onScroll={e => setUp(e.currentTarget.scrollTop > 280)}>
+    <section className="text-preview" ref={scroll} aria-label={tr("Textvorschau")} tabIndex={0} onScroll={e => setUp(e.currentTarget.scrollTop > 280)}>
       <div className="reading-tools">
         {notes.button}
-        {rich && <button className="button" onClick={() => {setRaw(!raw);notes.close()}}>{raw ? 'Lesen' : 'Quelltext'}</button>}
+        {rich && <button className="button" onClick={() => {setRaw(!raw);notes.close()}}>{raw ? tr("Lesen") : tr("Quelltext")}</button>}
       </div>
-      {clipped && <p role="status">Die Vorschau zeigt nur die ersten 2 MiB.</p>}
-      {markdown && !rich && <p role="status">Große Markdown-Dateien werden als Quelltext angezeigt.</p>}
+      {clipped && <p role="status">{tr("Die Vorschau zeigt nur die ersten 2 MiB.")}</p>}
+      {markdown && !rich && <p role="status">{tr("Große Markdown-Dateien werden als Quelltext angezeigt.")}</p>}
       <article key={raw?'source':'reader'} ref={article} style={{fontSize:size}} onClickCapture={notes.click}>{content}</article>
       {notes.actions}
-      {up && <button className="button go-up" aria-label="Nach oben" onClick={() => {scroll.current!.scrollTop = 0}}><ArrowUp size={17}/></button>}
+      {up && <button className="button go-up" aria-label={tr("Nach oben")} onClick={() => {scroll.current!.scrollTop = 0}}><ArrowUp size={17}/></button>}
     </section>
     {notes.panel}
   </div>

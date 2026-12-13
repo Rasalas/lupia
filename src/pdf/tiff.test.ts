@@ -1,3 +1,4 @@
+import '../testGermanLocale'
 import { describe, expect, it } from 'vitest'
 import { TiffError, pageIfds, physicalSize, tiffPages, type TiffPage } from './tiff'
 import type { PngImage } from './png'

@@ -1,3 +1,4 @@
+import { tr, useLanguage } from '../locale'
 import { useMemo } from 'react'
 import { hidden, maskToken } from '../model/privacy'
 import { useSecretValue } from './SecretValue'
@@ -30,15 +31,16 @@ for (const [name, grammar] of Object.entries(languages)) hljs.registerLanguage(n
 export interface CodeProps { text:string; language:string; secrets?:Map<string,string> }
 
 export default function Code({ text, language, secrets }: CodeProps) {
+  const uiLanguage = useLanguage()
   const {inline,reveal} = useSecretValue()
   // Highlight.js escapes source text. Only generated tokens may become buttons.
   const content = useMemo(() => {
     let html = hljs.highlight(text, { language, ignoreIllegals: true }).value
     if (language === 'json') html = html.replace(/class="hljs-literal">(true|false|null)</g, 'class="hljs-literal json-$1">$1<')
     if (secrets?.size) html = html.replace(maskToken, key=>secrets.has(key)
-      ? '<span class="secret-slot"><button type="button" class="secret-value" title="Klicken zum Anzeigen und Kopieren" aria-label="Wert anzeigen" data-key="'+key+'">'+hidden+'</button></span>' : key)
+      ? '<span class="secret-slot"><button type="button" class="secret-value" title="' + tr("Klicken zum Anzeigen und Kopieren") + '" aria-label="' + tr("Wert anzeigen") + '" data-key="'+key+'">'+hidden+'</button></span>' : key)
     return <code className="hljs" dangerouslySetInnerHTML={{__html:html}}/>
-  }, [text, language, secrets])
+  }, [text, language, secrets, uiLanguage])
   return <><pre onClick={e=>{
     const button = (e.target as Element).closest<HTMLButtonElement>('button[data-key]')
     const value = secrets?.get(button?.dataset.key || '')

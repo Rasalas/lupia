@@ -12,7 +12,7 @@ for (const ext of Object.keys({...imageTypes,...previewTypes})) assert.ok(exampl
 for (const engine of [chromium,webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({viewport:{width:1250,height:800}})
+    const page = await browser.newPage({locale:'de-DE',viewport:{width:1250,height:800}})
     page.setDefaultTimeout(12000)
     const errors = []
     page.on('pageerror', e=>{console.error(e.message); errors.push(e.message)})

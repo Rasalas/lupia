@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { newId } from '../model/ids'
 import { SignatureFileError, type Signature } from '../model/signatures'
 
@@ -12,7 +13,7 @@ export async function signatureFromImage(file: Blob): Promise<Signature> {
   try {
     bitmap = await createImageBitmap(file)
   } catch {
-    throw new SignatureFileError('Das Bild kann dieser Browser nicht öffnen.')
+    throw new SignatureFileError(tr("Das Bild kann dieser Browser nicht öffnen."))
   }
   const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height))
   const canvas = document.createElement('canvas')
@@ -24,7 +25,7 @@ export async function signatureFromImage(file: Blob): Promise<Signature> {
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height)
   if (!hasTransparency(image.data)) knockOutPaper(image.data)
   const box = inkBox(image)
-  if (!box) throw new SignatureFileError('Auf dem Bild ist keine Unterschrift zu erkennen.')
+  if (!box) throw new SignatureFileError(tr("Auf dem Bild ist keine Unterschrift zu erkennen."))
   const out = document.createElement('canvas')
   out.width = box.w
   out.height = box.h

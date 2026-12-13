@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import type { Page, PageSize, Rect, Rotation } from './types'
 
 export const A4: PageSize = { width: 595.28, height: 841.89 }
@@ -77,6 +78,6 @@ export function pageNumbers(numbers: number[]): string {
     else runs.push(...numbers.slice(i, j + 1).map(String))
     i = j + 1
   }
-  const list = runs.length > 1 ? `${runs.slice(0, -1).join(', ')} und ${runs.at(-1)}` : runs[0]
-  return `${numbers.length === 1 ? 'Seite' : 'Seiten'} ${list}`
+  const list = runs.length > 1 ? tr("{0} und {1}", runs.slice(0, -1).join(', '), runs.at(-1)) : runs[0]
+  return `${numbers.length === 1 ? tr("Seite") : tr("Seiten")} ${list}`
 }

@@ -1,3 +1,4 @@
+import { tr, translateLabel } from '../locale'
 import { useState } from 'react'
 
 export const commands = {
@@ -32,31 +33,31 @@ export function chord(e: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'sh
   return [e.ctrlKey || e.metaKey ? 'Mod' : '',e.altKey ? 'Alt' : '',e.shiftKey ? 'Shift' : '',key].filter(Boolean).join('+')
 }
 export const shortcutLabel = (shortcut: string) => /Mac|iPhone|iPad/.test(navigator.platform)
-  ? shortcut.replace('Mod+','⌘').replace('Shift+','⇧').replace('Alt+','⌥') : shortcut.replace('Mod+','Strg+').replace('Shift+','Umschalt+')
+  ? shortcut.replace('Mod+','⌘').replace('Shift+','⇧').replace('Alt+','⌥') : shortcut.replace('Mod+',tr("Strg+")).replace('Shift+',tr("Umschalt+"))
 
 export function Shortcuts({ values, onChange }: { values: Bindings; onChange: (value: Bindings) => void }) {
   const [message,setMessage] = useState('')
   const [query,setQuery] = useState('')
   const term = query.trim().toLowerCase()
-  const matches = commandIds.filter(id=>commands[id][0].toLowerCase().includes(term))
+  const matches = commandIds.filter(id=>translateLabel(commands[id][0]).toLowerCase().includes(term))
   return <div className="shortcuts">
-    <input type="search" aria-label="Befehl suchen" placeholder="Befehl suchen" value={query} onChange={e=>{setQuery(e.target.value); setMessage('')}} />
-    <p role="status" className={message ? 'conflict' : ''}>{message || 'Feld wählen und Kürzel drücken. Mit der Rücktaste entfernst du es.'}</p>
-    <div>{!matches.length && <p>Kein passender Befehl.</p>}
-    {matches.map((id) => <label key={id}>{commands[id][0]}
-      <input aria-label={commands[id][0]} readOnly value={shortcutLabel(values[id])} placeholder="Ohne" onKeyDown={(e) => {
+    <input type="search" aria-label={tr("Befehl suchen")} placeholder={tr("Befehl suchen")} value={query} onChange={e=>{setQuery(e.target.value); setMessage('')}} />
+    <p role="status" className={message ? 'conflict' : ''}>{message || tr("Feld wählen und Kürzel drücken. Mit der Rücktaste entfernst du es.")}</p>
+    <div>{!matches.length && <p>{tr("Kein passender Befehl.")}</p>}
+    {matches.map((id) => <label key={id}>{translateLabel(commands[id][0])}
+      <input aria-label={translateLabel(commands[id][0])} readOnly value={shortcutLabel(values[id])} placeholder={tr("Ohne")} onKeyDown={(e) => {
         if (e.key === 'Tab' || e.key === 'Escape') return
         e.preventDefault()
         if (['Control','Alt','Shift','Meta'].includes(e.key)) return
         const value = chord(e)
-        if (!value && e.key !== 'Backspace' && e.key !== 'Delete') return setMessage('Wähle einen Buchstaben, eine Zahl oder eine Funktionstaste.')
-        if (fixed.includes(value)) return setMessage('Diese Kombination ist reserviert.')
+        if (!value && e.key !== 'Backspace' && e.key !== 'Delete') return setMessage(tr("Wähle einen Buchstaben, eine Zahl oder eine Funktionstaste."))
+        if (fixed.includes(value)) return setMessage(tr("Diese Kombination ist reserviert."))
         const used = value && commandIds.find((other) => other !== id && values[other] === value)
-        if (used) return setMessage('Bereits belegt für „' + commands[used][0] + '“.')
+        if (used) return setMessage(tr("Bereits belegt für „") + translateLabel(commands[used][0]) + tr("“."))
         setMessage('')
         onChange({ ...values, [id]: value })
       }} />
     </label>)}</div>
-    <button className="button is-quiet" onClick={()=>{onChange(defaults); setMessage(''); setQuery('')}}>Alle Kürzel zurücksetzen</button>
+    <button className="button is-quiet" onClick={()=>{onChange(defaults); setMessage(''); setQuery('')}}>{tr("Alle Kürzel zurücksetzen")}</button>
   </div>
 }

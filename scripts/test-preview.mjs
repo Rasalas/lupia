@@ -12,7 +12,7 @@ const png = execFileSync('magick', ['-size', '240x360', 'gradient:#cc6677-#44225
 async function textClip() {
   const browser = await chromium.launch()
   try {
-    const page = await browser.newPage()
+    const page = await browser.newPage({locale:'de-DE'})
     const frames = await page.evaluate(() => {
       const canvas = document.createElement('canvas')
       canvas.width = 320
@@ -66,7 +66,7 @@ const selection = {
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({ viewport: { width: 1220, height: 800 } })
+    const page = await browser.newPage({locale:'de-DE', viewport: { width: 1220, height: 800 } })
     page.setDefaultTimeout(7000)
     const errors = []
     const requests = []
@@ -364,6 +364,7 @@ for (const engine of [chromium, webkit]) {
         convertFileSrc: (path) => URL.createObjectURL(path.endsWith('.mp4') ? new Blob([movie], { type: 'video/mp4' }) : new Blob([song], { type: 'audio/mpeg' })),
         invoke: async (name, args, ipc) => {
           switch (name) {
+            case 'set_interface': return
             case 'replace_document': {
               const {path,digest} = ipc.headers
               const bitmap = await createImageBitmap(new Blob([args],{type:'image/png'}))

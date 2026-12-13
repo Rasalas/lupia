@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useMagnify } from '../useMagnify'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mergeLineRects, toPageSpace } from '../model/annotations'
@@ -508,11 +509,11 @@ function ViewerPage({ copyArea, scanQr, readOnly, page, sources, number, width, 
           return renderPage(c, source, page.index, page.rotation, fullWidth, ctrl.signal, f?.interactive ? { onCanvases: setCanvases } : undefined)
         })
         .then(() => !ctrl.signal.aborted && setRendered(true))
-        .catch((e) => console.error('Seite konnte nicht gezeichnet werden', e))
+        .catch((e) => console.error(tr("Seite konnte nicht gezeichnet werden"), e))
       if (source.kind === 'pdf' && !hasOcr) {
         renderTextLayer(textBox.current!, source, page.index, page.rotation, fullWidth, ctrl.signal)
           .then((s) => !ctrl.signal.aborted && setSpans(s))
-          .catch((e) => console.error('Textebene fehlgeschlagen', e))
+          .catch((e) => console.error(tr("Textebene fehlgeschlagen"), e))
       }
     }, rendered ? 120 : 0)
     return () => {
@@ -581,7 +582,7 @@ function ViewerPage({ copyArea, scanQr, readOnly, page, sources, number, width, 
       {...area.handlers}
       className={`viewer-page${rendered ? '' : ' is-loading'}${page.crop && !cropEdit ? ' is-cropped' : ''}${dropTarget ? ' is-drop-target' : ''}`}
       style={{ width, height }}
-      aria-label={`Seite ${number}`}
+      aria-label={tr("Seite {0}", number)}
       onDragOver={(e) => {
         if (!acceptsPages(e)) return
         e.preventDefault()

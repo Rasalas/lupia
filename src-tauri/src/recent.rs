@@ -1,3 +1,4 @@
+use crate::ui;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_fs::FsExt;
@@ -55,7 +56,7 @@ pub fn remember_recent(app: AppHandle, path: PathBuf) -> Result<(), String> {
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let directory = path.is_dir();
     if !directory && !path.is_file() {
-        return Err("Keine Datei".into());
+        return Err(ui("Keine Datei", "Not a file").into());
     }
     let file = history(&app)?;
     let mut items = read(&file);
@@ -116,7 +117,7 @@ pub async fn reopen_recent(app: AppHandle, path: PathBuf, directory: bool) -> Re
     let file = history(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         if super::quick_preview() || !available(&read(&file), &path, directory) {
-            return Err("Eintrag nicht mehr verfügbar".into());
+            return Err(ui("Eintrag nicht mehr verfügbar", "Item no longer available").into());
         }
         super::allow_selection(&app.fs_scope(), &path, directory)
     })

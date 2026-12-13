@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
 import { BookOpen, Box, Mail, FileText, Film, Image, Music2, Table2 } from 'lucide-react'
 import { thumbnailFile } from '../desktop'
@@ -96,7 +97,7 @@ export function FileSidebar({ folder, files, edited, disabled, width, compact, o
   const current = useRef<HTMLButtonElement>(null)
   useEffect(() => { current.current?.scrollIntoView({ block: 'nearest' }) }, [folder.current, folder.imagesOnly])
   return <aside className={compact ? 'pages-panel file-sidebar' : 'sidebar file-sidebar'}
-    style={compact ? undefined : { width }} aria-label="Dateien im Ordner">
+    style={compact ? undefined : { width }} aria-label={tr("Dateien im Ordner")}>
     {children}
     <div className="file-list">
       {files.map((entry) => <button key={entry.path ?? entry.name} className="file-row"
@@ -104,9 +105,9 @@ export function FileSidebar({ folder, files, edited, disabled, width, compact, o
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onContext(entry, e.clientX, e.clientY) }}
         disabled={disabled} title={entry.name} onClick={(e) => { e.currentTarget.blur(); onChoose(entry) }}>
         <Thumbnail entry={entry} />
-        <span><strong>{entry.name}</strong><small>{entry.name.split('.').at(-1)?.toUpperCase()}{edited.has(entry) && ' · bearbeitet'}</small></span>
+        <span><strong>{entry.name}</strong><small>{entry.name.split('.').at(-1)?.toUpperCase()}{edited.has(entry) && tr(" · bearbeitet")}</small></span>
       </button>)}
     </div>
-    {!compact && <div className="sidebar-resize" onPointerDown={onResize} role="separator" aria-orientation="vertical" aria-label="Seitenleistenbreite" />}
+    {!compact && <div className="sidebar-resize" onPointerDown={onResize} role="separator" aria-orientation="vertical" aria-label={tr("Seitenleistenbreite")} />}
   </aside>
 }

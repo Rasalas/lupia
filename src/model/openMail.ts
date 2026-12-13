@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import type { Message } from './mail'
 
 export type Attachment = Message['attachments'][number]
@@ -12,7 +13,7 @@ export function readMessage(file: File, signal?:AbortSignal): Promise<Message> {
       worker.terminate()
       signal?.removeEventListener('abort',cancel)
       if (mail) resolve(mail)
-      else reject(new Error('Nachricht konnte nicht gelesen werden.'))
+      else reject(new Error(tr("Nachricht konnte nicht gelesen werden.")))
     }
     const timer = setTimeout(cancel,20000)
     signal?.addEventListener('abort',cancel)

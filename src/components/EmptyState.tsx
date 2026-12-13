@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useState, type ReactNode } from 'react'
 import {useLanguage} from '../locale'
 import {links,version} from '../config'
@@ -21,22 +22,22 @@ function RecentHistory({open}:{open:(item:RecentItem)=>void}) {
     void forgetRecent(path).then(items=>{setItems(items);setPinned(list=>list.filter(([p])=>path && p!==path))}).catch(()=>setError(true))
   }
   if (!items.length) return null
-  return <section className="recent-history" aria-label="Zuletzt geöffnet">
-    <header><h2>Zuletzt geöffnet</h2><button className="button is-quiet" onClick={()=>remove()}>Verlauf leeren</button></header>
-    {error && <p role="alert">Der Verlauf konnte nicht geändert werden.</p>}
+  return <section className="recent-history" aria-label={tr("Zuletzt geöffnet")}>
+    <header><h2>{tr("Zuletzt geöffnet")}</h2><button className="button is-quiet" onClick={()=>remove()}>{tr("Verlauf leeren")}</button></header>
+    {error && <p role="alert">{tr("Der Verlauf konnte nicht geändert werden.")}</p>}
     <div>{[true,false].map(directory=>{
       const group = items.filter(item=>item[1]===directory).sort((a,b)=>Number(isPinned(b[0]))-Number(isPinned(a[0])))
       const Symbol = directory ? Folder : File
       return !!group.length && <section key={String(directory)}>
-        <h3>{directory ? 'Ordner' : 'Dateien'}</h3>
+        <h3>{directory ? tr("Ordner") : tr("Dateien")}</h3>
         {group.map(item=>{
           const [path] = item
           const parts = path.split(/[\\/]/)
           const name = parts.pop() || path
           return <div key={path}>
             <button title={path} onClick={()=>open(item)}><Symbol size={18}/><span>{name}<small>{parts.at(-1)}</small></span></button>
-            <button aria-pressed={isPinned(path)} title={isPinned(path)?'Loslösen':'Anheften'} aria-label={name+' anheften'} onClick={()=>pin(path)}><Pin size={14} fill={isPinned(path)?'currentColor':'none'}/></button>
-            <button title="Aus dem Verlauf entfernen" aria-label={name+' aus dem Verlauf entfernen'} onClick={()=>remove(path)}><X size={14}/></button>
+            <button aria-pressed={isPinned(path)} title={isPinned(path)?tr("Loslösen"):tr("Anheften")} aria-label={isPinned(path) ? tr("{0} loslösen", name) : tr("{0} anheften", name)} onClick={()=>pin(path)}><Pin size={14} fill={isPinned(path)?'currentColor':'none'}/></button>
+            <button title={tr("Aus dem Verlauf entfernen")} aria-label={tr("{0} aus dem Verlauf entfernen", name)} onClick={()=>remove(path)}><X size={14}/></button>
           </div>
         })}
       </section>
@@ -61,41 +62,40 @@ interface Props {
 
 export function EmptyState({ onRecent, sessions, onOptions, onBlank, onOpen, onRestore, onDiscard, onUndo, onRedo, status, onSettings, shortcut }: Props) {
   const language=useLanguage()
-  const en=language==='en'
   const touch = useMedia(TOUCH)
   return (
     <div className="empty">
       <button className="tool start-settings" onClick={onSettings} aria-haspopup="dialog"
-        title={en?'Settings':'Einstellungen'} aria-label={en?'Settings':'Einstellungen'}>
+        title={tr("Einstellungen")} aria-label={tr("Einstellungen")}>
         <Icon name="settings" width={19} />
       </button>
       <div className="start-content">
         <section lang={language} className="open-area">
           <img className="app-mark" src="./icon.svg" width="112" height="112" alt="" />
           <h1>PDF Preview</h1>
-          <p>{en ? 'Open a file or browse a folder.' : touch ? 'Öffne eine Datei oder durchsuche einen Ordner.' : 'Öffne eine Datei oder einen Ordner zum Durchblättern.'}</p>
+          <p>{touch ? tr("Öffne eine Datei oder durchsuche einen Ordner.") : tr("Öffne eine Datei oder einen Ordner zum Durchblättern.")}</p>
           <div className="open-actions">
             <div className="open-picker">
               <button className="button is-primary" onClick={onOpen}>
                 <Icon name="open" width={18} />
-                {en?'Open …':'Öffnen …'}
+                {tr("Öffnen …")}
                 {touch ? null : <kbd>{shortcut}</kbd>}
               </button>
               {onOptions && (
-                <button className="button is-primary open-options" aria-label={en?'Open options':'Öffnungsoptionen'} aria-haspopup="menu"
-                  title="Datei oder Ordner öffnen" onClick={(e) => onOptions(e.currentTarget.parentElement!.getBoundingClientRect())}>
+                <button className="button is-primary open-options" aria-label={tr("Öffnungsoptionen")} aria-haspopup="menu"
+                  title={tr("Datei oder Ordner öffnen")} onClick={(e) => onOptions(e.currentTarget.parentElement!.getBoundingClientRect())}>
                   <ChevronDown size={16} />
                 </button>
               )}
             </div>
-            <button className="button" onClick={onBlank}><FilePlus2 size={18} />{en?'Blank document':'Leeres Dokument'}</button>
+            <button className="button" onClick={onBlank}><FilePlus2 size={18} />{tr("Leeres Dokument")}</button>
           </div>
-          <small>{en ? 'Drop text or images here, or paste with '+shortcut.replace('O','V') : touch ? 'PDF · Bilder · Video · Audio · EPUB · Text' : <>Text oder Bilder hier ablegen oder mit {shortcut.replace('O', 'V')} einfügen</>}</small>
+          <small>{touch ? tr("PDF · Bilder · Video · Audio · EPUB · Text") : <>{tr("Text oder Bilder hier ablegen oder mit")} {shortcut.replace('O', 'V')} {tr("einfügen")}</>}</small>
           {status}
           {(onUndo || onRedo) && (
             <div className="start-history">
-              {onUndo && <button className="button is-quiet" onClick={onUndo}><Icon name="undo" width={15} />Schließen widerrufen</button>}
-              {onRedo && <button className="button is-quiet" onClick={onRedo}><Icon name="redo" width={15} />Wiederholen</button>}
+              {onUndo && <button className="button is-quiet" onClick={onUndo}><Icon name="undo" width={15} />{tr("Schließen widerrufen")}</button>}
+              {onRedo && <button className="button is-quiet" onClick={onRedo}><Icon name="redo" width={15} />{tr("Wiederholen")}</button>}
             </div>
           )}
         </section>
@@ -103,14 +103,14 @@ export function EmptyState({ onRecent, sessions, onOptions, onBlank, onOpen, onR
           <div className="restore" key={session.pages[0].id}>
             <Icon name="restore" width={22} />
             <div>
-              <strong title={session.title}>{session.title || 'Unbenannt'}</strong>
+              <strong title={session.title}>{session.title || tr("Unbenannt")}</strong>
               <span>
-                {session.pages.length} {session.pages.length === 1 ? 'Seite' : 'Seiten'} · zuletzt bearbeitet{' '}
+                {session.pages.length} {session.pages.length === 1 ? tr("Seite") : tr("Seiten")} {tr("· zuletzt bearbeitet")}{' '}
                 {new Date(session.savedAt).toLocaleString(language, { dateStyle: 'medium', timeStyle: 'short' })}
               </span>
             </div>
-            <button className="button is-primary" onClick={()=>onRestore(session)}><Icon name="restore" width={15}/>{en?'Restore':'Wiederherstellen'}</button>
-            <button className="button is-quiet" onClick={()=>onDiscard(session)}>{en?'Discard':'Verwerfen'}</button>
+            <button className="button is-primary" onClick={()=>onRestore(session)}><Icon name="restore" width={15}/>{tr("Wiederherstellen")}</button>
+            <button className="button is-quiet" onClick={()=>onDiscard(session)}>{tr("Verwerfen")}</button>
           </div>
         ))}
         {onRecent && <RecentHistory open={onRecent}/>}

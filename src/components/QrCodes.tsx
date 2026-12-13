@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import type { decodeCodes } from './decodeCodes'
 import { CodeTarget } from './CodeTarget'
@@ -76,7 +77,7 @@ export function CodeTargets({values,scope}:{values:Codes;scope?:string}) {
     onPointerEnter={()=>clearTimeout(timer.current)}
     onPointerLeave={()=>{timer.current=window.setTimeout(()=>setActive(a=>a?.pinned ? a : undefined),240)}}>
     {values.map(({text,format,style},i)=><CodeTarget key={i} hint={JSON.stringify([scope,format,text])} style={style}
-      aria-label={(/QR/i.test(format) ? 'QR-Code' : 'Barcode')+' anzeigen'} aria-expanded={active?.index===i}
+      aria-label={tr("{0} anzeigen", /QR/i.test(format) ? tr("QR-Code") : 'Barcode')} aria-expanded={active?.index===i}
       onPointerEnter={e=>{
         const anchor=e.currentTarget
         setActive(a=>a?.pinned ? a : {anchor,index:i,pinned:false})
@@ -85,6 +86,6 @@ export function CodeTargets({values,scope}:{values:Codes;scope?:string}) {
       onClick={e=>setActive(active?.index===i && active.pinned ? undefined : {anchor:e.currentTarget,index:i,pinned:true})}
     />)}
     {active && values[active.index] && <CodePopover key={active.index} anchor={active.anchor} close={close}
-      label={/QR/i.test(values[active.index].format) ? 'QR-Code' : 'Barcode'} value={values[active.index].text}/>}
+      label={/QR/i.test(values[active.index].format) ? tr("QR-Code") : 'Barcode'} value={values[active.index].text}/>}
   </div>
 }

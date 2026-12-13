@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useReaderMarks } from './useReaderMarks'
 import { useMagnify } from '../useMagnify'
 import { createElement, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
@@ -15,12 +16,12 @@ function resolvePath(base: string, href: string) {
 }
 
 async function readBook(file: File) {
-  if (file.size > 96 * 1024 * 1024) throw new Error('Das EPUB ist größer als 96 MiB.')
+  if (file.size > 96 * 1024 * 1024) throw new Error(tr("Das EPUB ist größer als 96 MiB."))
   const bytes = new Uint8Array(await file.arrayBuffer())
   let remaining = 160 * 1024 * 1024
   const files = unzipSync(bytes, { filter: ({ name, originalSize }) => {
     if (!/\.(?:xml|opf|ncx|x?html?|png|jpe?g|gif|webp|avif)$/i.test(name)) return false
-    if (originalSize > 24 * 1024 * 1024 || (remaining -= originalSize) < 0) throw new Error('Die entpackten Buchinhalte sind zu groß.')
+    if (originalSize > 24 * 1024 * 1024 || (remaining -= originalSize) < 0) throw new Error(tr("Die entpackten Buchinhalte sind zu groß."))
     return true
   } })
   const xml = (path: string) => {
@@ -50,7 +51,7 @@ async function readBook(file: File) {
   const chapters = paths.map((path, i) => {
     const text = strFromU8(files[path])
     const heading = /<(?:h[1-3]|title)\b[^>]*>([^<]{1,140})</i.exec(text)?.[1]
-    return { path, label: labels.get(path) || heading || 'Kapitel ' + (i + 1) }
+    return { path, label: labels.get(path) || heading || tr("Kapitel ") + (i + 1) }
   })
   const fingerprint = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
   const id = 'epub-' + Array.from(fingerprint.slice(0,12)).join('-')
@@ -133,20 +134,20 @@ function Reader({ book, remember }: { book: Book; remember: boolean }) {
   }, [index, book, remember,font])
   return <div className="reading-area"><section className="book-preview">
     <div className="table-tools">
-      <button className="tool" aria-label="Vorheriges Kapitel" disabled={!index} onClick={() => go(index-1)}><ChevronLeft size={16} /></button>
-      <select aria-label="Inhaltsverzeichnis" value={index} onChange={(e) => go(Number(e.target.value))}>
+      <button className="tool" aria-label={tr("Vorheriges Kapitel")} disabled={!index} onClick={() => go(index-1)}><ChevronLeft size={16} /></button>
+      <select aria-label={tr("Inhaltsverzeichnis")} value={index} onChange={(e) => go(Number(e.target.value))}>
         {book.chapters.map(({label},i) => <option key={i} value={i}>{i+1} · {label}</option>)}
       </select>
-      <button className="tool" aria-label="Nächstes Kapitel" disabled={index === book.chapters.length-1} onClick={() => go(index+1)}><ChevronRight size={16} /></button>
-      <span>Kapitel {index+1} von {book.chapters.length}</span>
+      <button className="tool" aria-label={tr("Nächstes Kapitel")} disabled={index === book.chapters.length-1} onClick={() => go(index+1)}><ChevronRight size={16} /></button>
+      <span>{tr("Kapitel")} {index+1} {tr("von")} {book.chapters.length}</span>
       {notes.button}
-      <button className="tool" aria-label="Schrift verkleinern" disabled={font <= 13} onClick={() => setFont(font-2)}>A−</button>
-      <button className="tool" aria-label="Schrift vergrößern" disabled={font >= 35} onClick={() => setFont(font+2)}>A+</button>
+      <button className="tool" aria-label={tr("Schrift verkleinern")} disabled={font <= 13} onClick={() => setFont(font-2)}>A−</button>
+      <button className="tool" aria-label={tr("Schrift vergrößern")} disabled={font >= 35} onClick={() => setFont(font+2)}>A+</button>
     </div>
     <div ref={scroll} tabIndex={0} className="book-content">
       <article style={{ fontSize: font }}><small>{book.title}</small>
         <div ref={article} key={index} data-book-text onClickCapture={notes.click}>{content}</div>
-        {index+1 < book.chapters.length && <button className="button" onClick={() => go(index+1)}>Weiterlesen →</button>}
+        {index+1 < book.chapters.length && <button className="button" onClick={() => go(index+1)}>{tr("Weiterlesen →")}</button>}
       </article>
       {notes.actions}
     </div>
@@ -159,10 +160,10 @@ export default function BookPreview({ file, remember }: { file: File; remember: 
   useEffect(() => {
     let live = true
     void readBook(file).then((value) => { if (live) setBook(value) }).catch((e) => {
-      if (live) setError(e instanceof Error && e.message.includes('MiB') ? e.message : 'Das EPUB konnte nicht gelesen werden. Unterstützt werden DRM-freie Bücher.')
+      if (live) setError(e instanceof Error && e.message.includes('MiB') ? e.message : tr("Das EPUB konnte nicht gelesen werden. Unterstützt werden DRM-freie Bücher."))
     })
     return () => { live = false }
   }, [file])
-  if (!book) return <p className="preview-message">{error || 'Buch wird geöffnet …'}</p>
+  if (!book) return <p className="preview-message">{error || tr("Buch wird geöffnet …")}</p>
   return <Reader book={book} remember={remember} />
 }

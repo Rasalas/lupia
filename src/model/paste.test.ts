@@ -1,3 +1,4 @@
+import '../testGermanLocale'
 import { expect, it } from 'vitest'
 import { detectFormat } from './paste'
 import { attachmentName } from './mail'

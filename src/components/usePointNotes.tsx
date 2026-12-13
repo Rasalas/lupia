@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useLayoutEffect, useState } from 'react'
 import { MarkNote } from './MarkNote'
 import { useNoteKey } from './useNoteKey'
@@ -33,7 +34,7 @@ export function usePointNotes(kind:'time'|'cell', identity:string, remember:bool
     setPopup({id,anchor:element.getBoundingClientRect(),label})
   }
   const dialog = <>
-    {failed && <small role="alert">Notizen nur für diese Sitzung.</small>}
+    {failed && <small role="alert">{tr("Notizen nur für diese Sitzung.")}</small>}
     {popup && <MarkNote key={popup.id} anchor={popup.anchor} note={values.get(popup.id) ?? ''}
       label={popup.label} onSave={save} onRemove={values.has(popup.id) ? ()=>save() : undefined}
       onClose={()=>setPopup(undefined)} />}

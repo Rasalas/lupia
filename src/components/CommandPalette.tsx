@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
 import { Search } from 'lucide-react'
 import type { MenuItem } from './Menu'
@@ -19,9 +20,9 @@ export function CommandPalette({items,close}:{items:MenuItem[];close:()=>void}) 
     close()
     action.run()
   }
-  return <dialog className="dialog command-palette" ref={dialog} onClose={close} aria-label="Befehl suchen">
-    <label><Search size={17}/><input aria-label="Befehl suchen" role="combobox" aria-controls="commands" aria-expanded="true"
-      aria-activedescendant={actions[index]?'command-'+index:undefined} placeholder="Befehl suchen" value={query}
+  return <dialog className="dialog command-palette" ref={dialog} onClose={close} aria-label={tr("Befehl suchen")}>
+    <label><Search size={17}/><input aria-label={tr("Befehl suchen")} role="combobox" aria-controls="commands" aria-expanded="true"
+      aria-activedescendant={actions[index]?'command-'+index:undefined} placeholder={tr("Befehl suchen")} value={query}
       onChange={e=>{setQuery(e.target.value); setIndex(0)}} onKeyDown={e=>{
         if (e.key==='Enter') {e.preventDefault();run(index)}
         if (actions.length && (e.key==='ArrowDown'||e.key==='ArrowUp')) {
@@ -29,10 +30,10 @@ export function CommandPalette({items,close}:{items:MenuItem[];close:()=>void}) 
           setIndex((index+(e.key==='ArrowDown'?1:-1)+actions.length)%actions.length)
         }
       }}/></label>
-    <div role="listbox" id="commands" aria-label="Befehle">
+    <div role="listbox" id="commands" aria-label={tr("Befehle")}>
       {actions.map((a,i)=><button role="option" aria-selected={i===index} key={i} id={'command-'+i} tabIndex={-1}
         onClick={()=>run(i)}>{a.label}<kbd>{a.shortcut}</kbd></button>)}
-      {!actions.length && <p role="status">Kein passender Befehl</p>}
+      {!actions.length && <p role="status">{tr("Kein passender Befehl")}</p>}
     </div>
   </dialog>
 }

@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { links, version } from '../config'
@@ -14,7 +15,7 @@ export function Updates() {
   const [url,setUrl]=useState(links.source+'/releases')
   const check = async (install?: string) => {
     setBusy(true)
-    setMessage(install ? 'Update wird installiert …' : 'Suche nach Updates …')
+    setMessage(install ? tr("Update wird installiert …") : tr("Suche nach Updates …"))
     setUrl(links.source+'/releases')
     setManual(false)
     setRelease('')
@@ -28,23 +29,23 @@ export function Updates() {
         const tag=newestRelease(version,Array.isArray(data)?data:[data])
         const available=!!tag
         if (tag) setUrl(links.source+'/releases/tag/'+encodeURIComponent(tag))
-        setMessage(available ? 'Version ' + tag + ' ist verfügbar.' : 'Keine neuere Veröffentlichung gefunden.')
+        setMessage(available ? 'Version ' + tag + tr(" ist verfügbar.") : tr("Keine neuere Veröffentlichung gefunden."))
         setManual(available)
-      } else if (install && next) setMessage('Installiert. Starte die App neu.')
+      } else if (install && next) setMessage(tr("Installiert. Starte die App neu."))
       else {
-        setMessage(next ? 'Version ' + next + ' ist verfügbar.' : 'Du verwendest die aktuelle Version.')
+        setMessage(next ? 'Version ' + next + tr(" ist verfügbar.") : tr("Du verwendest die aktuelle Version."))
         setRelease(next)
       }
-    } catch { setMessage('Update konnte nicht abgeschlossen werden.'); setManual(true) }
+    } catch { setMessage(tr("Update konnte nicht abgeschlossen werden.")); setManual(true) }
     finally { setBusy(false) }
   }
   return <section className="updates">
-    <button className="button" disabled={busy} onClick={() => void check()}>Nach Updates suchen</button>
+    <button className="button" disabled={busy} onClick={() => void check()}>{tr("Nach Updates suchen")}</button>
     {message && <p role="status">{message}</p>}
     {manual && <button className="button" onClick={() => isDesktop ? void openExternal(url) :
-      window.open(url,'_blank','noopener')}>Download auf GitHub öffnen</button>}
+      window.open(url,'_blank','noopener')}>{tr("Download auf GitHub öffnen")}</button>}
     {release && <button className="button is-primary" onClick={() => {
-      if (window.confirm('Bitte sichere offene Dateien. Update jetzt installieren? Die App kann sich dabei schließen.')) void check(release)
-    }}><Download size={15}/>Update installieren</button>}
+      if (window.confirm(tr("Bitte sichere offene Dateien. Update jetzt installieren? Die App kann sich dabei schließen."))) void check(release)
+    }}><Download size={15}/>{tr("Update installieren")}</button>}
   </section>
 }

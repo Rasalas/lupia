@@ -1,3 +1,4 @@
+import { translateLabel, tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
 import { newId } from '../model/ids'
 import { SIGNATURE_INK } from '../model/signatures'
@@ -6,9 +7,9 @@ import { nibPaths, type Signature } from './AnnotationLayer'
 import { Icon } from './icons'
 
 const INKS = [
-  { color: SIGNATURE_INK, label: 'Schwarz' },
-  { color: '#1e3a8a', label: 'Dunkelblau' },
-  { color: '#2b5fd9', label: 'Königsblau' },
+  { color: SIGNATURE_INK, label: "Schwarz" },
+  { color: '#1e3a8a', label: "Dunkelblau" },
+  { color: '#2b5fd9', label: "Königsblau" },
 ]
 
 interface Props {
@@ -55,8 +56,8 @@ export function SignatureDialog({ onSave, onClose }: Props) {
 
   return (
     <dialog ref={dialog} className="dialog" onClose={onClose} aria-labelledby="signature-title">
-      <h2 id="signature-title">Neue Unterschrift</h2>
-      <p>Unterschreibe mit Maus, Trackpad, Stift oder Finger auf der Linie.</p>
+      <h2 id="signature-title">{tr("Neue Unterschrift")}</h2>
+      <p>{tr("Unterschreibe mit Maus, Trackpad, Stift oder Finger auf der Linie.")}</p>
       <svg
         ref={pad}
         className="signature-pad"
@@ -87,7 +88,7 @@ export function SignatureDialog({ onSave, onClose }: Props) {
         <line className="signature-baseline" x1="4%" x2="96%" y1="75%" y2="75%" />
         <path d={nibPaths(paths, 2.2, pressures)} fill={color} />
       </svg>
-      <div className="signature-inks" role="radiogroup" aria-label="Tintenfarbe">
+      <div className="signature-inks" role="radiogroup" aria-label={tr("Tintenfarbe")}>
         {INKS.map((ink) => (
           <button
             key={ink.color}
@@ -95,12 +96,12 @@ export function SignatureDialog({ onSave, onClose }: Props) {
             style={{ background: ink.color }}
             role="radio"
             aria-checked={color === ink.color}
-            aria-label={ink.label}
-            title={ink.label}
+            aria-label={translateLabel(ink.label)}
+            title={translateLabel(ink.label)}
             onClick={() => setColor(ink.color)}
           />
         ))}
-        <span>Tintenfarbe, später beim Platzieren änderbar</span>
+        <span>{tr("Tintenfarbe, später beim Platzieren änderbar")}</span>
       </div>
       <div className="dialog-actions">
         <button
@@ -112,15 +113,15 @@ export function SignatureDialog({ onSave, onClose }: Props) {
           disabled={!paths.length}
         >
           <Icon name="erase" width={15} />
-          Löschen
+          {tr("Löschen")}
         </button>
         <span />
         <button className="button" onClick={() => dialog.current!.close()}>
-          Abbrechen
+          {tr("Abbrechen")}
         </button>
         <button className="button is-primary" disabled={!paths.length} onClick={save}>
           <Icon name="check" width={15} />
-          Sichern
+          {tr("Sichern")}
         </button>
       </div>
     </dialog>

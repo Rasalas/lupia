@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { pageFromRecognition, type OcrPage } from '../model/ocr'
 import { rotatedSize } from '../model/pages'
 import type { PageSize, Rotation, Source } from '../model/types'
@@ -51,7 +52,7 @@ export async function recognizePages(jobs: Job[], hooks: Hooks): Promise<Outcome
       try {
         hooks.page(job, await readPage(job, hooks.progress))
       } catch (e) {
-        console.error('Texterkennung fehlgeschlagen', e)
+        console.error(tr("Texterkennung fehlgeschlagen"), e)
         failed.push(job)
       }
     }

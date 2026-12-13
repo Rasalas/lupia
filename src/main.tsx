@@ -4,6 +4,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { isDesktop } from './desktop'
 import './styles.css'
+import { initializePreferences } from './locale'
+
+initializePreferences(isDesktop ? (german, theme) => {
+  void import('@tauri-apps/api/core')
+    .then(({invoke}) => invoke('set_interface', { german, theme }))
+    .catch(error => console.warn('Could not update the native interface', error))
+} : undefined)
 
 // showModal() transfers focus immediately. Keep the caret and keyboard target,
 // but wait for navigation inside this dialog before drawing a focus ring.

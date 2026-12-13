@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import Reader from '@kenjiuno/msgreader'
 import PostalMime, { type Address } from 'postal-mime'
 
@@ -23,14 +24,14 @@ function address(a: Address): string {
 
 export function attachmentName(value?: string | null) {
   const name = value?.split(/[\\/]/).at(-1)?.replace(/[<>:"|?*\p{Cc}\p{Cf}]/gu, '_').trim().replace(/^[. ]+|[. ]+$/g, '')
-  return name || 'Anhang.bin'
+  return name || tr("Anhang.bin")
 }
 
 function fileName(value?:string|null, mime?:string, nested=false) {
   const name = attachmentName(value)
   const extension = nested ? 'msg' : mime==='message/rfc822' ? 'eml' : mime==='application/pdf' ? 'pdf' : ''
   if (!extension || name.toLowerCase().endsWith('.'+extension)) return name
-  return (name==='Anhang.bin' ? extension==='pdf' ? 'Dokument' : 'Nachricht' : name)+'.'+extension
+  return (name===tr("Anhang.bin") ? extension==='pdf' ? tr("Dokument") : tr("Nachricht") : name)+'.'+extension
 }
 
 export async function parseMessage({ name, data }: { name: string; data: ArrayBuffer }): Promise<Message> {

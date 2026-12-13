@@ -1,3 +1,4 @@
+import { tr, translateLabel, language } from '../locale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronUp, ChevronDown, FileDown, Maximize, MoveHorizontal, Paperclip, Printer, RectangleHorizontal, RectangleVertical, RotateCw, Scan, Scaling, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { CopyNameTaken, download, printDirect, systemPrint } from '../desktop'
@@ -17,7 +18,7 @@ const orientations = [
 const modes = [
   ['original','Originalgröße',Scan],['fit','Einpassen',Scaling],['fill','Füllen',Maximize],['width','Breite in cm',MoveHorizontal],
 ] as const
-const format = (n:number) => n.toLocaleString('de-DE',{maximumFractionDigits:2})
+const format = (n:number) => n.toLocaleString(language(),{maximumFractionDigits:2})
 const printable = (name:string) => fileType(name).startsWith('image/') || /\.(pdf|eml|msg|pptx|odp|txt|md|markdown|log|csv|tsv)$/i.test(name)
 type PDF = Awaited<ReturnType<typeof loadPdfBytes>>
 
@@ -54,7 +55,7 @@ function useProof(source:PrintSource|undefined, settings:PrintSettings, original
       else setProof({request,pdf,bytes,sizes})
     }
     const timer=setTimeout(()=>void prepare().catch(e=>{
-      if (!cancelled) setFailure({request,message:e instanceof Error && (e.message.startsWith('„') || e.message.startsWith('Das Papier')) ? e.message : 'Die Vorschau konnte nicht erstellt werden.'})
+      if (!cancelled) setFailure({request,message:e instanceof Error && (e.message.startsWith(tr("„")) || e.message.startsWith(tr("Das Papier"))) ? e.message : tr("Die Vorschau konnte nicht erstellt werden.")})
     }),120)
     return ()=>{cancelled=true; clearTimeout(timer); void pdf?.loadingTask.destroy()}
   },[request,source,settings,original,numbers])
@@ -128,19 +129,19 @@ export function PrintDialog({source,onClose}:{source:PrintSource;onClose:()=>voi
     setOutputError('')
     try {
       if (save) {
-        if (!await download(proof.bytes,source.title+' – Druck.pdf','application/pdf',true)) return
+        if (!await download(proof.bytes,source.title+tr(" – Druck.pdf"),'application/pdf',true)) return
       } else if (destination.job) await printDirect(proof.bytes,destination.job)
       else await systemPrint(proof.bytes,source.title)
       dialog.current?.close()
     } catch (error) {
-      setOutputError(error instanceof CopyNameTaken?'Bitte wähle für die Druckkopie einen neuen Namen.':save?'PDF konnte nicht gesichert werden.':'Druck fehlgeschlagen. Prüfe den Drucker oder wähle eine andere Ausgabe.')
+      setOutputError(error instanceof CopyNameTaken?tr("Bitte wähle für die Druckkopie einen neuen Namen."):save?tr("PDF konnte nicht gesichert werden."):tr("Druck fehlgeschlagen. Prüfe den Drucker oder wähle eine andere Ausgabe."))
     } finally {setBusy(false)}
   }
   const attachments=source.photos ? [] : source.attachments
   const available=attachments.flatMap((item,i)=>printable(item.name)?[i]:[])
-  const problem=attachmentsResult.error || (!input?'Anhänge werden vorbereitet …':'')
-    || (!numbers?.length?'Bitte gültige Seiten angeben.':'') || error || (pdf && failed===pdf?'Die Seite konnte nicht angezeigt werden.':'')
-  return <dialog ref={dialog} className={'dialog print-layout'+(source.photos?'':' document-proof')} aria-label="Druckvorschau"
+  const problem=attachmentsResult.error || (!input?tr("Anhänge werden vorbereitet …"):'')
+    || (!numbers?.length?tr("Bitte gültige Seiten angeben."):'') || error || (pdf && failed===pdf?tr("Die Seite konnte nicht angezeigt werden."):'')
+  return <dialog ref={dialog} className={'dialog print-layout'+(source.photos?'':' document-proof')} aria-label={tr("Druckvorschau")}
     onClose={onClose} onCancel={e=>{if(busy)e.preventDefault()}}
     onKeyDown={e=>{
       if ((e.target as Element).closest('input,select,textarea') || busy) return
@@ -148,8 +149,8 @@ export function PrintDialog({source,onClose}:{source:PrintSource;onClose:()=>voi
       if (e.key==='ArrowRight' || e.key==='PageDown') {e.preventDefault();move(1)}
     }}>
     <header>
-      <h2>Druckvorschau</h2><span title={source.title}>{source.title}</span>
-      <button className="tool" aria-label="Druckvorschau schließen" disabled={busy} onClick={()=>dialog.current?.close()}><X size={17}/></button>
+      <h2>{tr("Druckvorschau")}</h2><span title={source.title}>{source.title}</span>
+      <button className="tool" aria-label={tr("Druckvorschau schließen")} disabled={busy} onClick={()=>dialog.current?.close()}><X size={17}/></button>
     </header>
     <div className="print-grid">
       <div className="print-proof">
@@ -157,63 +158,63 @@ export function PrintDialog({source,onClose}:{source:PrintSource;onClose:()=>voi
           <PrintStack stage={stage} proof={proof} page={page} setPage={setPage} zoom={zoom}
             guides={showMargin && !original ? layout : undefined}
             grayscale={destination.grayscale} onReady={setRendered} onFailure={setFailed}/>
-          : <div className="print-status" role="status">{problem || 'Vorschau wird erstellt …'}</div>}
+          : <div className="print-status" role="status">{problem || tr("Vorschau wird erstellt …")}</div>}
         <div className="print-pager">
-          <small>{image ? (perSheet>1?'Erstes Bild':'Druckmaß')+' · '+format(image.w/10)+' × '+format(image.h/10)+' cm'
+          <small>{image ? (perSheet>1?tr("Erstes Bild"):tr("Druckmaß"))+' · '+format(image.w/10)+' × '+format(image.h/10)+' cm'
             : size && Math.round(size.width*25.4/72)+' × '+Math.round(size.height*25.4/72)+' mm'}</small>
           {count>1 && <div>
-            <button className="tool" aria-label="Vorherige Druckseite" disabled={page<=1} onClick={()=>move(-1)}><ChevronUp size={16}/></button>
-            <span aria-live="polite">Seite {page} von {count}</span>
-            <button className="tool" aria-label="Nächste Druckseite" disabled={page>=count} onClick={()=>move(1)}><ChevronDown size={16}/></button>
+            <button className="tool" aria-label={tr("Vorherige Druckseite")} disabled={page<=1} onClick={()=>move(-1)}><ChevronUp size={16}/></button>
+            <span aria-live="polite">{tr("Seite")} {page} {tr("von")} {count}</span>
+            <button className="tool" aria-label={tr("Nächste Druckseite")} disabled={page>=count} onClick={()=>move(1)}><ChevronDown size={16}/></button>
           </div>}
-          <button className="tool" aria-label={zoom?'Ganze Druckseite':'Druckvorschau vergrößern'} disabled={!proof} onClick={()=>setZoom(!zoom)}>{zoom?<ZoomOut size={16}/>:<ZoomIn size={16}/>}</button>
+          <button className="tool" aria-label={zoom?tr("Ganze Druckseite"):tr("Druckvorschau vergrößern")} disabled={!proof} onClick={()=>setZoom(!zoom)}>{zoom?<ZoomOut size={16}/>:<ZoomIn size={16}/>}</button>
         </div>
       </div>
       <fieldset className="print-controls" disabled={busy}>
         {destination.controls}
         {(total>1 || available.length>0) && <>
-          <label className="print-row"><span>{source.photos?'Bilder':'Seiten'}</span><select disabled={total<=1} value={range} onChange={e=>{setRange(e.target.value);setPage(1)}}>
-            <option value="all">{input?'Alle ('+total+')':'Alle'}</option>
-            <option value="current">{source.photos?'Aktuelles Bild':'Aktuelle Seite'} ({source.current})</option>
-            {!!source.selected.length && source.selected.length<total && <option value="selected">Auswahl ({source.selected.length})</option>}
-            <option value="custom">Eigener Bereich</option>
+          <label className="print-row"><span>{source.photos?tr("Bilder"):tr("Seiten")}</span><select disabled={total<=1} value={range} onChange={e=>{setRange(e.target.value);setPage(1)}}>
+            <option value="all">{input?tr("Alle (")+total+')':tr("Alle")}</option>
+            <option value="current">{source.photos?tr("Aktuelles Bild"):tr("Aktuelle Seite")} ({source.current})</option>
+            {!!source.selected.length && source.selected.length<total && <option value="selected">{tr("Auswahl (")}{source.selected.length})</option>}
+            <option value="custom">{tr("Eigener Bereich")}</option>
           </select></label>
-          {range==='custom' && <input className="print-range" aria-label="Seitenbereich" value={custom} aria-invalid={!numbers}
-            placeholder="z. B. 1–3, 5" onChange={e=>{setCustom(e.target.value);setPage(1)}}/>}
+          {range==='custom' && <input className="print-range" aria-label={tr("Seitenbereich")} value={custom} aria-invalid={!numbers}
+            placeholder={tr("z. B. 1–3, 5")} onChange={e=>{setCustom(e.target.value);setPage(1)}}/>}
         </>}
         {!!attachments.length && <section className="print-files">
-          <div><Paperclip size={14}/><strong>Anhänge</strong>
-            <button disabled={!available.length} onClick={()=>{chooseAttachments(checked.length===available.length?[]:available)}}>{checked.length===available.length?'Keine':'Alle'}</button>
+          <div><Paperclip size={14}/><strong>{tr("Anhänge")}</strong>
+            <button disabled={!available.length} onClick={()=>{chooseAttachments(checked.length===available.length?[]:available)}}>{checked.length===available.length?tr("Keine"):tr("Alle")}</button>
           </div>
           {attachments.map(({name},i)=><label className="print-check" key={i} title={name}>
             <input type="checkbox" disabled={!printable(name)} checked={checked.includes(i)} onChange={e=>{
               chooseAttachments(e.target.checked?[...checked,i]:checked.filter(k=>k!==i))
-            }}/><span>{name}</span>{!printable(name) && <small>Nicht druckbar</small>}
+            }}/><span>{name}</span>{!printable(name) && <small>{tr("Nicht druckbar")}</small>}
           </label>)}
         </section>}
         <section>
-          <h3>Seitenlayout</h3>
-          <label className="print-row"><span>Papier</span><select value={original?'document':paper} onChange={e=>{
+          <h3>{tr("Seitenlayout")}</h3>
+          <label className="print-row"><span>{tr("Papier")}</span><select value={original?'document':paper} onChange={e=>{
             setOriginal(e.target.value==='document')
             patch(e.target.value==='document'?{}:{paper:e.target.value as Paper})
           }}>
-            {!source.photos && <option value="document">Wie im Dokument</option>}
-            {(Object.keys(papers) as Paper[]).map(name=><option key={name} value={name}>{name} · {papers[name].map(format).join(' × ')} mm</option>)}
+            {!source.photos && <option value="document">{tr("Wie im Dokument")}</option>}
+            {(Object.keys(papers) as Paper[]).map(name=><option key={name} value={name}>{translateLabel(name)} · {papers[name].map(format).join(' × ')} mm</option>)}
           </select></label>
           {!original && <>
-            <div className="print-segments" role="group" aria-label="Ausrichtung">
-              {orientations.map(([value,label,Icon])=><button key={value} aria-pressed={orientation===value} onClick={()=>patch({orientation:value})}><Icon size={15}/>{label}</button>)}
+            <div className="print-segments" role="group" aria-label={tr("Ausrichtung")}>
+              {orientations.map(([value,label,Icon])=><button key={value} aria-pressed={orientation===value} onClick={()=>patch({orientation:value})}><Icon size={15}/>{translateLabel(label)}</button>)}
             </div>
-            <h3>{source.photos?'Bildgröße':'Skalierung'}</h3>
+            <h3>{source.photos?tr("Bildgröße"):tr("Skalierung")}</h3>
             <div className="print-modes">
               {modes.filter(([value])=>source.photos || value==='original' || value==='fit').map(([value,label,Icon])=>
-                <button key={value} aria-pressed={mode===value} onClick={()=>patch({mode:value})}><Icon size={15}/>{label}</button>)}
+                <button key={value} aria-pressed={mode===value} onClick={()=>patch({mode:value})}><Icon size={15}/>{translateLabel(label)}</button>)}
             </div>
-            {mode==='width' && <label className="print-row"><span>Breite (cm)</span><input type="number" step=".1" min=".1" max="120" value={width}
+            {mode==='width' && <label className="print-row"><span>{tr("Breite (cm)")}</span><input type="number" step=".1" min=".1" max="120" value={width}
               onChange={e=>patch({width:Math.min(120,Math.max(.1,Number(e.target.value)))})}/></label>}
-            {mode==='original' && estimate && <small>Maßangabe fehlt. Lange Seite auf bis zu 14,8 cm geschätzt.</small>}
-            {photoLayout?.limited && <small>Auf den verfügbaren Platz verkleinert.</small>}
-            {!!numbers && numbers.length>1 && <label className="print-row"><span>{source.photos?'Bilder':'Seiten'} pro Blatt</span>
+            {mode==='original' && estimate && <small>{tr("Maßangabe fehlt. Lange Seite auf bis zu 14,8 cm geschätzt.")}</small>}
+            {photoLayout?.limited && <small>{tr("Auf den verfügbaren Platz verkleinert.")}</small>}
+            {!!numbers && numbers.length>1 && <label className="print-row"><span>{source.photos?tr("Bilder"):tr("Seiten")} {tr("pro Blatt")}</span>
               <select className="print-count" value={perSheet} onChange={e=>patch({perSheet:Number(e.target.value)})}>
                 {Array.from({length:Math.min(16,numbers.length)},(_,i)=><option key={i}>{i+1}</option>)}
               </select>
@@ -226,13 +227,13 @@ export function PrintDialog({source,onClose}:{source:PrintSource;onClose:()=>voi
       </fieldset>
     </div>
     {source.invoice && proof && <p className="print-invoice-note">{!source.photos && proof && proof.bytes===source.bytes && source.originalInvoice
-      ? 'Die PDF-Kopie enthält die eingebettete Rechnungs-XML.'
-      : 'Geänderte Druckkopien enthalten keine Rechnungs-XML. Das Original bleibt erhalten.'}</p>}
+      ? tr("Die PDF-Kopie enthält die eingebettete Rechnungs-XML.")
+      : tr("Geänderte Druckkopien enthalten keine Rechnungs-XML. Das Original bleibt erhalten.")}</p>}
     {outputError && <p role="alert">{outputError}</p>}
     <footer>
-      <button className="button is-quiet" title="Als PDF sichern …" disabled={!ready} onClick={()=>void submit(true)}><FileDown size={16}/>Als PDF sichern …</button>
-      <button className="button" disabled={busy} onClick={()=>dialog.current?.close()}>Abbrechen</button>
-      <button className="button is-primary" disabled={!ready || destination.disabled} onClick={()=>void submit(false)}><Printer size={16}/>{busy?'Bitte warten …':destination.label}</button>
+      <button className="button is-quiet" title={tr("Als PDF sichern …")} disabled={!ready} onClick={()=>void submit(true)}><FileDown size={16}/>{tr("Als PDF sichern …")}</button>
+      <button className="button" disabled={busy} onClick={()=>dialog.current?.close()}>{tr("Abbrechen")}</button>
+      <button className="button is-primary" disabled={!ready || destination.disabled} onClick={()=>void submit(false)}><Printer size={16}/>{busy?tr("Bitte warten …"):destination.label}</button>
     </footer>
   </dialog>
 }

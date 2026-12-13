@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, CircleDot, Pause, Play, X } from 'lucide-react'
 import type { Page, Sources } from '../model/types'
@@ -23,9 +24,9 @@ function Slide({page,number,sources,fields,active,onReady}: Omit<Props,'pages'|'
   },[page,sources,fields])
   const [loaded,setLoaded] = useState(false)
   useEffect(()=>{ if (active && loaded) onReady(number) },[active,loaded,number,onReady])
-  if (failed) return active && <span>Folie nicht verfügbar</span>
-  return url ? <img hidden={!active} src={url} alt={'Folie '+number} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)} /> :
-    active && <span>Folie wird geladen …</span>
+  if (failed) return active && <span>{tr("Folie nicht verfügbar")}</span>
+  return url ? <img hidden={!active} src={url} alt={tr("Folie ")+number} onLoad={()=>setLoaded(true)} onError={()=>setFailed(true)} /> :
+    active && <span>{tr("Folie wird geladen …")}</span>
 }
 
 export function Presentation({ pages,index,sources,fields,close }:Props) {
@@ -114,7 +115,7 @@ export function Presentation({ pages,index,sources,fields,close }:Props) {
   },[laser])
   const go = (n:number) => { setPlaying(false); show(Math.min(last,Math.max(0,n))) }
   const toggle = () => { if (slide===last) show(0); setPlaying(!auto) }
-  return <dialog ref={dialog} className="presentation" data-laser={laser} aria-label="Präsentation" onClose={()=>close(slide)}
+  return <dialog ref={dialog} className="presentation" data-laser={laser} aria-label={tr("Präsentation")} onClose={()=>close(slide)}
     onClick={e=>{ if (!laser && e.target instanceof HTMLImageElement) go(slide+(e.clientX<innerWidth*.3?-1:1)) }}
     onKeyDown={e=>{
       if (e.key==='Escape') dialog.current?.close()
@@ -133,20 +134,20 @@ export function Presentation({ pages,index,sources,fields,close }:Props) {
     {[slide,slide+1,slide-1].map(i=>pages[i] && <Slide key={pages[i].id} page={pages[i]} number={i+1}
       sources={sources} fields={fields} active={i===slide} onReady={setReady}/>)}
     <span ref={pointer} className="laser-dot" aria-hidden="true" hidden/>
-    <nav aria-label="Präsentationssteuerung">
-      <button className="tool" aria-label="Vorherige Folie" disabled={!slide} onClick={()=>go(slide-1)}><ChevronLeft size={18}/></button>
+    <nav aria-label={tr("Präsentationssteuerung")}>
+      <button className="tool" aria-label={tr("Vorherige Folie")} disabled={!slide} onClick={()=>go(slide-1)}><ChevronLeft size={18}/></button>
       <span aria-live="polite">{slide+1} / {pages.length}</span>
-      <button className="tool" aria-label="Nächste Folie" disabled={slide===last} onClick={()=>go(slide+1)}><ChevronRight size={18}/></button>
+      <button className="tool" aria-label={tr("Nächste Folie")} disabled={slide===last} onClick={()=>go(slide+1)}><ChevronRight size={18}/></button>
       {last>0 && <>
-        <button className="tool" aria-label={auto?'Wiedergabe pausieren':'Automatisch abspielen'} title={auto?'Wiedergabe pausieren':'Automatisch abspielen'}
+        <button className="tool" aria-label={auto?tr("Wiedergabe pausieren"):tr("Automatisch abspielen")} title={auto?tr("Wiedergabe pausieren"):tr("Automatisch abspielen")}
           onClick={toggle}>{auto?<Pause size={16}/>:<Play size={16}/>}</button>
-        <select aria-label="Sekunden pro Folie" value={seconds} onChange={e=>{setSeconds(Number(e.target.value));dialog.current?.focus()}}>
+        <select aria-label={tr("Sekunden pro Folie")} value={seconds} onChange={e=>{setSeconds(Number(e.target.value));dialog.current?.focus()}}>
           {[5,10,15,30].map(n=><option key={n} value={n}>{n} s</option>)}
         </select>
       </>}
-      <button className="tool" aria-label="Laserpointer" aria-pressed={laser} title="Laserpointer (L)"
+      <button className="tool" aria-label={tr("Laserpointer")} aria-pressed={laser} title={tr("Laserpointer (L)")}
         onClick={()=>setLaser(value=>!value)}><CircleDot size={17}/></button>
-      <button className="tool" title="Präsentation beenden (Esc)" aria-label="Präsentation beenden" onClick={()=>dialog.current?.close()}><X size={18}/></button>
+      <button className="tool" title={tr("Präsentation beenden (Esc)")} aria-label={tr("Präsentation beenden")} onClick={()=>dialog.current?.close()}><X size={18}/></button>
     </nav>
   </dialog>
 }

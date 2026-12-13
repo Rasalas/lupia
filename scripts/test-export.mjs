@@ -21,7 +21,7 @@ const pdf = { name: 'Rechnung.pdf', mimeType: 'application/pdf', buffer: Buffer.
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 840 } })
+    const page = await browser.newPage({locale:'de-DE', viewport: { width: 1280, height: 840 } })
     const errors = []
     page.on('console', (m) => { if (m.type() === 'error') console.error(m.text()) })
     page.on('pageerror', (e) => errors.push(e))

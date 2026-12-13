@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { newId } from './ids'
 import type { Point } from './types'
 
@@ -31,16 +32,16 @@ export function importSignatures(text: string, known: Signature[]): Signature[] 
   try {
     data = JSON.parse(text)
   } catch {
-    throw new SignatureFileError('Die Datei ist keine Unterschriften-Datei.')
+    throw new SignatureFileError(tr("Die Datei ist keine Unterschriften-Datei."))
   }
   const list = (data as { format?: unknown; signatures?: unknown })?.signatures
   if ((data as { format?: unknown })?.format !== FORMAT || !Array.isArray(list)) {
-    throw new SignatureFileError('Die Datei ist keine Unterschriften-Datei.')
+    throw new SignatureFileError(tr("Die Datei ist keine Unterschriften-Datei."))
   }
   const seen = new Set(known.map(fingerprint))
   const out: Signature[] = []
   for (const item of list) {
-    if (!isSignature(item)) throw new SignatureFileError('Die Unterschriften-Datei ist beschädigt.')
+    if (!isSignature(item)) throw new SignatureFileError(tr("Die Unterschriften-Datei ist beschädigt."))
     const { w, h, paths, pressures, color, image } = item
     const signature: Signature = { id: newId(), w, h, paths, ...(pressures ? { pressures } : {}), ...(color ? { color } : {}), ...(image ? { image } : {}) }
     if (seen.has(fingerprint(signature))) continue

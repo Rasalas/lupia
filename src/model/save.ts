@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { fileType } from './folder'
 import type { State } from '../state'
 import type { Page, Source } from './types'
@@ -26,7 +27,7 @@ export function originalFormat(source: Source): SaveFormat | undefined {
 
 export function saveName(title: string, suffix: string, extension: string) {
   if (suffix || !/^\.[a-z]+$/i.test(extension)) return title + suffix + extension
-  return title + ' – Kopie' + extension
+  return title + tr(" – Kopie") + extension
 }
 
 /** A session-only link to the bytes actually opened. Never persist the path. */

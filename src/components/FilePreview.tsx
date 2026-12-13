@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { lazy, Suspense, useEffect, useState, type RefObject } from 'react'
 import { MediaPreview } from './MediaPreview'
 import { codeLanguages, previewType } from '../model/folder'
@@ -12,13 +13,13 @@ const TextReader = lazy(() => import('./TextReader'))
 
 export function FilePreview({ file, paused, remember, onAttachment }: { onAttachment:(file:File)=>void; file: File; paused: RefObject<boolean>; remember: boolean }) {
   const type = previewType(file.name)
-  if (/\.(docx|xlsx|odt|ods|ics|vcf|zip)$/i.test(file.name)) return <Suspense fallback="Wird geöffnet …"><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
-  if (type.startsWith('model/')) return <Suspense fallback="Modell wird geöffnet …"><ModelPreview file={file} /></Suspense>
+  if (/\.(docx|xlsx|odt|ods|ics|vcf|zip)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
+  if (type.startsWith('model/')) return <Suspense fallback={tr("Modell wird geöffnet …")}><ModelPreview file={file} /></Suspense>
   if (type === 'message/rfc822' || type === 'application/vnd.ms-outlook') {
-    return <Suspense fallback="Nachricht wird geöffnet …"><MailPreview file={file} remember={remember} onAttachment={onAttachment} /></Suspense>
+    return <Suspense fallback={tr("Nachricht wird geöffnet …")}><MailPreview file={file} remember={remember} onAttachment={onAttachment} /></Suspense>
   }
   if (type === 'application/epub+zip') {
-    return <Suspense fallback="Buch wird geöffnet …"><BookPreview file={file} remember={remember} /></Suspense>
+    return <Suspense fallback={tr("Buch wird geöffnet …")}><BookPreview file={file} remember={remember} /></Suspense>
   }
   return type.startsWith('text/') ? <TextPreview file={file} remember={remember} /> : <MediaPreview remember={remember} file={file} paused={paused} />
 }
@@ -34,18 +35,18 @@ function TextPreview({ file, remember }: { file: File; remember:boolean }) {
       const encoding = bytes[0] === 255 && bytes[1] === 254 ? 'utf-16le' : bytes[0] === 254 && bytes[1] === 255 ? 'utf-16be' : 'utf-8'
       if (live) setData(new TextDecoder(encoding).decode(bytes))
     }
-    void read().catch(() => { if (live) setError('Datei konnte nicht gelesen werden.') })
+    void read().catch(() => { if (live) setError(tr("Datei konnte nicht gelesen werden.")) })
     return () => { live = false }
   }, [file])
 
   if (error) return <p className="preview-message" role="alert">{error}</p>
-  if (data === undefined) return <p className="preview-message">Wird geladen …</p>
+  if (data === undefined) return <p className="preview-message">{tr("Wird geladen …")}</p>
   if (/\.(csv|tsv)$/i.test(file.name)) {
-    return <Suspense fallback="Wird formatiert …"><TablePreview remember={remember} text={data} file={file} /></Suspense>
+    return <Suspense fallback={tr("Wird formatiert …")}><TablePreview remember={remember} text={data} file={file} /></Suspense>
   }
   if (Object.hasOwn(codeLanguages, file.name.split('.').at(-1)!.toLowerCase())) {
-    return <Suspense fallback="Wird formatiert …"><SourcePreview file={file} text={data} /></Suspense>
+    return <Suspense fallback={tr("Wird formatiert …")}><SourcePreview file={file} text={data} /></Suspense>
   }
-  return <Suspense fallback="Wird formatiert …"><TextReader text={data} remember={remember}
+  return <Suspense fallback={tr("Wird formatiert …")}><TextReader text={data} remember={remember}
     markdown={type === 'text/markdown'} clipped={file.size > 2 * 1024 * 1024} /></Suspense>
 }

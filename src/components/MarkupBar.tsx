@@ -1,3 +1,4 @@
+import { translateLabel, tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
 import { shortcutLabel, type Bindings } from './Shortcuts'
 import { nibPaths, type MarkupStyle, type Signature, type Tool } from './AnnotationLayer'
@@ -8,21 +9,21 @@ export const HIGHLIGHT_COLORS = ['#ffd400', '#7ee36a', '#7cc7ff', '#ff8fc7', '#c
 const WIDTHS = [1, 2, 4]
 const SIZES = [10, 12, 14, 18, 24, 36]
 
-const captions: Partial<Record<Tool, string>> = { highlight: 'Hervorheben', ink: 'Zeichnen', redact: 'Schwärzen', text: 'Text' }
+const captions: Partial<Record<Tool, string>> = { highlight: "Hervorheben", ink: "Zeichnen", redact: "Schwärzen", text: 'Text' }
 
 const SHAPES: { tool: Tool; icon: IconName; label: string }[] = [
-  { tool: 'rect', icon: 'square', label: 'Rechteck' },
+  { tool: 'rect', icon: 'square', label: "Rechteck" },
   { tool: 'ellipse', icon: 'circle', label: 'Oval' },
-  { tool: 'line', icon: 'line', label: 'Linie' },
-  { tool: 'arrow', icon: 'arrow', label: 'Pfeil' },
+  { tool: 'line', icon: 'line', label: "Linie" },
+  { tool: 'arrow', icon: 'arrow', label: "Pfeil" },
 ]
 
 const TOOLS: { tool: Tool; icon: IconName; label: string }[] = [
-  { tool: 'select', icon: 'cursor', label: 'Auswählen (Text und Markierungen)' },
-  { tool: 'highlight', icon: 'marker', label: 'Text hervorheben' },
-  { tool: 'ink', icon: 'pen', label: 'Zeichnen' },
-  { tool: 'nib', icon: 'nib', label: 'Füller (dünn bei schnellen Strichen, mit Stift nach Druck)' },
-  { tool: 'redact', icon: 'redact', label: 'Bereich schwärzen' },
+  { tool: 'select', icon: 'cursor', label: "Auswählen (Text und Markierungen)" },
+  { tool: 'highlight', icon: 'marker', label: "Text hervorheben" },
+  { tool: 'ink', icon: 'pen', label: "Zeichnen" },
+  { tool: 'nib', icon: 'nib', label: "Füller (dünn bei schnellen Strichen, mit Stift nach Druck)" },
+  { tool: 'redact', icon: 'redact', label: "Bereich schwärzen" },
   { tool: 'text', icon: 'text', label: 'Text' },
 ]
 
@@ -69,40 +70,40 @@ export function MarkupBar(p: Props) {
   const textMode = p.selectedKind === 'text' || (p.selectedKind === null && p.tool === 'text')
 
   return (
-    <div className={`markup-bar${p.compact ? ' is-compact' : ''}`} role="toolbar" aria-label="Markierungswerkzeuge">
+    <div className={`markup-bar${p.compact ? ' is-compact' : ''}`} role="toolbar" aria-label={tr("Markierungswerkzeuge")}>
       <div className="toolbar-group markup-tools">
-        {p.onPhoto && <button className="tool" aria-label="Bild anpassen" title="Zuschneiden, begradigen und Farben anpassen" onClick={p.onPhoto}>
-          <Icon name="crop"/><span>Bild anpassen</span>
+        {p.onPhoto && <button className="tool" aria-label={tr("Bild anpassen")} title={tr("Zuschneiden, begradigen und Farben anpassen")} onClick={p.onPhoto}>
+          <Icon name="crop"/><span>{tr("Bild anpassen")}</span>
         </button>}
         {TOOLS.map((t) => (
-          <button key={t.tool} className="tool" title={t.label + ' ' + shortcutLabel(p.bindings[t.tool])} aria-label={t.label} aria-pressed={p.tool === t.tool}
+          <button key={t.tool} className="tool" title={translateLabel(t.label) + ' ' + shortcutLabel(p.bindings[t.tool])} aria-label={translateLabel(t.label)} aria-pressed={p.tool === t.tool}
             onMouseDown={(e) => { if (t.tool === 'highlight' || t.tool === 'redact') e.preventDefault() }}
             onClick={() => p.onTool(t.tool)}>
             <Icon name={t.icon} />
-            {captions[t.tool] && <span>{captions[t.tool]}</span>}
+            {captions[t.tool] && <span>{translateLabel(captions[t.tool] ?? "")}</span>}
           </button>
         ))}
-        <label className="tool shape-picker" data-active={!!shape} title="Beim Ziehen ⇧ halten für Quadrate, Kreise und Winkel in 45°-Schritten">
-          <Icon name={shape?.icon ?? 'square'} /><span>{shape?.label ?? 'Formen'}</span><Icon name="down" width={12} />
-          <select aria-label="Formen" value={shape?.tool ?? ''} onChange={(e) => {
+        <label className="tool shape-picker" data-active={!!shape} title={tr("Beim Ziehen ⇧ halten für Quadrate, Kreise und Winkel in 45°-Schritten")}>
+          <Icon name={shape?.icon ?? 'square'} /><span>{shape ? translateLabel(shape.label) : tr("Formen")}</span><Icon name="down" width={12} />
+          <select aria-label={tr("Formen")} value={shape?.tool ?? ''} onChange={(e) => {
             p.onTool(e.target.value as Tool)
             e.target.blur()
           }}>
-            <option disabled value="">Formen</option>
-            {SHAPES.map((s) => <option value={s.tool} key={s.tool}>{s.label}</option>)}
+            <option disabled value="">{tr("Formen")}</option>
+            {SHAPES.map((s) => <option value={s.tool} key={s.tool}>{translateLabel(s.label)}</option>)}
           </select>
         </label>
         <div className="signature-picker" ref={picker}>
           <button
             className="tool"
-            title="Unterschrift"
-            aria-label="Unterschrift"
+            title={tr("Unterschrift")}
+            aria-label={tr("Unterschrift")}
             aria-pressed={p.tool === 'signature'}
             aria-haspopup="menu"
             aria-expanded={signatureMenu}
             onClick={() => setSignatureMenu((o) => !o)}
           >
-            <Icon name="signature" /><span>Unterschreiben</span>
+            <Icon name="signature" /><span>{tr("Unterschreiben")}</span>
           </button>
           {signatureMenu ? (
             <div className="signature-menu" role="menu">
@@ -110,7 +111,7 @@ export function MarkupBar(p: Props) {
                 <div key={s.id} className="signature-item">
                   <button
                     role="menuitem"
-                    aria-label="Diese Unterschrift platzieren"
+                    aria-label={tr("Diese Unterschrift platzieren")}
                     onClick={() => {
                       p.onSignature(s)
                       setSignatureMenu(false)
@@ -124,7 +125,7 @@ export function MarkupBar(p: Props) {
                       )}
                     </svg>
                   </button>
-                  <button className="signature-delete" aria-label="Unterschrift löschen" onClick={() => p.onDeleteSignature(s.id)}>
+                  <button className="signature-delete" aria-label={tr("Unterschrift löschen")} onClick={() => p.onDeleteSignature(s.id)}>
                     <Icon name="close" width={12} height={12} />
                   </button>
                 </div>
@@ -137,34 +138,34 @@ export function MarkupBar(p: Props) {
                   p.onNewSignature()
                 }}
               >
-                Neue Unterschrift …
+                {tr("Neue Unterschrift …")}
               </button>
               <div className="signature-transfer">
                 <button
                   role="menuitem"
-                  title="Unterschriften-Datei (JSON) oder Bild einer Unterschrift (PNG, JPEG)"
+                  title={tr("Unterschriften-Datei (JSON) oder Bild einer Unterschrift (PNG, JPEG)")}
                   onClick={() => {
                     setSignatureMenu(false)
                     p.onImportSignatures()
                   }}
                 >
                   <Icon name="import" width={14} />
-                  Importieren …
+                  {tr("Importieren …")}
                 </button>
                 <button
                   role="menuitem"
                   disabled={!p.signatures.length}
-                  title="Als Datei sichern, etwa für einen anderen Browser oder ein anderes Gerät"
+                  title={tr("Als Datei sichern, etwa für einen anderen Browser oder ein anderes Gerät")}
                   onClick={() => {
                     setSignatureMenu(false)
                     p.onExportSignatures()
                   }}
                 >
                   <Icon name="export" width={14} />
-                  Exportieren …
+                  {tr("Exportieren …")}
                 </button>
               </div>
-              <p className="signature-note">Unterschriften werden nur in diesem Browser gespeichert. Mit „Exportieren“ nimmst du sie in einen anderen mit.</p>
+              <p className="signature-note">{tr("Unterschriften werden nur in diesem Browser gespeichert. Mit „Exportieren“ nimmst du sie in einen anderen mit.")}</p>
             </div>
           ) : null}
         </div>
@@ -174,9 +175,9 @@ export function MarkupBar(p: Props) {
 
       <div className="markup-style">
       {!showStyle ? null : p.tool === 'redact' || p.selectedKind === 'redact' ? (
-        <strong className="redact-hint">{p.tool === 'redact' ? 'Bereich zum Schwärzen aufziehen' : 'Schwärzung ausgewählt'}</strong>
+        <strong className="redact-hint">{p.tool === 'redact' ? tr("Bereich zum Schwärzen aufziehen") : tr("Schwärzung ausgewählt")}</strong>
       ) : <>
-        <div className="swatches" role="radiogroup" aria-label="Farbe">
+        <div className="swatches" role="radiogroup" aria-label={tr("Farbe")}>
           {(highlightMode ? HIGHLIGHT_COLORS : COLORS).map((c) => {
             const active = highlightMode ? p.highlightColor === c : p.style.color === c
             return (
@@ -186,7 +187,7 @@ export function MarkupBar(p: Props) {
                 style={{ background: c }}
                 role="radio"
                 aria-checked={active}
-                aria-label={`Farbe ${c}`}
+                aria-label={tr("Farbe {0}", c)}
                 onClick={() => (highlightMode ? p.onHighlightColor(c) : p.onStyle({ color: c }))}
               />
             )
@@ -198,7 +199,7 @@ export function MarkupBar(p: Props) {
             <div className="markup-sep" />
             {textMode ? (
               <label className="size-select">
-                <span>Größe</span>
+                <span>{tr("Größe")}</span>
                 <select value={p.style.size} onChange={(e) => p.onStyle({ size: Number(e.target.value) })}>
                   {SIZES.map((s) => (
                     <option key={s} value={s}>
@@ -208,14 +209,14 @@ export function MarkupBar(p: Props) {
                 </select>
               </label>
             ) : (
-              <div className="widths" role="radiogroup" aria-label="Linienstärke">
+              <div className="widths" role="radiogroup" aria-label={tr("Linienstärke")}>
                 {WIDTHS.map((w) => (
                   <button
                     key={w}
                     className={`width${p.style.width === w ? ' is-active' : ''}`}
                     role="radio"
                     aria-checked={p.style.width === w}
-                    aria-label={`Linienstärke ${w} pt`}
+                    aria-label={tr("Linienstärke {0} pt", w)}
                     onClick={() => p.onStyle({ width: w })}
                   >
                     <span style={{ height: w + 1 }} />
@@ -229,7 +230,7 @@ export function MarkupBar(p: Props) {
       {p.compact ? (
         <button className="button is-primary markup-done" onClick={p.onDone}>
           <Icon name="check" width={15} />
-          Fertig
+          {tr("Fertig")}
         </button>
       ) : (
         <span className="markup-hint">{hint(p.tool, p.signature)}</span>
@@ -242,20 +243,20 @@ export function MarkupBar(p: Props) {
 function hint(tool: Tool, signature: Signature | null): string {
   switch (tool) {
     case 'redact':
-      return 'Mit Esc zur Auswahl wechseln und Bereiche bearbeiten'
+      return tr("Mit Esc zur Auswahl wechseln und Bereiche bearbeiten")
     case 'select':
       return ''
     case 'highlight':
-      return 'Text auswählen, um ihn hervorzuheben'
+      return tr("Text auswählen, um ihn hervorzuheben")
     case 'ink':
-      return 'Auf der Seite zeichnen'
+      return tr("Auf der Seite zeichnen")
     case 'nib':
-      return 'Schreiben wie mit Füller: langsam dick, schnell dünn'
+      return tr("Schreiben wie mit Füller: langsam dick, schnell dünn")
     case 'text':
-      return 'Auf die Seite klicken und schreiben'
+      return tr("Auf die Seite klicken und schreiben")
     case 'signature':
-      return signature ? 'Auf die Seite klicken, um die Unterschrift zu platzieren' : ''
+      return signature ? tr("Auf die Seite klicken, um die Unterschrift zu platzieren") : ''
     default:
-      return 'Auf der Seite ziehen'
+      return tr("Auf der Seite ziehen")
   }
 }

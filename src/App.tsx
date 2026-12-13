@@ -1,3 +1,4 @@
+import { tr, translateLabel, useLanguage } from './locale'
 import { ArrowLeft, ChevronDown, Play, Save } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
 import { CompareDialog } from './components/CompareDialog'
@@ -58,7 +59,6 @@ import type { Annotation } from './model/types'
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3, 4]
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
-const MOD = isMac ? '⌘' : 'Strg+'
 
 
 interface Toast {
@@ -90,6 +90,8 @@ function changed(doc: State) {
 }
 
 export default function App({ quick = false }: { quick?: boolean }) {
+  useLanguage()
+  const MOD = isMac ? '⌘' : tr("Strg+")
   const [state, dispatch] = useReducer(reducer, initialState)
   const pages = pagesOf(state)
   const redacted = useMemo(() => hasRedactions(pages), [pages])
@@ -232,7 +234,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (!live || localStorage.getItem('recovery')==='off') return
       setSessions(stored)
       setPersisting(true)
-    }).catch(()=>{if (live) toast('Entwürfe konnten nicht geladen werden. Bitte sichere Änderungen manuell.')})
+    }).catch(()=>{if (live) toast(tr("Entwürfe konnten nicht geladen werden. Bitte sichere Änderungen manuell."))})
     return ()=>{live=false}
   }, [quick,toast])
 
@@ -246,7 +248,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     let pending: Promise<unknown> | undefined
     const flush = ()=>pending ??= saveSessions(all).catch(error=>{
       pending=undefined
-      toast('Entwürfe konnten nicht gespeichert werden. Bitte sichere Änderungen manuell.')
+      toast(tr("Entwürfe konnten nicht gespeichert werden. Bitte sichere Änderungen manuell."))
       throw error
     })
     flushDrafts.current=flush
@@ -272,7 +274,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   useEffect(() => setScrollRequest((n) => n + 1), [layoutKey])
 
   useEffect(() => {
-    document.title = pages.length ? `${state.title || 'Unbenannt'} – PDF Preview` : 'PDF Preview'
+    document.title = pages.length ? `${state.title || tr("Unbenannt")} – PDF Preview` : 'PDF Preview'
   }, [pages.length, state.title])
 
   useEffect(() => setActiveHit(null), [q, pages, state.sources])
@@ -319,9 +321,9 @@ export default function App({ quick = false }: { quick?: boolean }) {
     const n = hits.scans.length
     const scanPages = pagesRef.current.filter((p) => hits.scans.includes(p.id))
     toast(
-      `${n === 1 ? 'Eine Seite ist ein Scan ohne Text und wird' : `${n} Seiten sind Scans ohne Text und werden`} bei der Suche übergangen.`,
+      tr("{0} bei der Suche übergangen.", n === 1 ? tr("Eine Seite ist ein Scan ohne Text und wird") : tr("{0} Seiten sind Scans ohne Text und werden", n)),
       true,
-      { label: 'Text erkennen', run: () => recogniseRef.current(scanPages) },
+      { label: tr("Text erkennen"), run: () => recogniseRef.current(scanPages) },
     )
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hits, q, reading])
@@ -368,7 +370,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const showEntry = async (next: Folder, loaded?: File, closing = false) => {
     if (switching.current || task || cropping) return
     switching.current = true
-    setTask({ label: `„${next.current.name}“ wird geladen`, progress: null })
+    setTask({ label: tr("„{0}“ wird geladen", next.current.name), progress: null })
     try {
       let doc = drafts.current.get(next.current)
       let media: File | undefined
@@ -393,7 +395,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         } catch (e) {
           if (next.entries.length < 2) throw e
           // Keep the folder controls available even if a sibling is corrupt or has disappeared.
-          failure = e instanceof ImportError ? e.message : `„${next.current.name}“ konnte nicht geöffnet werden.`
+          failure = e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht geöffnet werden.", next.current.name)
           media = new File([], next.current.name)
           doc = initialState
         }
@@ -442,7 +444,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       setMenu(null)
 
     } catch (e) {
-      toast(e instanceof ImportError ? e.message : `„${next.current.name}“ konnte nicht geöffnet werden.`)
+      toast(e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht geöffnet werden.", next.current.name))
     } finally {
       switching.current = false
       setPasswordRequest(null)
@@ -457,14 +459,14 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const browse = (next: Folder | undefined | null) => {
-    if (next && (edited.size || (pages.length && !folder && recoverable))) return toast('Bitte schließe zuerst die bearbeiteten Dateien.')
+    if (next && (edited.size || (pages.length && !folder && recoverable))) return toast(tr("Bitte schließe zuerst die bearbeiteten Dateien."))
     if (next) void showEntry(next)
-    else if (next === undefined) toast('In diesem Ordner wurden keine unterstützten Dateien gefunden.')
+    else if (next === undefined) toast(tr("In diesem Ordner wurden keine unterstützten Dateien gefunden."))
   }
 
   const openFolder = () => {
     if (!isDesktop) return folderInput.current?.click()
-    void chooseFolder().then(browse).catch(() => toast('Ordner konnte nicht geöffnet werden.'))
+    void chooseFolder().then(browse).catch(() => toast(tr("Ordner konnte nicht geöffnet werden.")))
   }
 
   const openSelection = async (selection: File[]) => {
@@ -475,15 +477,15 @@ export default function App({ quick = false }: { quick?: boolean }) {
       return
     }
     if (edited.size || (pages.length && !folder && recoverable)) {
-      toast('Bitte sichere deine Änderungen und schließe das Dokument zuerst.')
+      toast(tr("Bitte sichere deine Änderungen und schließe das Dokument zuerst."))
       return
     }
     const siblings = selection.length === 1 && fileType(file.name) !== 'application/pdf'
       ? await folderFor(file).catch(() => undefined) : undefined
     const entries = selection.map((f) => ({ name: f.name, load: async () => f, path: pathOf(f) }))
-    const next = siblings ?? makeFolder('Auswahl', entries, selection.length === 1 ? file.name : undefined)
+    const next = siblings ?? makeFolder(tr("Auswahl"), entries, selection.length === 1 ? file.name : undefined)
     if (next) await showEntry(next, selection.length === 1 ? file : undefined)
-    else toast('Dieses Dateiformat wird nicht unterstützt.')
+    else toast(tr("Dieses Dateiformat wird nicht unterstützt."))
   }
 
   // Imports run one after another, so files dropped in quick succession keep their order.
@@ -495,7 +497,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       void openSelection(files)
       return
     }
-    if (!pages.length && drafts.current.size) return toast('Bitte schließe zuerst die bearbeiteten Dateien.')
+    if (!pages.length && drafts.current.size) return toast(tr("Bitte schließe zuerst die bearbeiteten Dateien."))
     if (switching.current) return
     // Anchored to a page rather than an index, which an import still ahead in the queue would shift.
     const before = pagesRef.current[at]?.id ?? null
@@ -512,7 +514,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       if (cancelled) break
       const more = queued.current - 1
       setTask({
-        label: `„${file.name}“ wird geladen${more > 0 ? ` (noch ${more})` : ''}`,
+        label: tr("„{0}“ wird geladen{1}", file.name, more > 0 ? tr(" (noch {0})", more) : ''),
         progress: files.length > 1 ? i / files.length : null,
         cancel,
       })
@@ -521,7 +523,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         sources.push(...added)
       } catch (e) {
         console.error(e)
-        toast(e instanceof ImportError ? e.message : `„${file.name}“ konnte nicht importiert werden.`)
+        toast(e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht importiert werden.", file.name))
       } finally {
         setPasswordRequest(null)
         queued.current--
@@ -548,7 +550,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
           if (selection.length && pages.length) void openSelection(selection)
           else if (selection.length) importFiles(selection, 0)
         } else browse(selection)
-      }).catch(() => toast('Datei oder Ordner konnte nicht geöffnet werden.'))
+      }).catch(() => toast(tr("Datei oder Ordner konnte nicht geöffnet werden.")))
       return
     }
     insertAt.current = null
@@ -561,7 +563,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       void chooseFiles(!!pages.length).then((selection) => {
         if (Array.isArray(selection)) importFiles(selection, at)
         else browse(selection)
-      }).catch(() => toast('Die Auswahl konnte nicht geöffnet werden. Bitte prüfe die Zugriffsrechte.'))
+      }).catch(() => toast(tr("Die Auswahl konnte nicht geöffnet werden. Bitte prüfe die Zugriffsrechte.")))
       return
     }
     insertAt.current = at
@@ -584,7 +586,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     if (!inPlace || !disk) return isDesktop ? setExportMode('pdf') : exportPdf(pages)
     if (!recoverable) return
     saving.current = true
-    setTask({label:'Änderungen werden gesichert', progress:null})
+    setTask({label:tr("Änderungen werden gesichert"), progress:null})
     try {
       const { exportFiles } = await import('./pdf/files')
       const result = await exportFiles(pages, state.sources, state.title, {
@@ -599,8 +601,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
       }
     } catch (error) {
       setSaveError(error instanceof Error && error.name==='UnsupportedGlyph' ? error.message : error === 'changed'
-        ? 'Die Datei wurde außerhalb der App geändert oder verschoben. Sichere deine Änderungen als Kopie.'
-        : 'Die Originaldatei konnte nicht aktualisiert werden. Du kannst eine Kopie sichern.')
+        ? tr("Die Datei wurde außerhalb der App geändert oder verschoben. Sichere deine Änderungen als Kopie.")
+        : tr("Die Originaldatei konnte nicht aktualisiert werden. Du kannst eine Kopie sichern."))
       setExportMode('pdf')
     } finally {
       saving.current = false
@@ -616,7 +618,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     const output = plan.numbers.map((n) => list[n - 1])
     if (list.some((p) => state.sources[p.sourceId].signed) &&
         (plan.format !== 'pdf' || plan.compress || plan.password || withoutJbig2 || !originalPdf(output, state.sources, state.fields)) &&
-        !window.confirm('Dieser Export übernimmt bisherige digitale Signaturen nicht. Kopie trotzdem erstellen?')) return
+        !window.confirm(tr("Dieser Export übernimmt bisherige digitale Signaturen nicht. Kopie trotzdem erstellen?"))) return
     const invoiceCopy = containsInvoice(output, state.sources)
     const unchangedInvoice = invoiceCopy && !redacted && !plan.compress && !plan.password && !withoutJbig2 &&
       plan.format === 'pdf' && originalInvoice(output, state.sources, state.fields)
@@ -624,18 +626,18 @@ export default function App({ quick = false }: { quick?: boolean }) {
       setExportMode(list === pages ? 'pdf' : 'selection')
       return
     }
-    if (invoiceCopy && !unchangedInvoice && !redacted && plan.format === 'pdf') suffix += ' – ohne Rechnungs-XML'
-    if (redacted) suffix += ' – geschwärzt'
-    if (plan.password) suffix += ' – geschützt'
-    const title = state.title.trim() || 'Unbenannt'
+    if (invoiceCopy && !unchangedInvoice && !redacted && plan.format === 'pdf') suffix += tr(" – ohne Rechnungs-XML")
+    if (redacted) suffix += tr(" – geschwärzt")
+    if (plan.password) suffix += tr(" – geschützt")
+    const title = state.title.trim() || tr("Unbenannt")
     let cancelled = false
     let stats: CompressStats | undefined
-    const label = plan.format !== 'pdf' ? 'Seiten werden exportiert' : plan.password ? 'PDF wird geschützt' : plan.compress ? 'Kleineres PDF wird erstellt' : withoutJbig2 ? 'PDF ohne JBIG2 wird erstellt' : 'PDF wird erstellt'
+    const label = plan.format !== 'pdf' ? tr("Seiten werden exportiert") : plan.password ? tr("PDF wird geschützt") : plan.compress ? tr("Kleineres PDF wird erstellt") : withoutJbig2 ? tr("PDF ohne JBIG2 wird erstellt") : tr("PDF wird erstellt")
     setTask({ label, progress: 0, cancel: () => (cancelled = true) })
     try {
       const { exportFiles } = await import('./pdf/files')
       const progress = (done: number, total: number) => {
-        if (cancelled) throw new DOMException('Abgebrochen', 'AbortError')
+        if (cancelled) throw new DOMException(tr("Abgebrochen"), 'AbortError')
         setTask((t) => t && { ...t, progress: done / total })
       }
       const result = await exportFiles(list, state.sources, title, plan, {
@@ -648,13 +650,13 @@ export default function App({ quick = false }: { quick?: boolean }) {
         const { savingsMessage } = await import('./pdf/export')
         toast(savingsMessage(result.bytes.length, stats), true)
       }
-      if (reading && !unchangedInvoice && plan.keepText !== false && (plan.format === 'pdf' || plan.format === 'split')) toast('Die Texterkennung läuft noch. Seiten, die sie noch nicht gelesen hat, sind im gesicherten PDF nicht durchsuchbar.', true)
+      if (reading && !unchangedInvoice && plan.keepText !== false && (plan.format === 'pdf' || plan.format === 'split')) toast(tr("Die Texterkennung läuft noch. Seiten, die sie noch nicht gelesen hat, sind im gesicherten PDF nicht durchsuchbar."), true)
     } catch (e) {
       if (e instanceof CopyNameTaken) {
-        toast('Diese Datei gibt es schon. Wähle für die Kopie einen neuen Namen.')
+        toast(tr("Diese Datei gibt es schon. Wähle für die Kopie einen neuen Namen."))
       } else if (!(e instanceof DOMException && e.name === 'AbortError')) {
         console.error(e)
-        toast(e instanceof Error && e.name==='UnsupportedGlyph' ? e.message : e instanceof Error && e.name === 'Jbig2Error' ? 'Ein JBIG2-Bild ließ sich nicht umwandeln, das PDF wurde nicht gesichert.' : 'Der Export ist fehlgeschlagen. Es wurde keine Kopie gesichert.')
+        toast(e instanceof Error && e.name==='UnsupportedGlyph' ? e.message : e instanceof Error && e.name === 'Jbig2Error' ? tr("Ein JBIG2-Bild ließ sich nicht umwandeln, das PDF wurde nicht gesichert.") : tr("Der Export ist fehlgeschlagen. Es wurde keine Kopie gesichert."))
       }
     } finally {
       setTask(null)
@@ -672,25 +674,25 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const print = () => void outputPrint()
   const outputPrint = async (save = false) => {
     if ((!pages.length && !preview) || task || previewError) return
-    const title = preview?.name.replace(/\.[^.]+$/, '') || state.title || 'Dokument'
+    const title = preview?.name.replace(/\.[^.]+$/, '') || state.title || tr("Dokument")
     const current = preview ? 1 : Math.max(1,currentIndex+1)
     const selected = preview ? [] : pages.flatMap((page,i)=>selection.has(page.id) ? [i+1] : [])
     if (!save && !preview && pages.every(p=>state.sources[p.sourceId].kind==='image')) {
       setProof({photos:true,title,current,selected,pages,sources:state.sources,fields:state.fields})
       return
     }
-    setTask({ label: 'Druck wird vorbereitet', progress: null })
+    setTask({ label: tr("Druck wird vorbereitet"), progress: null })
     try {
       const original=preview ? undefined : originalInvoice(pages,state.sources,state.fields)
       const bytes = preview ? await (await import('./pdf/preview-print')).previewPdf(preview)
         : original ?? await (await import('./pdf/export')).buildPdf(pages, state.sources, title, undefined, { fields: state.fields, ocr: state.ocr })
-      if (save) return void await download(bytes, title + ' – Druck.pdf')
+      if (save) return void await download(bytes, title + tr(" – Druck.pdf"))
       const document = await (await import('pdf-lib')).PDFDocument.load(bytes)
       const attachments = preview ? openMessages.get(preview)?.attachments ?? [] : []
       setProof({photos:false,title,current,selected,document,bytes,attachments,originalInvoice:!!original,invoice:!preview && containsInvoice(pages,state.sources)})
     } catch (e) {
       console.error(e)
-      toast(e instanceof Error && ['PreviewPrintError','UnsupportedGlyph'].includes(e.name) ? e.message : 'Der Druck konnte nicht vorbereitet werden.')
+      toast(e instanceof Error && ['PreviewPrintError','UnsupportedGlyph'].includes(e.name) ? e.message : tr("Der Druck konnte nicht vorbereitet werden."))
     } finally { setTask(null) }
   }
 
@@ -719,8 +721,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
     if (!enabled) {
       setSessions([])
       setPersisting(true)
-      void saveSessions([]).catch(()=>toast('Entwürfe konnten nicht gelöscht werden.'))
-      if (isDesktop) void forgetRecent().catch(()=>toast('Der Verlauf konnte nicht gelöscht werden.'))
+      void saveSessions([]).catch(()=>toast(tr("Entwürfe konnten nicht gelöscht werden.")))
+      if (isDesktop) void forgetRecent().catch(()=>toast(tr("Der Verlauf konnte nicht gelöscht werden.")))
       localStorage.removeItem('reading-positions-v1')
       localStorage.removeItem(codeHintKey)
       for (const key of Object.keys(localStorage)) if (key.startsWith('epub-') || key.startsWith('text-notes-')) localStorage.removeItem(key)
@@ -834,35 +836,35 @@ export default function App({ quick = false }: { quick?: boolean }) {
 
   const has = selection.size > 0
   const count = selection.size
-  const pageWord = count === 1 ? 'Seite' : `${count} Seiten`
+  const pageWord = count === 1 ? tr("Seite") : tr("{0} Seiten", count)
 
   /** One page: alone, so it can be resized, or with the next. Several: those, named, in the order of the list. */
   const combineItems = (): MenuItem[] => {
     if (count !== 1) {
-      return [{ label: `${pageNumbers(selectedPages.map((p) => pages.indexOf(p) + 1))} auf ein A4-Blatt legen`, icon: 'combine', disabled: count < 2, run: () => combine(selectedPages) }]
+      return [{ label: tr("{0} auf ein A4-Blatt legen", pageNumbers(selectedPages.map((p) => pages.indexOf(p) + 1))), icon: 'combine', disabled: count < 2, run: () => combine(selectedPages) }]
     }
     const [page] = selectedPages
     const next = pages[pages.indexOf(page) + 1]
     return [
-      { label: 'Auf ein A4-Blatt legen', icon: 'combine', disabled: state.sources[page.sourceId].kind === 'blank', run: () => combine([page]) },
-      { label: 'Mit nächster Seite auf ein A4-Blatt legen', icon: 'combine', disabled: !next, run: () => next && combine([page, next]) },
+      { label: tr("Auf ein A4-Blatt legen"), icon: 'combine', disabled: state.sources[page.sourceId].kind === 'blank', run: () => combine([page]) },
+      { label: tr("Mit nächster Seite auf ein A4-Blatt legen"), icon: 'combine', disabled: !next, run: () => next && combine([page, next]) },
     ]
   }
 
   const pageMenu = (): MenuItem[] => [
-    { label: 'Nach links drehen', icon: 'rotateLeft', shortcut: shortcutLabel(bindings.left), disabled: !has, run: () => dispatch({ type: 'rotate', delta: -90 }) },
-    { label: 'Nach rechts drehen', icon: 'rotateRight', shortcut: shortcutLabel(bindings.right), disabled: !has, run: () => dispatch({ type: 'rotate', delta: 90 }) },
-    { label: 'Duplizieren', icon: 'duplicate', shortcut: shortcutLabel(bindings.duplicate), disabled: !has, run: () => dispatch({ type: 'duplicate' }) },
-    { label: 'Text erkennen …', icon: 'scanText', disabled: !has || reading, run: () => recognise(selectedPages) },
-    { label: 'Beschneiden …', icon: 'crop', shortcut: shortcutLabel(bindings.crop), disabled: !has, run: () => startCrop(menu?.kind === 'page' ? (menu.from ?? menu.on) : undefined) },
+    { label: tr("Nach links drehen"), icon: 'rotateLeft', shortcut: shortcutLabel(bindings.left), disabled: !has, run: () => dispatch({ type: 'rotate', delta: -90 }) },
+    { label: tr("Nach rechts drehen"), icon: 'rotateRight', shortcut: shortcutLabel(bindings.right), disabled: !has, run: () => dispatch({ type: 'rotate', delta: 90 }) },
+    { label: tr("Duplizieren"), icon: 'duplicate', shortcut: shortcutLabel(bindings.duplicate), disabled: !has, run: () => dispatch({ type: 'duplicate' }) },
+    { label: tr("Text erkennen …"), icon: 'scanText', disabled: !has || reading, run: () => recognise(selectedPages) },
+    { label: tr("Beschneiden …"), icon: 'crop', shortcut: shortcutLabel(bindings.crop), disabled: !has, run: () => startCrop(menu?.kind === 'page' ? (menu.from ?? menu.on) : undefined) },
     ...combineItems(),
     'separator',
-    { label: 'Dateien danach einfügen …', icon: 'file', run: () => openFiles() },
-    { label: 'Leere Seite danach einfügen', icon: 'blank', run: () => insertBlank() },
+    { label: tr("Dateien danach einfügen …"), icon: 'file', run: () => openFiles() },
+    { label: tr("Leere Seite danach einfügen"), icon: 'blank', run: () => insertBlank() },
     'separator',
-    { label: `${pageWord} als PDF sichern …`, icon: 'export', disabled: !has, run: () => exportPdf(selectedPages, count === 1 ? ` – Seite ${pages.indexOf(selectedPages[0]) + 1}` : ' – Auswahl') },
+    { label: tr("{0} als PDF sichern …", pageWord), icon: 'export', disabled: !has, run: () => exportPdf(selectedPages, count === 1 ? tr(" – Seite {0}", pages.indexOf(selectedPages[0]) + 1) : tr(" – Auswahl")) },
     'separator',
-    { label: `${pageWord} löschen`, icon: 'trash', shortcut: '⌫', disabled: !has, danger: true, run: () => dispatch({ type: 'remove' }) },
+    { label: tr("{0} löschen", pageWord), icon: 'trash', shortcut: '⌫', disabled: !has, danger: true, run: () => dispatch({ type: 'remove' }) },
   ]
 
   const onThumbContextMenu = (e: MouseEvent, id: string) => {
@@ -872,8 +874,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const gapMenu = (at: number): MenuItem[] => [
-    { label: 'Dateien hier einfügen …', icon: 'file', run: () => openFiles(at) },
-    { label: 'Leere Seite hier einfügen', icon: 'blank', run: () => insertBlank(at) },
+    { label: tr("Dateien hier einfügen …"), icon: 'file', run: () => openFiles(at) },
+    { label: tr("Leere Seite hier einfügen"), icon: 'blank', run: () => insertBlank(at) },
   ]
 
   // Buttons on a page act on that page alone: after inserting files all added pages are selected,
@@ -904,25 +906,25 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const openAttachment = (file:File) => {
-    const next = makeFolder('Anhang',[{name:file.name,load:async()=>file}])
+    const next = makeFolder(tr("Anhang"),[{name:file.name,load:async()=>file}])
     if (folder && preview && next) void showEntry({...next,parentMail:{folder,file:preview}}, file)
   }
 
   const closeDocument = (home=false) => {
     if (saving.current) return
     if (!home && folder?.parentMail) {
-      if (recoverable && !window.confirm('Änderungen an diesem Anhang verwerfen?')) return
+      if (recoverable && !window.confirm(tr("Änderungen an diesem Anhang verwerfen?"))) return
       void showEntry(folder.parentMail.folder,folder.parentMail.file,true)
       return
     }
     const draft = drafts.current.keys().next().value
     if (draft && folder) {
-      if (edited.has(folder.current) && !window.confirm('Änderungen an dieser Datei verwerfen?')) return
+      if (edited.has(folder.current) && !window.confirm(tr("Änderungen an dieser Datei verwerfen?"))) return
       // Retain every other draft while closing just this file.
       void showEntry({ ...folder, current: draft, imagesOnly: false }, undefined, true)
       return
     }
-    if (!home && recoverable && !window.confirm('Änderungen an diesem Dokument verwerfen?')) return
+    if (!home && recoverable && !window.confirm(tr("Änderungen an diesem Dokument verwerfen?"))) return
     setAreaPage(undefined)
     paused.current = false
     setFolder(undefined)
@@ -937,29 +939,29 @@ export default function App({ quick = false }: { quick?: boolean }) {
   // Only offered when the pages hold JBIG2 scans; `symbols` asks first (see Jbig2Dialog).
   const jbig2Kinds = new Set(pages.map((p) => state.sources[p.sourceId].jbig2))
   const jbig2 = jbig2Kinds.has('symbols') ? 'symbols' : jbig2Kinds.has('lossless') ? 'lossless' : null
-  const saveWithoutJbig2 = () => exportPdf(pages, ' – ohne JBIG2', { withoutJbig2: true })
+  const saveWithoutJbig2 = () => exportPdf(pages, tr(" – ohne JBIG2"), { withoutJbig2: true })
 
-  const compatibility: MenuItem[] = jbig2 && !redacted ? [{ label: 'Ohne JBIG2 sichern …', icon: 'withoutJbig2' as const, run: () => (jbig2 === 'symbols' ? setJbig2Warning(true) : saveWithoutJbig2()) }] : []
+  const compatibility: MenuItem[] = jbig2 && !redacted ? [{ label: tr("Ohne JBIG2 sichern …"), icon: 'withoutJbig2' as const, run: () => (jbig2 === 'symbols' ? setJbig2Warning(true) : saveWithoutJbig2()) }] : []
 
   const openMenu = (): MenuItem[] => [
-    { label: 'Datei öffnen …', icon: 'file', shortcut: `${MOD}O`, run: () => openFiles(0) },
-    { label: 'Ordner öffnen …', icon: 'open', run: openFolder },
+    { label: tr("Datei öffnen …"), icon: 'file', shortcut: `${MOD}O`, run: () => openFiles(0) },
+    { label: tr("Ordner öffnen …"), icon: 'open', run: openFolder },
   ]
   const saveMenu = (): MenuItem[] => [
-    { label:'Kopie sichern …', icon:'duplicate', shortcut:'⇧'+MOD+'S', run:() => setExportMode('pdf') },
-    ...(count && count < pages.length ? [{ label:'Auswahl sichern …', icon:'export' as const, run:() => setExportMode('selection') }] : []),
+    { label:tr("Kopie sichern …"), icon:'duplicate', shortcut:'⇧'+MOD+'S', run:() => setExportMode('pdf') },
+    ...(count && count < pages.length ? [{ label:tr("Auswahl sichern …"), icon:'export' as const, run:() => setExportMode('selection') }] : []),
     'separator',
-    ...(inPlace !== 'pdf' ? [{label:'Als PDF sichern …', icon:'blank' as const, run:() => void exportPdf(pages,'',{}, {format:'pdf',numbers:[1],compress:false})}] : []),
-    {label:inPlace === 'pdf' ? 'Mit Passwort schützen …' : 'Als geschützte PDF sichern …', icon:'shield', run:() => setExportMode('protect')},
-    ...(pages.length > 1 ? [{label:'Einzel-PDFs sichern …',icon:'split' as const,run:() => setExportMode('split')}] : []),
+    ...(inPlace !== 'pdf' ? [{label:tr("Als PDF sichern …"), icon:'blank' as const, run:() => void exportPdf(pages,'',{}, {format:'pdf',numbers:[1],compress:false})}] : []),
+    {label:inPlace === 'pdf' ? tr("Mit Passwort schützen …") : tr("Als geschützte PDF sichern …"), icon:'shield', run:() => setExportMode('protect')},
+    ...(pages.length > 1 ? [{label:tr("Einzel-PDFs sichern …"),icon:'split' as const,run:() => setExportMode('split')}] : []),
   ]
   const zoomMenu = (): MenuItem[] => [
-    { label: 'Ganze Seite', icon: 'fitPage', run: () => setZoom('page') },
-    { label: 'An Breite anpassen', icon: 'fitWidth', run: () => setZoom('fit') },
-    { label: 'Originalgröße', shortcut: shortcutLabel(bindings.actual), run: () => setZoom(1) },
+    { label: tr("Ganze Seite"), icon: 'fitPage', run: () => setZoom('page') },
+    { label: tr("An Breite anpassen"), icon: 'fitWidth', run: () => setZoom('fit') },
+    { label: tr("Originalgröße"), shortcut: shortcutLabel(bindings.actual), run: () => setZoom(1) },
     'separator',
-    { label: 'Vergrößern', icon: 'zoomIn', shortcut: `${MOD}+`, run: () => zoomBy(1) },
-    { label: 'Verkleinern', icon: 'zoomOut', shortcut: `${MOD}−`, run: () => zoomBy(-1) },
+    { label: tr("Vergrößern"), icon: 'zoomIn', shortcut: `${MOD}+`, run: () => zoomBy(1) },
+    { label: tr("Verkleinern"), icon: 'zoomOut', shortcut: `${MOD}−`, run: () => zoomBy(-1) },
   ]
   const copyImage = async (page: Page, area?: Rect) => {
     try {
@@ -971,8 +973,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
       }
       setAreaPage(undefined)
-      toast(area ? 'Bereich kopiert.' : 'Bild kopiert.', true)
-    } catch { toast('Das Bild konnte nicht in die Zwischenablage kopiert werden.') }
+      toast(area ? tr("Bereich kopiert.") : tr("Bild kopiert."), true)
+    } catch { toast(tr("Das Bild konnte nicht in die Zwischenablage kopiert werden.")) }
   }
   // macOS can send Edit > Copy without a corresponding keydown in the web view.
   useEffect(() => {
@@ -995,7 +997,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
   const trashFile = async (entry: FolderEntry) => {
     if (!folder || !entry.path || task || cropping || switching.current) return
-    if (edited.has(entry)) return toast('Die Datei hat einen Entwurf. Sichere und schließe ihn zuerst.')
+    if (edited.has(entry)) return toast(tr("Die Datei hat einen Entwurf. Sichere und schließe ihn zuerst."))
     try {
       const { invoke } = await import('@tauri-apps/api/core')
       if (!await invoke<boolean>('trash_file', { path: entry.path })) return
@@ -1007,20 +1009,20 @@ export default function App({ quick = false }: { quick?: boolean }) {
         const current = files[index + 1] ?? files[index - 1] ?? entries[0]
         await showEntry({ ...folder, entries, current, imagesOnly: folder.imagesOnly && files.length > 1 })
       }
-      toast('„' + entry.name + '“ wurde in den Papierkorb verschoben.', true)
-    } catch { toast('Die Datei konnte nicht in den Papierkorb verschoben werden.') }
+      toast(tr("„") + entry.name + tr("“ wurde in den Papierkorb verschoben."), true)
+    } catch { toast(tr("Die Datei konnte nicht in den Papierkorb verschoben werden.")) }
   }
   const fileActions = (entry?: FolderEntry, context = false): MenuItem[] => {
     if (!entry || !folder || quick) return []
-    const copy = (s: string) => void navigator.clipboard.writeText(s).then(() => toast('Kopiert.',true)).catch(() => toast('Kopieren fehlgeschlagen.'))
+    const copy = (s: string) => void navigator.clipboard.writeText(s).then(() => toast(tr("Kopiert."),true)).catch(() => toast(tr("Kopieren fehlgeschlagen.")))
     const items: MenuItem[] = []
-    if (context && entry !== folder.current) items.push({ label:'Anzeigen', icon:'open', run:() => void showEntry({...folder,current:entry}) })
-    if (context && entry === folder.current) items.push({ label:'Drucken …', icon:'print', run:print })
-    if (entry.path) items.push({ label: navigator.platform.startsWith('Mac') ? 'Im Finder zeigen' : 'Im Ordner zeigen', icon:'open', run: () =>
-      void import('@tauri-apps/plugin-opener').then(m => m.revealItemInDir(entry.path!)).catch(() => toast('Ordner konnte nicht geöffnet werden.')) })
-    items.push({ label:'Dateinamen kopieren', icon:'duplicate', run:() => copy(entry.name) })
-    if (entry.path) items.push({ label:'Pfad kopieren', icon:'duplicate', run:() => copy(entry.path!) })
-    if (entry.path) items.push('separator', { label: 'Datei in den Papierkorb …', icon: 'trash', disabled: !!task || !!cropping || edited.has(entry), danger: true, run: () => void trashFile(entry) })
+    if (context && entry !== folder.current) items.push({ label:tr("Anzeigen"), icon:'open', run:() => void showEntry({...folder,current:entry}) })
+    if (context && entry === folder.current) items.push({ label:tr("Drucken …"), icon:'print', run:print })
+    if (entry.path) items.push({ label: navigator.platform.startsWith('Mac') ? tr("Im Finder zeigen") : tr("Im Ordner zeigen"), icon:'open', run: () =>
+      void import('@tauri-apps/plugin-opener').then(m => m.revealItemInDir(entry.path!)).catch(() => toast(tr("Ordner konnte nicht geöffnet werden."))) })
+    items.push({ label:tr("Dateinamen kopieren"), icon:'duplicate', run:() => copy(entry.name) })
+    if (entry.path) items.push({ label:tr("Pfad kopieren"), icon:'duplicate', run:() => copy(entry.path!) })
+    if (entry.path) items.push('separator', { label: tr("Datei in den Papierkorb …"), icon: 'trash', disabled: !!task || !!cropping || edited.has(entry), danger: true, run: () => void trashFile(entry) })
     return items
   }
   const toggleHighlights = () => {
@@ -1028,39 +1030,39 @@ export default function App({ quick = false }: { quick?: boolean }) {
     setInvoiceOpen(false)
     setHighlightsOpen((o) => !o)
   }
-  const paletteItem: MenuItem={label:'Befehl suchen …',icon:'search',shortcut:shortcutLabel(bindings.palette),run:()=>setPalette(true)}
+  const paletteItem: MenuItem={label:tr("Befehl suchen …"),icon:'search',shortcut:shortcutLabel(bindings.palette),run:()=>setPalette(true)}
   const documentActions = (): MenuItem[] => [
     paletteItem,
-    {label:'Dokumente vergleichen …',icon:'duplicate',run:()=>setComparing(true)},
-    ...(readText && !redacted ? [{label:'Erkannten Text korrigieren …', icon:'scanText' as const,run:()=>setCorrecting(true)}] : []),
-    ...(source?.kind==='image' ? [{label:'Bild anpassen …',icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}] : []),
-    { label:'Von Anfang an präsentieren', icon:'fitPage', shortcut:shortcutLabel(bindings.present), run:()=>setPresenting(0) },
-    { label: 'Markierungen und Notizen', icon: 'marker', run: toggleHighlights },
-    { label: 'Digitale Signaturen …', icon: 'signature', run: () => setCertificateOpen(true) },
-    { label: source?.kind === 'image' ? 'Bild kopieren' : 'Seite als Bild kopieren', icon: 'duplicate', shortcut: MOD + 'C', run: () => void copyImage(pages[currentIndex]) },
+    {label:tr("Dokumente vergleichen …"),icon:'duplicate',run:()=>setComparing(true)},
+    ...(readText && !redacted ? [{label:tr("Erkannten Text korrigieren …"), icon:'scanText' as const,run:()=>setCorrecting(true)}] : []),
+    ...(source?.kind==='image' ? [{label:tr("Bild anpassen …"),icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}] : []),
+    { label:tr("Von Anfang an präsentieren"), icon:'fitPage', shortcut:shortcutLabel(bindings.present), run:()=>setPresenting(0) },
+    { label: tr("Markierungen und Notizen"), icon: 'marker', run: toggleHighlights },
+    { label: tr("Digitale Signaturen …"), icon: 'signature', run: () => setCertificateOpen(true) },
+    { label: source?.kind === 'image' ? tr("Bild kopieren") : tr("Seite als Bild kopieren"), icon: 'duplicate', shortcut: MOD + 'C', run: () => void copyImage(pages[currentIndex]) },
     'separator',
   ]
   const openSettings = () => setSettingsTab('general')
-  const settingsItem: MenuItem = { label: 'Einstellungen …', icon: 'settings', shortcut: shortcutLabel(bindings.settings), run: openSettings }
+  const settingsItem: MenuItem = { label: tr("Einstellungen …"), icon: 'settings', shortcut: shortcutLabel(bindings.settings), run: openSettings }
   const previewMenu = (): MenuItem[] => {
     const actions = fileActions(folder?.current, true)
     return [paletteItem,...actions,'separator',settingsItem]
   }
   const documentMenu = (): MenuItem[] => [
     ...documentActions(),
-    { label: 'Fokusansicht', shortcut: 'Leertaste', icon: 'fitPage', run: () => setFocus(true) },
-    { label: 'Drucken …', icon: 'print', shortcut: `${MOD}P`, run: print },
+    { label: tr("Fokusansicht"), shortcut: tr("Leertaste"), icon: 'fitPage', run: () => setFocus(true) },
+    { label: tr("Drucken …"), icon: 'print', shortcut: `${MOD}P`, run: print },
     'separator',
-    { label: combinedPicker ? 'Datei oder Ordner öffnen …' : 'Datei öffnen …', icon: 'open', shortcut: `${MOD}O`, run: openNew },
-    ...(!combinedPicker ? [{ label: 'Ordner öffnen …', icon: 'open' as const, run: openFolder }] : []),
-    { label: 'Dateien einfügen …', icon: 'file', run: () => openFiles() },
-    { label: 'Leere Seite einfügen', icon: 'blank', run: () => insertBlank() },
+    { label: combinedPicker ? tr("Datei oder Ordner öffnen …") : tr("Datei öffnen …"), icon: 'open', shortcut: `${MOD}O`, run: openNew },
+    ...(!combinedPicker ? [{ label: tr("Ordner öffnen …"), icon: 'open' as const, run: openFolder }] : []),
+    { label: tr("Dateien einfügen …"), icon: 'file', run: () => openFiles() },
+    { label: tr("Leere Seite einfügen"), icon: 'blank', run: () => insertBlank() },
     'separator',
-    { label: 'Text erkennen …', icon: 'scanText', disabled: !pages.length || reading, run: () => recognise(pages) },
+    { label: tr("Text erkennen …"), icon: 'scanText', disabled: !pages.length || reading, run: () => recognise(pages) },
     'separator',
     ...compatibility,
     ...fileActions(folder?.current),
-    { label: 'Dokument schließen', icon: 'closeDocument', disabled: !pages.length, run: closeDocument },
+    { label: tr("Dokument schließen"), icon: 'closeDocument', disabled: !pages.length, run: closeDocument },
     'separator',
     settingsItem,
   ]
@@ -1079,30 +1081,30 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const moreMenu = (): MenuItem[] => [
     ...documentActions(),
     ...(smallFolder ? [
-      { label: 'Im Dokument suchen', icon: 'search' as const, run: () => setSearchOpen(true) },
+      { label: tr("Im Dokument suchen"), icon: 'search' as const, run: () => setSearchOpen(true) },
       'separator' as const,
     ] : []),
-    { label: 'Widerrufen', icon: 'undo', disabled: !canUndo, run: () => dispatch({ type: 'undo' }) },
-    { label: 'Wiederholen', icon: 'redo', disabled: !canRedo, run: () => dispatch({ type: 'redo' }) },
+    { label: tr("Widerrufen"), icon: 'undo', disabled: !canUndo, run: () => dispatch({ type: 'undo' }) },
+    { label: tr("Wiederholen"), icon: 'redo', disabled: !canRedo, run: () => dispatch({ type: 'redo' }) },
     'separator',
-    { label: 'Dateien einfügen …', icon: 'plus', run: () => openFiles() },
-    { label: 'Nach rechts drehen', icon: 'rotateRight', disabled: !state.current, run: () => onVisiblePage({ type: 'rotate', delta: 90 }) },
-    { label: 'Nach links drehen', icon: 'rotateLeft', disabled: !state.current, run: () => onVisiblePage({ type: 'rotate', delta: -90 }) },
-    { label: 'Duplizieren', icon: 'duplicate', disabled: !state.current, run: () => onVisiblePage({ type: 'duplicate' }) },
-    { label: 'Text erkennen …', icon: 'scanText', disabled: !state.current || reading, run: () => recognise(pages.filter((p) => p.id === state.current)) },
-    { label: 'Beschneiden …', icon: 'crop', disabled: !state.current, run: () => state.current && beginCrop(state.current, [state.current]) },
-    { label: 'Leere Seite danach einfügen', icon: 'blank', run: () => insertBlank(currentIndex + 1) },
-    { label: 'Seite löschen', icon: 'trash', danger: true, run: () => onVisiblePage({ type: 'remove' }) },
+    { label: tr("Dateien einfügen …"), icon: 'plus', run: () => openFiles() },
+    { label: tr("Nach rechts drehen"), icon: 'rotateRight', disabled: !state.current, run: () => onVisiblePage({ type: 'rotate', delta: 90 }) },
+    { label: tr("Nach links drehen"), icon: 'rotateLeft', disabled: !state.current, run: () => onVisiblePage({ type: 'rotate', delta: -90 }) },
+    { label: tr("Duplizieren"), icon: 'duplicate', disabled: !state.current, run: () => onVisiblePage({ type: 'duplicate' }) },
+    { label: tr("Text erkennen …"), icon: 'scanText', disabled: !state.current || reading, run: () => recognise(pages.filter((p) => p.id === state.current)) },
+    { label: tr("Beschneiden …"), icon: 'crop', disabled: !state.current, run: () => state.current && beginCrop(state.current, [state.current]) },
+    { label: tr("Leere Seite danach einfügen"), icon: 'blank', run: () => insertBlank(currentIndex + 1) },
+    { label: tr("Seite löschen"), icon: 'trash', danger: true, run: () => onVisiblePage({ type: 'remove' }) },
     'separator',
-    { label: 'Vergrößern', icon: 'zoomIn', run: () => zoomBy(1) },
-    { label: 'Verkleinern', icon: 'zoomOut', run: () => zoomBy(-1) },
-    { label: 'Ganze Seite', icon: 'fitPage', disabled: zoom === 'page', run: () => setZoom('page') },
-    { label: 'An Breite anpassen', icon: 'fitWidth', disabled: zoom === 'fit', run: () => setZoom('fit') },
+    { label: tr("Vergrößern"), icon: 'zoomIn', run: () => zoomBy(1) },
+    { label: tr("Verkleinern"), icon: 'zoomOut', run: () => zoomBy(-1) },
+    { label: tr("Ganze Seite"), icon: 'fitPage', disabled: zoom === 'page', run: () => setZoom('page') },
+    { label: tr("An Breite anpassen"), icon: 'fitWidth', disabled: zoom === 'fit', run: () => setZoom('fit') },
     'separator',
-    { label: 'Drucken …', icon: 'print', run: print },
+    { label: tr("Drucken …"), icon: 'print', run: print },
     ...compatibility,
     ...fileActions(folder?.current),
-    { label: 'Dokument schließen', icon: 'closeDocument', run: closeDocument },
+    { label: tr("Dokument schließen"), icon: 'closeDocument', run: closeDocument },
     'separator',
     settingsItem,
   ]
@@ -1219,7 +1221,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     if (quick || focus || cropping || task || document.querySelector('dialog[open]')) return false
     const files = Array.from(data.files).map(f => {
       if (fileType(f.name) || !f.type.startsWith('image/')) return f
-      return new File([f], 'Eingefügt.' + f.type.split('/')[1], { type: f.type })
+      return new File([f], tr("Eingefügt.") + f.type.split('/')[1], { type: f.type })
     })
     if (files.length) {
       importFiles(files, pages.length)
@@ -1282,7 +1284,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       quitting.current=true
       void (async()=>{
         const safe=recovery && persisting && await flushDrafts.current().then(()=>true,()=>false)
-        if (!safe && !window.confirm('Ungesicherte Änderungen gehen verloren. Trotzdem beenden?')) return
+        if (!safe && !window.confirm(tr("Ungesicherte Änderungen gehen verloren. Trotzdem beenden?"))) return
         const {invoke}=await import('@tauri-apps/api/core')
         await invoke('exit_after_flush')
       })().finally(()=>{quitting.current=false})
@@ -1334,7 +1336,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
           setInvoiceOpen(false)
           setHighlightsOpen(true)
           setEditNote(state.markup)
-        } else toast('Wähle zuerst Text oder eine Hervorhebung aus.', true)
+        } else toast(tr("Wähle zuerst Text oder eine Hervorhebung aus."), true)
         return
       }
       case 'select': case 'highlight': case 'ink': case 'nib': case 'text': case 'rect':
@@ -1434,8 +1436,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
         ref={searchInput}
         type="search"
         enterKeyHint="search"
-        placeholder="Suchen"
-        aria-label={`Im Dokument suchen (${MOD}F)`}
+        placeholder={tr("Suchen")}
+        aria-label={tr("Im Dokument suchen ({0}F)", MOD)}
         value={query}
         autoFocus
         onChange={(e) => setQuery(e.target.value)}
@@ -1453,15 +1455,15 @@ export default function App({ quick = false }: { quick?: boolean }) {
       {q ? (
         <span className="search-count" aria-live="polite">
           {hitOrder.length === 0
-            ? hits.done && hits.query === q ? 'Keine Treffer' : '…'
+            ? hits.done && hits.query === q ? tr("Keine Treffer") : '…'
             : `${activeIndex + 1 || '–'} / ${hitOrder.length}${hits.done ? '' : '+'}`}
         </span>
       ) : null}
       {q && hits.done && hits.query === q && hits.scans.length && !reading ? (
         <button
           className="search-scan"
-          title={`${hits.scans.length === 1 ? 'Eine Seite ist ein Scan' : `${hits.scans.length} Seiten sind Scans`} ohne Text – Text erkennen …`}
-          aria-label="Text auf Scans ohne Text erkennen"
+          title={tr("{0} ohne Text – Text erkennen …", hits.scans.length === 1 ? tr("Eine Seite ist ein Scan") : tr("{0} Seiten sind Scans", hits.scans.length))}
+          aria-label={tr("Text auf Scans ohne Text erkennen")}
           onClick={() => recognise(pages.filter((p) => hits.scans.includes(p.id)))}
         >
           <Icon name="scanText" width={15} />
@@ -1476,7 +1478,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       <span className="task-bar">
         <span style={t.progress === null ? undefined : { width: `${t.progress * 100}%` }} className={t.progress === null ? 'is-indeterminate' : ''} />
       </span>
-      {t.cancel ? <button className="task-cancel" onClick={t.cancel}>Abbrechen</button> : null}
+      {t.cancel ? <button className="task-cancel" onClick={t.cancel}>{tr("Abbrechen")}</button> : null}
     </div>
   )
   const taskStatus = (
@@ -1507,7 +1509,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       }}
       onNewSignature={() => setSignatureDialog(true)}
       onImportSignatures={() => signatureInput.current!.click()}
-      onExportSignatures={() => download(new TextEncoder().encode(exportSignatures(signatures)), 'Unterschriften.json', 'application/json')}
+      onExportSignatures={() => download(new TextEncoder().encode(exportSignatures(signatures)), tr("Unterschriften.json"), 'application/json')}
       onDeleteSignature={(id) => {
         setSignatures((all) => all.filter((s) => s.id !== id))
         if (signature?.id === id) {
@@ -1525,16 +1527,16 @@ export default function App({ quick = false }: { quick?: boolean }) {
   const pagesOpen = !focus && !quick && sidebarOpen && !filesOpen
   const saveSelection = compact && selecting && pagesOpen && has
   const canSave = inPlace && !saveSelection
-  const saveLabel = saveSelection ? 'Auswahl sichern' : redacted ? 'Geschwärzt sichern' : isDesktop ? 'Kopie sichern' : 'Herunterladen'
-  const pageLabel = source?.slideFormat ? `Folie ${currentIndex+1} von ${pages.length}` : pages.length === 1 && source?.kind === 'image' ? source.name.split('.').at(-1)?.toUpperCase() :
-    count > 1 && (!compact || selecting) ? `${count} von ${pages.length} Seiten ausgewählt` : `Seite ${currentIndex + 1} von ${pages.length}`
+  const saveLabel = saveSelection ? tr("Auswahl sichern") : redacted ? tr("Geschwärzt sichern") : isDesktop ? tr("Kopie sichern") : tr("Herunterladen")
+  const pageLabel = source?.slideFormat ? tr("Folie {0} von {1}", currentIndex+1, pages.length) : pages.length === 1 && source?.kind === 'image' ? source.name.split('.').at(-1)?.toUpperCase() :
+    count > 1 && (!compact || selecting) ? tr("{0} von {1} Seiten ausgewählt", count, pages.length) : tr("Seite {0} von {1}", currentIndex + 1, pages.length)
   const titleInput = (
     <input
       className="title-input"
       value={state.title}
       title={folder?.current.name ?? state.title}
-      placeholder="Unbenannt"
-      aria-label="Dokumentname"
+      placeholder={tr("Unbenannt")}
+      aria-label={tr("Dokumentname")}
       size={Math.max(12, state.title.length + 3)}
       onChange={(e) => dispatch({ type: 'title', title: e.target.value })}
       onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -1555,16 +1557,16 @@ export default function App({ quick = false }: { quick?: boolean }) {
   )
   const sidebarButton = (
     <ToolButton icon={compact && !browsing ? 'pages' : 'sidebar'}
-      label={browsing ? 'Dateien und Seiten ein-/ausblenden' : compact ? 'Seitenübersicht' : 'Seitenleiste ein-/ausblenden'}
+      label={browsing ? tr("Dateien und Seiten ein-/ausblenden") : compact ? tr("Seitenübersicht") : tr("Seitenleiste ein-/ausblenden")}
       pressed={sidebarOpen} onClick={() => setSidebarOpen((o) => !o)} />
   )
   const sideTabs = browsing && (
-    <div className="side-tabs" role="group" aria-label="Ansicht der Seitenleiste">
+    <div className="side-tabs" role="group" aria-label={tr("Ansicht der Seitenleiste")}>
       <button aria-pressed={filesOpen} onClick={() => { setSideMode('files'); setSelecting(false) }}>
-        <Icon name="open" width={14} />Dateien
+        <Icon name="open" width={14} />{tr("Dateien")}
       </button>
       <button aria-pressed={pagesOpen} disabled={empty} onClick={() => setSideMode('pages')}>
-        <Icon name="pages" width={14} />{source?.slideFormat ? 'Folien' : 'Seiten'}
+        <Icon name="pages" width={14} />{source?.slideFormat ? tr("Folien") : tr("Seiten")}
       </button>
     </div>
   )
@@ -1576,45 +1578,45 @@ export default function App({ quick = false }: { quick?: boolean }) {
       <div className="chrome">
       {!start && (
       <header className={`toolbar${previewOnly ? ' preview-header' : ''}${compact ? ' is-compact' : ''}`}>
-        {!quick && !focus && !searchOpen && <ToolButton icon="home" label="Zur Startseite"
+        {!quick && !focus && !searchOpen && <ToolButton icon="home" label={tr("Zur Startseite")}
           disabled={!!task || !!cropping} onClick={() => {
             if (edited.size || recoverable) {
-              if (!window.confirm('Zur Startseite wechseln und ungesicherte Änderungen verwerfen?')) return
+              if (!window.confirm(tr("Zur Startseite wechseln und ungesicherte Änderungen verwerfen?"))) return
               drafts.current.clear()
             }
             closeDocument(true)
           }} />}
         {!focus && !searchOpen && folder?.parentMail && <>
-          <button className="tool" aria-label="Zurück zur E-Mail" title={'Zurück zu '+folder.parentMail.file.name}
+          <button className="tool" aria-label={tr("Zurück zur E-Mail")} title={tr("Zurück zu ")+folder.parentMail.file.name}
             disabled={!!task || !!cropping} onClick={()=>closeDocument()}><ArrowLeft size={18}/></button>
-          {!previewOnly && <ToolButton icon="print" label="Anhang drucken …" onClick={print} />}
+          {!previewOnly && <ToolButton icon="print" label={tr("Anhang drucken …")} onClick={print} />}
         </>}
         {(!searchOpen || previewOnly) && browsing && !quick && sidebarButton}
         {(!searchOpen || previewOnly) && navigation}
         {previewOnly ? (
           <>
-            {!browsing && <strong>{preview?.name ?? folder?.current.name ?? (state.title || 'Schnellansicht')}</strong>}
+            {!browsing && <strong>{preview?.name ?? folder?.current.name ?? (state.title || tr("Schnellansicht"))}</strong>}
             {!browsing && taskStatus}
-            {preview && snippets.has(preview) && !focus && <select className="snippet-type" aria-label="Textformat"
+            {preview && snippets.has(preview) && !focus && <select className="snippet-type" aria-label={tr("Textformat")}
               value={preview.name.split('.').at(-1)} onChange={e => void openSelection([snippet(preview, e.target.value as Format)])}>
               {Object.entries(formats).map(([type, label]) => <option value={type} key={type}>{label}</option>)}
             </select>}
-            {!quick && !focus && preview && !previewError && <ToolButton icon="print" label="Drucken …" onClick={print} />}
-            {!quick && !focus && inlineInvoice && <ToolButton icon="invoice" label="Rechnungsdaten" pressed={invoiceOpen} onClick={() => setInvoiceOpen(!invoiceOpen)} />}
-            {!quick && !focus && <ToolButton icon="more" label="Mehr" onClick={(e) =>
+            {!quick && !focus && preview && !previewError && <ToolButton icon="print" label={tr("Drucken …")} onClick={print} />}
+            {!quick && !focus && inlineInvoice && <ToolButton icon="invoice" label={tr("Rechnungsdaten")} pressed={invoiceOpen} onClick={() => setInvoiceOpen(!invoiceOpen)} />}
+            {!quick && !focus && <ToolButton icon="more" label={tr("Mehr")} onClick={(e) =>
               setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'preview' })} />}
             <button className="button" onClick={() => quick ? void dismissPreview() : focus ? setFocus(false) : closeDocument()}>
-              {focus ? 'Fokus beenden' : 'Schließen'}
+              {focus ? tr("Fokus beenden") : tr("Schließen")}
             </button>
           </>
         ) : searchOpen ? (
           <>
             {searchField}
-            <ToolButton icon="up" label="Vorheriger Treffer" disabled={!hitOrder.length} onClick={() => jump(-1)} />
-            <ToolButton icon="down" label="Nächster Treffer" disabled={!hitOrder.length} onClick={() => jump(1)} />
+            <ToolButton icon="up" label={tr("Vorheriger Treffer")} disabled={!hitOrder.length} onClick={() => jump(-1)} />
+            <ToolButton icon="down" label={tr("Nächster Treffer")} disabled={!hitOrder.length} onClick={() => jump(1)} />
             <button className="button is-quiet search-cancel" onClick={() => { setQuery(''); setSearchOpen(false) }}>
               <Icon name="check" width={15} />
-              Fertig
+              {tr("Fertig")}
             </button>
           </>
         ) : (
@@ -1627,39 +1629,39 @@ export default function App({ quick = false }: { quick?: boolean }) {
               </div>
             )}
             {!compact && pages.some((page) => page.annotations?.some((a) => a.type === 'highlight')) && <ToolButton icon="marker"
-              label="Markierungen und Notizen" pressed={highlightsOpen} onClick={toggleHighlights} />}
-            {source?.signed && !smallFolder && <ToolButton icon="signature" label="Digitale Signaturen prüfen" onClick={() => setCertificateOpen(true)} />}
-            {inlineInvoice && <ToolButton icon="invoice" label="Rechnungsdaten" pressed={invoiceOpen}
+              label={tr("Markierungen und Notizen")} pressed={highlightsOpen} onClick={toggleHighlights} />}
+            {source?.signed && !smallFolder && <ToolButton icon="signature" label={tr("Digitale Signaturen prüfen")} onClick={() => setCertificateOpen(true)} />}
+            {inlineInvoice && <ToolButton icon="invoice" label={tr("Rechnungsdaten")} pressed={invoiceOpen}
               onClick={() => setInvoiceOpen((open) => !open)} />}
             {!compact && !browsing && taskStatus}
             {!compact && (state.history.past.length > 1 || canRedo) && (
               <div className="toolbar-group">
-                <ToolButton icon="undo" label={`Widerrufen (${MOD}Z)`} disabled={!canUndo} onClick={() => dispatch({ type: 'undo' })} />
-                {canRedo && <ToolButton icon="redo" label={`Wiederholen (⇧${MOD}Z)`} onClick={() => dispatch({ type: 'redo' })} />}
+                <ToolButton icon="undo" label={tr("Widerrufen ({0}Z)", MOD)} disabled={!canUndo} onClick={() => dispatch({ type: 'undo' })} />
+                {canRedo && <ToolButton icon="redo" label={tr("Wiederholen (⇧{0}Z)", MOD)} onClick={() => dispatch({ type: 'redo' })} />}
               </div>
             )}
-            {!compact && <button className="button zoom-menu" aria-label="Zoom und Ansicht" aria-haspopup="menu"
+            {!compact && <button className="button zoom-menu" aria-label={tr("Zoom und Ansicht")} aria-haspopup="menu"
               onClick={(e) => setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'zoom' })}>
               {Math.round(scale * 100)} % <Icon name="down" width={13} />
             </button>}
-            {!smallFolder && <ToolButton icon="search" label="Im Dokument suchen" onClick={() => setSearchOpen(true)} />}
-            <button className="tool markup-toggle" title={'Bearbeiten ' + shortcutLabel(bindings.markup)} aria-label="Bearbeiten"
+            {!smallFolder && <ToolButton icon="search" label={tr("Im Dokument suchen")} onClick={() => setSearchOpen(true)} />}
+            <button className="tool markup-toggle" title={tr("Bearbeiten ") + shortcutLabel(bindings.markup)} aria-label={tr("Bearbeiten")}
               aria-pressed={markupOpen} onClick={() => setMarkupOpen((o) => !o)}>
-              <Icon name="markup" /><span>Bearbeiten</span>
+              <Icon name="markup" /><span>{tr("Bearbeiten")}</span>
             </button>
-            <ToolButton icon="more" label="Mehr" onClick={openDocumentMenu} />
-            {source?.slideFormat && <button className="button is-primary present-button" aria-label="Präsentieren" title={'Ab dieser Folie präsentieren ' + shortcutLabel(bindings.presentHere)}
-              onClick={()=>setPresenting(Math.max(0,currentIndex))}><Play size={15}/><span>Präsentieren</span></button>}
+            <ToolButton icon="more" label={tr("Mehr")} onClick={openDocumentMenu} />
+            {source?.slideFormat && <button className="button is-primary present-button" aria-label={tr("Präsentieren")} title={tr("Ab dieser Folie präsentieren ") + shortcutLabel(bindings.presentHere)}
+              onClick={()=>setPresenting(Math.max(0,currentIndex))}><Play size={15}/><span>{tr("Präsentieren")}</span></button>}
             {canSave ? (
-              <div className="save-split" role="group" aria-label="Datei sichern">
+              <div className="save-split" role="group" aria-label={tr("Datei sichern")}>
                 <button className="button export-button" disabled={!!task || !recoverable} onClick={() => void save()}
-                  title={recoverable ? `Änderungen in „${folder?.current.name}“ sichern (${MOD}S)` : 'Keine ungesicherten Änderungen'}
-                  aria-label="Sichern">
+                  title={recoverable ? tr("Änderungen in „{0}“ sichern ({1}S)", folder?.current.name, MOD) : tr("Keine ungesicherten Änderungen")}
+                  aria-label={tr("Sichern")}>
                   {!recoverable && state.disk?.saved ? <Icon name="check" width={16}/> : <Save size={16}/>}
-                  <span>Sichern</span>
+                  <span>{tr("Sichern")}</span>
                 </button>
-                <button className="button save-options" disabled={!!task} aria-label="Weitere Speicheroptionen"
-                  title="Kopie sichern und exportieren" aria-expanded={menu?.kind === 'save'} aria-haspopup="menu"
+                <button className="button save-options" disabled={!!task} aria-label={tr("Weitere Speicheroptionen")}
+                  title={tr("Kopie sichern und exportieren")} aria-expanded={menu?.kind === 'save'} aria-haspopup="menu"
                   onClick={e => setMenu({...below(e.currentTarget.getBoundingClientRect()),kind:'save'})}>
                   <ChevronDown size={14} strokeWidth={2.2}/>
                 </button>
@@ -1681,7 +1683,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       {redacted && !focus ? (
         <div className="redaction-note" role="status">
           <Icon name="shield" width={16} />
-          Nur die gesicherte Kopie ist geschwärzt. {hasInvoice ? 'Die Rechnungs-XML wird entfernt. Original und Arbeitskopie bleiben ungeschwärzt.' : 'Das Original und die Arbeitskopie enthalten weiterhin den vollständigen Text.'}
+          {tr("Nur die gesicherte Kopie ist geschwärzt.")} {hasInvoice ? tr("Die Rechnungs-XML wird entfernt. Original und Arbeitskopie bleiben ungeschwärzt.") : tr("Das Original und die Arbeitskopie enthalten weiterhin den vollständigen Text.")}
         </div>
       ) : null}
       </div>
@@ -1705,12 +1707,12 @@ export default function App({ quick = false }: { quick?: boolean }) {
             <FilePreview onAttachment={openAttachment} file={preview} paused={paused} remember={recovery && !quick} />
           </InvoicePreview>
         ) : quick && empty ? (
-          <p className="preview-message">{task ? 'Wird geladen …' : 'Keine Vorschau verfügbar.'}</p>
+          <p className="preview-message">{task ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>
         ) : empty ? (
           <EmptyState sessions={sessions} onRecent={isDesktop && recovery ? item=>{
             if (task || switching.current) return
             void reopenRecent(item).then(result=>result instanceof File ? openSelection([result]) : browse(result))
-              .catch(()=>toast('Der Eintrag ist nicht mehr verfügbar. Bitte öffne ihn erneut über „Öffnen …“.'))
+              .catch(()=>toast(tr("Der Eintrag ist nicht mehr verfügbar. Bitte öffne ihn erneut über „Öffnen …“.")))
           } : undefined} onOpen={() => openFiles(0)} onBlank={() => insertBlank(0)}
             onOptions={combinedPicker ? undefined : (anchor) => setMenu({ ...below(anchor), kind: 'open' })}
             onUndo={canUndo ? () => dispatch({ type: 'undo' }) : undefined}
@@ -1719,10 +1721,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
         ) : (
           <>
             {pagesOpen && compact ? (
-              <aside className="pages-panel" aria-label="Seitenübersicht">
+              <aside className="pages-panel" aria-label={tr("Seitenübersicht")}>
                 {sideTabs}
                 <div className="pages-panel-head">
-                  <strong>{selecting && count ? `${count} ausgewählt` : `${pages.length} ${pages.length === 1 ? 'Seite' : 'Seiten'}`}</strong>
+                  <strong>{selecting && count ? tr("{0} ausgewählt", count) : `${pages.length} ${pages.length === 1 ? tr("Seite") : tr("Seiten")}`}</strong>
                   <button
                     className="button is-quiet"
                     onClick={() => {
@@ -1731,7 +1733,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
                       setSelecting(!selecting)
                     }}
                   >
-                    {selecting ? 'Fertig' : 'Auswählen'}
+                    {selecting ? tr("Fertig") : tr("Auswählen")}
                   </button>
                 </div>
                 <Sidebar
@@ -1759,7 +1761,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
                 />
               </aside>
             ) : pagesOpen ? (
-              <aside className="sidebar" aria-label="Seitenübersicht" style={{ width: sidebarWidth }}>
+              <aside className="sidebar" aria-label={tr("Seitenübersicht")} style={{ width: sidebarWidth }}>
                 {sideTabs}
                 <form className="page-nav" onSubmit={(e) => {
                   e.preventDefault()
@@ -1768,10 +1770,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
                   if (page) select(page.id, 'single')
                   input.blur()
                 }}>
-                  <label>{source?.slideFormat ? 'Folie' : 'Seite'} <input key={currentIndex} name="page" aria-label={source?.slideFormat ? 'Gehe zu Folie' : 'Gehe zu Seite'} defaultValue={currentIndex + 1}
+                  <label>{source?.slideFormat ? tr("Folie") : tr("Seite")} <input key={currentIndex} name="page" aria-label={source?.slideFormat ? tr("Gehe zu Folie") : tr("Gehe zu Seite")} defaultValue={currentIndex + 1}
                     inputMode="numeric" pattern="[0-9]+" onFocus={(e) => e.currentTarget.select()}
-                    onBlur={(e) => { e.currentTarget.value = String(currentIndex + 1) }} /></label> von {pages.length}
-                  <ToolButton icon="bookmark" label="Lesezeichen" pressed={bookmarksOpen} onClick={() => setBookmarksOpen((o) => !o)} />
+                    onBlur={(e) => { e.currentTarget.value = String(currentIndex + 1) }} /></label> {tr("von")} {pages.length}
+                  <ToolButton icon="bookmark" label={tr("Lesezeichen")} pressed={bookmarksOpen} onClick={() => setBookmarksOpen((o) => !o)} />
                 </form>
                 {bookmarksOpen ? (
                   <Bookmarks pages={pages} current={state.current} onJump={(id) => select(id, 'single')}
@@ -1794,15 +1796,15 @@ export default function App({ quick = false }: { quick?: boolean }) {
                 />
                 {count > 1 && count < pages.length ? (
                   <button className="sidebar-fab" onClick={() => setExportMode('selection')}>
-                    <Icon name="save" width={16} />Auswahl sichern
+                    <Icon name="save" width={16} />{tr("Auswahl sichern")}
                   </button>
                 ) : (
                   <button className="sidebar-fab" onClick={() => openFiles(pages.length)}>
-                    <Icon name="plus" width={17} />Datei hinzufügen
+                    <Icon name="plus" width={17} />{tr("Datei hinzufügen")}
                   </button>
                 )}
                 </>}
-                <div className="sidebar-resize" onPointerDown={startResize} role="separator" aria-orientation="vertical" aria-label="Seitenleistenbreite" />
+                <div className="sidebar-resize" onPointerDown={startResize} role="separator" aria-orientation="vertical" aria-label={tr("Seitenleistenbreite")} />
               </aside>
             ) : null}
             <Viewer
@@ -1845,10 +1847,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
               <InvoicePanel key={source?.id ?? invoice.filename} standalone={!!preview} file={invoice} compact={invoiceCompact} onClose={() => setInvoiceOpen(false)}
                 onDownload={() => {
                   const name = preview ? invoice.filename : source.name.replace(/\.pdf$/i, '') + '.xml'
-                  void download(invoice.xml, name, 'application/xml').catch(() => toast('Die Rechnungs-XML konnte nicht gesichert werden.'))
+                  void download(invoice.xml, name, 'application/xml').catch(() => toast(tr("Die Rechnungs-XML konnte nicht gesichert werden.")))
                 }} />
             ) : null}
-        {dropping ? <div className="drop-hint">{empty ? 'Loslassen zum Öffnen' : 'Loslassen, um am Ende anzuhängen'}</div> : null}
+        {dropping ? <div className="drop-hint">{empty ? tr("Loslassen zum Öffnen") : tr("Loslassen, um am Ende anzuhängen")}</div> : null}
       </main>
       </CodeHints.Provider>
 
@@ -1857,14 +1859,14 @@ export default function App({ quick = false }: { quick?: boolean }) {
           markupBar
         ) : pagesOpen && selecting ? (
           <BottomBar
-            label="Ausgewählte Seiten"
+            label={tr("Ausgewählte Seiten")}
             actions={[
-              { icon: 'up', label: 'Nach vorn', disabled: !has, run: () => dispatch({ type: 'nudge', delta: -1 }) },
-              { icon: 'down', label: 'Nach hinten', disabled: !has, run: () => dispatch({ type: 'nudge', delta: 1 }) },
-              { icon: 'rotateRight', label: 'Drehen', disabled: !has, run: () => dispatch({ type: 'rotate', delta: 90 }) },
-              { icon: 'duplicate', label: 'Duplizieren', disabled: !has, run: () => dispatch({ type: 'duplicate' }) },
-              { icon: 'combine', label: 'Auf A4', disabled: !has, run: () => combine(selectedPages) },
-              { icon: 'trash', label: 'Löschen', disabled: !has, danger: true, run: () => dispatch({ type: 'remove' }) },
+              { icon: 'up', label: tr("Nach vorn"), disabled: !has, run: () => dispatch({ type: 'nudge', delta: -1 }) },
+              { icon: 'down', label: tr("Nach hinten"), disabled: !has, run: () => dispatch({ type: 'nudge', delta: 1 }) },
+              { icon: 'rotateRight', label: tr("Drehen"), disabled: !has, run: () => dispatch({ type: 'rotate', delta: 90 }) },
+              { icon: 'duplicate', label: tr("Duplizieren"), disabled: !has, run: () => dispatch({ type: 'duplicate' }) },
+              { icon: 'combine', label: tr("Auf A4"), disabled: !has, run: () => combine(selectedPages) },
+              { icon: 'trash', label: tr("Löschen"), disabled: !has, danger: true, run: () => dispatch({ type: 'remove' }) },
             ]}
           />
         ) : null
@@ -1885,15 +1887,15 @@ export default function App({ quick = false }: { quick?: boolean }) {
         }}
       />
       {areaPage && pages.some((p) => p.id === areaPage) && <div className="area-instruction">
-        Bereich aufziehen · {MOD}C zum Kopieren <button className="button" onClick={() => setAreaPage(undefined)}>Abbrechen</button>
+        {tr("Bereich aufziehen ·")} {MOD}{tr("C zum Kopieren")} <button className="button" onClick={() => setAreaPage(undefined)}>{tr("Abbrechen")}</button>
       </div>}
       {comparing && <CompareDialog pages={pages} sources={state.sources} fields={state.fields} title={state.title}
         start={currentIndex} close={()=>setComparing(false)}/>}
       {correcting && readText && <CorrectionDialog read={readText} save={text=>dispatch({type:'correctText',pageId:currentPage.id,text})} close={()=>setCorrecting(false)}/>}
       {palette && <CommandPalette close={()=>setPalette(false)} items={(pages.length ? [...documentMenu(),...commandIds.filter(id=>!['palette','ocr','settings','present','blank','close','notes','certificate'].includes(id)).map(id=>({
-          label:commands[id][0],shortcut:shortcutLabel(bindings[id]),run:()=>nativeCommand.current(id)
-        })),{label:'Sichern',shortcut:MOD+'S',run:()=>void save()},...saveMenu()] :
-          [{label:'Öffnen …',shortcut:MOD+'O',run:openNew},...(preview ? previewMenu() : [settingsItem,{label:'Leeres Dokument',run:()=>insertBlank(0)}])]).filter(item=>item!==paletteItem)}/>}
+          label:translateLabel(commands[id][0]),shortcut:shortcutLabel(bindings[id]),run:()=>nativeCommand.current(id)
+        })),{label:tr("Sichern"),shortcut:MOD+'S',run:()=>void save()},...saveMenu()] :
+          [{label:tr("Öffnen …"),shortcut:MOD+'O',run:openNew},...(preview ? previewMenu() : [settingsItem,{label:tr("Leeres Dokument"),run:()=>insertBlank(0)}])]).filter(item=>item!==paletteItem)}/>}
       <input ref={folderInput} type="file" multiple hidden {...{ webkitdirectory: '' }}
         onChange={(e) => {
           if (e.target.files?.length) browse(webFolder([...e.target.files]))
@@ -1912,9 +1914,9 @@ export default function App({ quick = false }: { quick?: boolean }) {
             const isJson = file.type === 'application/json' || /\.json$/i.test(file.name)
             const added = isJson ? importSignatures(await file.text(), signatures) : [await (await import('./pdf/signature-image')).signatureFromImage(file)]
             setSignatures((all) => [...all, ...added])
-            toast(added.length ? `${added.length === 1 ? 'Eine Unterschrift' : `${added.length} Unterschriften`} importiert.` : 'Diese Unterschriften sind schon vorhanden.', true)
+            toast(added.length ? tr("{0} importiert.", added.length === 1 ? tr("Eine Unterschrift") : tr("{0} Unterschriften", added.length)) : tr("Diese Unterschriften sind schon vorhanden."), true)
           } catch (err) {
-            toast(err instanceof SignatureFileError ? err.message : 'Die Unterschriften konnten nicht gelesen werden.')
+            toast(err instanceof SignatureFileError ? err.message : tr("Die Unterschriften konnten nicht gelesen werden."))
           }
         }}
       />
@@ -1927,7 +1929,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
         changed={!originalPdf(pages, state.sources, state.fields) && (hasInvoice || pages.some((p) => state.sources[p.sourceId].signed))}
         prepare={async () => originalPdf(pages, state.sources, state.fields) ??
           (await import('./pdf/export')).buildPdf(pages, state.sources, state.title, undefined, { fields: state.fields, ocr: state.ocr, flatten: redacted, keepText: true })}
-        save={(bytes) => download(bytes, (state.title || 'Dokument') + ' – signiert.pdf')}
+        save={(bytes) => download(bytes, (state.title || tr("Dokument")) + tr(" – signiert.pdf"))}
         onClose={() => setCertificateOpen(false)} />}
       {photoPage && <PhotoEditor key={photoPage.id} page={photoPage} sources={state.sources} fields={state.fields}
         onClose={()=>setPhotoId(undefined)} onApply={image=>{
@@ -1952,8 +1954,8 @@ export default function App({ quick = false }: { quick?: boolean }) {
           onSave={(request) => {
             setSaveError('')
             setExportMode(null)
-            const suffix = request.numbers.length < pages.length ? ' – Auswahl' : ''
-            void exportPdf(pages, suffix + (request.compress ? ' – klein' : ''), {}, request)
+            const suffix = request.numbers.length < pages.length ? tr(" – Auswahl") : ''
+            void exportPdf(pages, suffix + (request.compress ? tr(" – klein") : ''), {}, request)
           }} />
       ) : null}
       {settingsTab && <SettingsDialog initialTab={settingsTab} bindings={bindings} onBindings={setBindings}
@@ -2001,7 +2003,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
                 {t.action.label}
               </button>
             ) : null}
-            <button aria-label="Schließen" onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}>
+            <button aria-label={tr("Schließen")} onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}>
               <Icon name="close" width={14} height={14} />
             </button>
           </div>

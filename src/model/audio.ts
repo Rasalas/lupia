@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { parseFromTokenizer, selectCover } from 'music-metadata'
 import { AbstractRandomAccessTokenizer, EndOfStreamError, type INormalizedReadChunkOptions } from 'strtok3/core'
 import { pathOf } from '../desktop'
@@ -29,7 +30,7 @@ class TrackReader extends AbstractRandomAccessTokenizer {
       const offset = position + done
       if (offset < this.start || offset >= this.start + this.cache.length) {
         const length = Math.min(1024 * 1024, size - offset, Math.max(65536, count - done))
-        if (length > this.budget) throw new Error('Metadaten zu groß')
+        if (length > this.budget) throw new Error(tr("Metadaten zu groß"))
         this.budget -= length
         const bytes = path
           ? await (await import('@tauri-apps/api/core')).invoke<ArrayBuffer>('read_media_range', { path, offset, length })

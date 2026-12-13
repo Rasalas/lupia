@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useMagnify } from '../useMagnify'
 import { useMemo, useRef, useState } from 'react'
 import { Graph, layout } from '@dagrejs/dagre'
@@ -83,15 +84,15 @@ export default function SchemaPreview({ tables, select }: { tables: SqlTable[]; 
   const [active, setActive] = useState(-1)
   return <>
     <div className="schema-tools">
-      <span>{tables.length} Tabellen · {lines.length ? lines.length + ' Beziehungen' : 'Keine Fremdschlüssel definiert'}</span>
-      <button className="tool" aria-label="Verkleinern" disabled={zoom <= .25} onClick={() => setZoom(Math.max(.25,zoom-.125))}><Minus size={15}/></button>
+      <span>{tables.length} {tr("Tabellen ·")} {lines.length ? lines.length + tr(" Beziehungen") : tr("Keine Fremdschlüssel definiert")}</span>
+      <button className="tool" aria-label={tr("Verkleinern")} disabled={zoom <= .25} onClick={() => setZoom(Math.max(.25,zoom-.125))}><Minus size={15}/></button>
       <button onClick={() => setZoom(1)}>{Math.round(zoom*100)} %</button>
-      <button className="tool" aria-label="Vergrößern" disabled={zoom >= 2} onClick={() => setZoom(Math.min(2,zoom+.125))}><Plus size={15}/></button>
+      <button className="tool" aria-label={tr("Vergrößern")} disabled={zoom >= 2} onClick={() => setZoom(Math.min(2,zoom+.125))}><Plus size={15}/></button>
     </div>
-    <div ref={scroller} className="schema-scroll" tabIndex={0} aria-label="Tabellen und Beziehungen">
+    <div ref={scroller} className="schema-scroll" tabIndex={0} aria-label={tr("Tabellen und Beziehungen")}>
       <div style={{ width: w*zoom, height: h*zoom, overflow: 'hidden', marginInline: 'auto' }}>
         <div className="schema-board" style={{ width: w, height: h, transform: 'scale('+zoom+')', transformOrigin:'0 0' }}>
-          <svg width={w} height={h} aria-label="Fremdschlüssel">
+          <svg width={w} height={h} aria-label={tr("Fremdschlüssel")}>
             <defs><marker id="fk-arrow" markerWidth="7" markerHeight="7" refX="7" refY="3.5" orient="auto">
               <path d="M0 0 L7 3.5 L0 7Z" fill="var(--accent)" /></marker></defs>
             {lines.map(({ d, x, y, title, from, to }, i) => <g key={i} opacity={active < 0 ? .7 : active === from || active === to ? 1 : .1}>
@@ -101,8 +102,8 @@ export default function SchemaPreview({ tables, select }: { tables: SqlTable[]; 
           </svg>
           {tables.map((table, i) => <button className="schema-node" key={table.name} onClick={() => select(table.name)}
             onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(-1)} style={nodes[i]}>
-            <strong><span>{table.name}</span><small>{table.rows.length ? table.rows.length + (table.rows.length === 50 ? '+' : '') + ' Zeilen' : ''}</small></strong>
-            {table.columns.map((column, j) => <span key={j} title={column.reference ? 'Verweist auf ' + [column.reference.table,column.reference.column].filter(Boolean).join('.') : column.name}>
+            <strong><span>{table.name}</span><small>{table.rows.length ? table.rows.length + (table.rows.length === 50 ? '+' : '') + tr(" Zeilen") : ''}</small></strong>
+            {table.columns.map((column, j) => <span key={j} title={column.reference ? tr("Verweist auf ") + [column.reference.table,column.reference.column].filter(Boolean).join('.') : column.name}>
               {column.primary ? <KeyRound size={13} /> : column.reference ? <Link2 size={13} /> : <i />}
               <span>{column.name}</span><small>{column.type}</small>
             </span>)}

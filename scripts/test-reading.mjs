@@ -9,7 +9,7 @@ const files=readdirSync('Beispieldaten')
 for (const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
-    const page=await browser.newPage({viewport:{width:1130,height:768}})
+    const page=await browser.newPage({locale:'de-DE',viewport:{width:1130,height:768}})
     page.setDefaultTimeout(30000)
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.log(e.message)})
@@ -70,6 +70,7 @@ for (const engine of [chromium,webkit]) {
     assert.ok(htmlStart - await left('.mail-preview') <= 33)
     for (const colorScheme of ['dark','light']) {
       await page.emulateMedia({colorScheme})
+      await page.waitForFunction(mode=>document.documentElement.dataset.theme===mode,colorScheme)
       const colors=el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color]
       const outer=await page.locator('.mail-preview').evaluate(colors)
       const frame=await page.locator('.mail-preview iframe').elementHandle().then(el=>el.contentFrame())
@@ -78,6 +79,19 @@ for (const engine of [chromium,webkit]) {
         const win=el.ownerDocument.defaultView
         return [win.getComputedStyle(el.ownerDocument.documentElement).backgroundColor,win.getComputedStyle(el.querySelector('h2')).color]
       }),outer)
+    }
+    // A manual theme also applies inside the sandboxed mail frame.
+    for (const [mode,scheme] of [['Dunkel','dark'],['Hell','light'],['System','light']]) {
+      await page.keyboard.press('Control+Comma')
+      const dialog=page.locator('dialog.settings')
+      await dialog.getByRole('radio',{name:mode,exact:true}).check()
+      const reloaded=page.waitForEvent('framenavigated',frame=>frame.parentFrame()===page.mainFrame())
+      await dialog.getByRole('button',{name:'Sichern',exact:true}).click()
+      await reloaded
+      await dialog.waitFor({state:'detached'})
+      assert.equal(await page.locator('html').getAttribute('data-theme'),scheme)
+      const expected=await page.locator('.mail-preview').evaluate(el=>getComputedStyle(el).backgroundColor)
+      assert.equal(await mailBody.evaluate(el=>getComputedStyle(el.ownerDocument.documentElement).backgroundColor),expected)
     }
     await click('Lesen und markieren')
     await mark('.mail-preview pre')
@@ -89,9 +103,10 @@ for (const engine of [chromium,webkit]) {
     const hint=page.frameLocator('.mail-preview iframe').getByText('Ein Hinweis')
     await hint.waitFor()
     assert.equal(await hint.evaluate(el=>getComputedStyle(el).color),'rgb(238, 243, 255)')
+    const original=page.waitForEvent('framenavigated',frame=>frame.parentFrame()===page.mainFrame())
     await click('Originalfarben')
-    const frame=await page.locator('.mail-preview iframe').elementHandle().then(el=>el.contentFrame())
-    await frame.waitForFunction(()=>document.querySelector('p') && getComputedStyle(document.querySelector('p')).color==='rgb(0, 51, 102)')
+    await original
+    assert.equal(await hint.evaluate(el=>getComputedStyle(el).color),'rgb(0, 51, 102)')
     assert.equal(await hint.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 248, 255)')
     await page.emulateMedia({colorScheme:'light'})
     await page.locator('.mail-colors').waitFor({state:'hidden'})

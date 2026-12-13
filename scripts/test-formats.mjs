@@ -54,7 +54,7 @@ ${(await QRCode.toBuffer('Logo')).toString('base64')}
 
 for (const engine of [chromium, webkit]) {
   const browser = await engine.launch()
-  const page = await browser.newPage({ viewport: { width: 1100, height: 720 } })
+  const page = await browser.newPage({locale:'de-DE', viewport: { width: 1100, height: 720 } })
   try {
     page.setDefaultTimeout(7500)
     const errors = []

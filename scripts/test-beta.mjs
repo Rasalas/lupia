@@ -7,7 +7,7 @@ const path=id=>resolve('Beispieldaten',files.find(s=>s.startsWith(id+' ')))
 for(const engine of [chromium,webkit]) {
   const browser=await engine.launch()
   try {
-    const page=await browser.newPage({viewport:{width:1250,height:840}})
+    const page=await browser.newPage({locale:'de-DE',viewport:{width:1250,height:840}})
     const errors=[]
     page.on('pageerror',e=>{errors.push(e.message);console.error(e.message,e.stack?.slice(0,480))})
     page.on('dialog',dialog=>dialog.type()==='beforeunload'?dialog.accept():dialog.dismiss())

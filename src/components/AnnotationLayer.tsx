@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { MarkNote } from './MarkNote'
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
@@ -357,7 +358,7 @@ function PlacedPage({ a }: { a: Annotation & { type: 'page' } }) {
       .catch(() => null)
       .then((entries) => thumbnailUrl(source, page.index, 0, Math.min(1600, Math.round(size.width * 2)), entries))
       .then((u) => live && setUrl(u))
-      .catch((e) => console.error('Aufgelegte Seite fehlgeschlagen', e))
+      .catch((e) => console.error(tr("Aufgelegte Seite fehlgeschlagen"), e))
     return () => {
       live = false
     }

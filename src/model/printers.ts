@@ -28,14 +28,14 @@ export const sides: Record<string,string> = {
   None:'one-sided', DuplexNoTumble:'two-sided-long-edge', DuplexTumble:'two-sided-short-edge',
 }
 export const optionLabel: Record<string,string> = {
-  None:'Einseitig', DuplexNoTumble:'Beidseitig · lange Kante', DuplexTumble:'Beidseitig · kurze Kante',
-  Gray:'Graustufen', Grayscale:'Graustufen', Black:'Schwarz', RGB:'Farbe', CMYK:'Farbe', Color:'Farbe',
-  auto:'Automatisch', 'by-pass-tray':'Mehrzweckfach', 'tray-1':'Fach 1', 'tray-2':'Fach 2', any:'Automatisch',
-  stationery:'Normalpapier', 'stationery-lightweight':'Dünnes Papier', 'stationery-heavyweight':'Dickes Papier',
-  'stationery-bond':'Briefpapier', envelope:'Umschlag', 'envelope-heavyweight':'Dicker Umschlag',
-  'envelope-lightweight':'Dünner Umschlag', labels:'Etiketten', 'photographic-glossy':'Glanzpapier',
-  'com.brother.thicker':'Extradickes Papier', 'com.brother.recycled':'Recyclingpapier',
-  Draft:'Entwurf', Normal:'Normal', High:'Hoch', Auto:'Automatisch', Plain:'Normalpapier', Tray1:'Fach 1', Tray2:'Fach 2', Manual:'Manuell',
+  None: "Einseitig", DuplexNoTumble: "Beidseitig · lange Kante", DuplexTumble: "Beidseitig · kurze Kante",
+  Gray: "Graustufen", Grayscale: "Graustufen", Black: "Schwarz", RGB: "Farbe", CMYK: "Farbe", Color: "Farbe",
+  auto: "Automatisch", 'by-pass-tray': "Mehrzweckfach", 'tray-1': "Fach 1", 'tray-2': "Fach 2", any: "Automatisch",
+  stationery: "Normalpapier", 'stationery-lightweight': "Dünnes Papier", 'stationery-heavyweight': "Dickes Papier",
+  'stationery-bond': "Briefpapier", envelope: "Umschlag", 'envelope-heavyweight': "Dicker Umschlag",
+  'envelope-lightweight': "Dünner Umschlag", labels: "Etiketten", 'photographic-glossy': "Glanzpapier",
+  'com.brother.thicker': "Extradickes Papier", 'com.brother.recycled': "Recyclingpapier",
+  Draft: "Entwurf", Normal:'Normal', High: "Hoch", Auto: "Automatisch", Plain: "Normalpapier", Tray1: "Fach 1", Tray2: "Fach 2", Manual: "Manuell",
 }
 export interface DirectJob {
   printer:string

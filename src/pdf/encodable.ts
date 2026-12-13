@@ -1,9 +1,10 @@
+import { tr } from '../locale'
 import { StandardFonts, type PDFDocument, type PDFFont } from 'pdf-lib'
 import type { OcrPage } from '../model/ocr'
 
 export class UnsupportedGlyph extends Error {
   constructor(ch:string) {
-    super('Das Zeichen „'+ch+'“ lässt sich mit den verfügbaren Schriften nicht als PDF sichern.')
+    super(tr("Das Zeichen „")+ch+tr("“ lässt sich mit den verfügbaren Schriften nicht als PDF sichern."))
     this.name='UnsupportedGlyph'
   }
 }

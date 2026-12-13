@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 for (const engine of [chromium,webkit]) {
   const browser = await engine.launch()
   try {
-    const page = await browser.newPage({viewport:{width:1170,height:755},colorScheme:'dark'})
+    const page = await browser.newPage({locale:'de-DE',viewport:{width:1170,height:755},colorScheme:'dark'})
     page.setDefaultTimeout(8000)
     const errors = []
     page.on('pageerror',e=>errors.push(String(e)))

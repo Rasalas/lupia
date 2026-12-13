@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import { useEffect, useMemo, useState } from 'react'
 import { fileType } from '../model/folder'
 import TextReader from './TextReader'
@@ -37,43 +38,43 @@ export default function MailPreview({file,remember,onAttachment}: {file:File;rem
   const body = useMemo(()=>message?.text?.trim() || (plain && message?.html ? readingText(message.html) : ''),[message,plain])
   const [error, setError] = useState('')
   useEffect(() => {
-    if (file.size > 64 * 1024 * 1024) return setError('Die Nachricht ist größer als 64 MiB.')
+    if (file.size > 64 * 1024 * 1024) return setError(tr("Die Nachricht ist größer als 64 MiB."))
     const controller = new AbortController()
     void readMessage(file,controller.signal).then(mail=>{
       if (controller.signal.aborted) return
       openMessages.set(file,mail)
       setMessage(mail)
-    }).catch(()=>{ if (!controller.signal.aborted) setError('Die Nachricht konnte nicht gelesen werden.') })
+    }).catch(()=>{ if (!controller.signal.aborted) setError(tr("Die Nachricht konnte nicht gelesen werden.")) })
     return () => { controller.abort(); openMessages.delete(file) }
   }, [file])
-  if (!message) return <p className="preview-message">{error || 'Nachricht wird gelesen …'}</p>
+  if (!message) return <p className="preview-message">{error || tr("Nachricht wird gelesen …")}</p>
   const date = Date.parse(message.date ?? '')
-  return <section className="mail-preview" aria-label="E-Mail">
+  return <section className="mail-preview" aria-label={tr("E-Mail")}>
     <header>
-      <h1>{message.subject || '(Ohne Betreff)'}</h1>
+      <h1>{message.subject || tr("(Ohne Betreff)")}</h1>
       <dl>
-        {Object.entries({ Von: message.from, An: message.to, Cc: message.cc, Bcc:message.bcc, 'Antwort an':message.replyTo, Datum: isNaN(date) ? message.date : new Date(date).toLocaleString('de-DE') })
+        {Object.entries({ [tr("Von")]: message.from, [tr("An")]: message.to, Cc: message.cc, Bcc:message.bcc, [tr("Antwort an")]:message.replyTo, [tr("Datum")]: isNaN(date) ? message.date : new Date(date).toLocaleString(language()) })
           .filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
       <div className="mail-files">
         {message.attachments.map(({ name, bytes }, i) => {
           const type = fileType(name)
-          const save = () => void download(bytes, name, 'application/octet-stream').catch(() => setError('Anhang konnte nicht gesichert werden.'))
-          const size = new Intl.NumberFormat('de-DE',{maximumFractionDigits:1}).format(bytes.length/1024)+' KiB'
+          const save = () => void download(bytes, name, 'application/octet-stream').catch(() => setError(tr("Anhang konnte nicht gesichert werden.")))
+          const size = new Intl.NumberFormat(language(),{maximumFractionDigits:1}).format(bytes.length/1024)+' KiB'
           return <div key={i}>
-            <button title={name+' · '+size} aria-label={name+(type ? ' öffnen' : ' sichern')}
+            <button title={name+' · '+size} aria-label={type ? tr("{0} öffnen", name) : tr("{0} sichern", name)}
               onClick={type ? ()=>onAttachment(new File([new Uint8Array(bytes)],name,{type})) : save}>
               {type ? <Paperclip size={14}/> : <Download size={14}/>}<span>{name}</span>
             </button>
-            {type && <button title="Anhang sichern …" aria-label={name+' sichern'} onClick={save}><Download size={14}/></button>}
+            {type && <button title={tr("Anhang sichern …")} aria-label={tr("{0} sichern", name)} onClick={save}><Download size={14}/></button>}
           </div>
         })}
-        {message.html && <button className="button is-quiet" onClick={() => setPlain(!plain)}>{plain ? 'HTML' : 'Lesen und markieren'}</button>}
+        {message.html && <button className="button is-quiet" onClick={() => setPlain(!plain)}>{plain ? 'HTML' : tr("Lesen und markieren")}</button>}
         {styled && !plain && <button className="button is-quiet mail-colors" aria-pressed={originalColors}
-          onClick={()=>setOriginalColors(value=>!value)}>Originalfarben</button>}
+          onClick={()=>setOriginalColors(value=>!value)}>{tr("Originalfarben")}</button>}
       </div>
       {error && <p role="alert">{error}</p>}
     </header>
-    {message.html && !plain ? <HtmlPreview text={message.html} embedded={embedded} originalColors={originalColors} /> : body ? <TextReader text={body} identity={JSON.stringify([message.from,message.date,message.subject])} markdown={false} clipped={false} remember={remember}/> : <p>Kein lesbarer Nachrichtentext.</p>}
+    {message.html && !plain ? <HtmlPreview text={message.html} embedded={embedded} originalColors={originalColors} /> : body ? <TextReader text={body} identity={JSON.stringify([message.from,message.date,message.subject])} markdown={false} clipped={false} remember={remember}/> : <p>{tr("Kein lesbarer Nachrichtentext.")}</p>}
   </section>
 }

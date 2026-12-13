@@ -1,3 +1,4 @@
+import { tr, language } from '../locale'
 import { useMagnify } from '../useMagnify'
 import { useEffect, useRef, useState } from 'react'
 import { Box, Maximize } from 'lucide-react'
@@ -9,7 +10,7 @@ async function load(file: File) {
   const format = file.name.split('.').at(-1)!.toLowerCase()
   const manager = new THREE.LoadingManager()
   manager.setURLModifier(url => {
-    if (!/^(blob:|data:)/i.test(url)) throw new Error('Das Modell verweist auf externe Dateien.')
+    if (!/^(blob:|data:)/i.test(url)) throw new Error(tr("Das Modell verweist auf externe Dateien."))
     return url
   })
   const bytes = await file.arrayBuffer()
@@ -26,7 +27,7 @@ async function load(file: File) {
     const { unzipSync } = await import('fflate')
     let remaining = 192 * 1024 * 1024
     const files = unzipSync(new Uint8Array(bytes), { filter: ({ originalSize, name }) => {
-      if ((remaining -= originalSize) < 0) throw new Error('Die entpackten Bauteile sind größer als 192 MiB.')
+      if ((remaining -= originalSize) < 0) throw new Error(tr("Die entpackten Bauteile sind größer als 192 MiB."))
       return originalSize < 8 * 1024 * 1024 && ['Metadata/project_settings.config','Metadata/model_settings.config',
         'Metadata/custom_gcode_per_layer.xml','3D/3dmodel.model'].includes(name)
     } })
@@ -64,7 +65,7 @@ function view(host: HTMLElement, model: THREE.Object3D) {
   const box = new THREE.Box3().setFromObject(model)
   const center = box.getCenter(new THREE.Vector3())
   let radius = box.getBoundingSphere(new THREE.Sphere()).radius
-  if (!Number.isFinite(radius) || radius <= 0) throw new Error('Leeres Modell')
+  if (!Number.isFinite(radius) || radius <= 0) throw new Error(tr("Leeres Modell"))
   const parts = new Set<THREE.MeshStandardMaterial>()
   let triangles = 0
   model.traverse(obj => {
@@ -103,7 +104,7 @@ function view(host: HTMLElement, model: THREE.Object3D) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.005, 1000)
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true, preserveDrawingBuffer: true })
-  if (!context && (triangles > 25000 || !triangles)) throw new Error('Dieses Modell benötigt WebGL 2.')
+  if (!context && (triangles > 25000 || !triangles)) throw new Error(tr("Dieses Modell benötigt WebGL 2."))
   const renderer = context ? new THREE.WebGLRenderer({ canvas, context, alpha: true }) : new SVGRenderer()
   if (renderer instanceof THREE.WebGLRenderer) renderer.setPixelRatio(Math.min(2, devicePixelRatio))
   else renderer.setPrecision(3)
@@ -178,7 +179,7 @@ export default function ModelPreview({ file }: { file: File }) {
   const [wire, setWire] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (file.size > 96 * 1024 * 1024) return setError('Das Modell ist größer als 96 MiB.')
+    if (file.size > 96 * 1024 * 1024) return setError(tr("Das Modell ist größer als 96 MiB."))
     let active = true
     let close: (() => void) | undefined
     void load(file).then(model => {
@@ -189,20 +190,20 @@ export default function ModelPreview({ file }: { file: File }) {
       setViewer(api)
       close = () => { release(model); api.close() }
     }).catch(e => {
-      if (active) setError(/^(Dieses Modell|Die entpackten|Das Modell)/.test(e.message) ? e.message : 'Das Modell konnte nicht dargestellt werden.')
+      if (active) setError(/^(Dieses Modell|Die entpackten|Das Modell)/.test(e.message) ? e.message : tr("Das Modell konnte nicht dargestellt werden."))
     })
     return () => { active = false; close?.() }
   }, [file])
-  return <section className="model-preview" aria-label="3D-Modell">
+  return <section className="model-preview" aria-label={tr("3D-Modell")}>
     <div ref={host} className="model-stage" />
-    {!viewer ? <p className="preview-message">{error || 'Modell wird geladen …'}</p> :
+    {!viewer ? <p className="preview-message">{error || tr("Modell wird geladen …")}</p> :
       <div className="model-controls">
         {viewer.filaments.map(color => <i key={color} title={color} style={{ background:color }} />)}
-        <span>{viewer.triangles ? viewer.triangles.toLocaleString('de-DE') + ' Dreiecke' : 'Punktwolke'}</span>
-        {!!viewer.triangles && <button className="tool" aria-label="Drahtgitter" aria-pressed={wire} onClick={() => {
+        <span>{viewer.triangles ? viewer.triangles.toLocaleString(language()) + tr(" Dreiecke") : tr("Punktwolke")}</span>
+        {!!viewer.triangles && <button className="tool" aria-label={tr("Drahtgitter")} aria-pressed={wire} onClick={() => {
           viewer.wireframe(!wire); setWire(!wire)
         }}><Box size={17} /></button>}
-        <button className="tool" aria-label="Ansicht zurücksetzen" onClick={viewer.fit}><Maximize size={17} /></button>
+        <button className="tool" aria-label={tr("Ansicht zurücksetzen")} onClick={viewer.fit}><Maximize size={17} /></button>
       </div>}
   </section>
 }

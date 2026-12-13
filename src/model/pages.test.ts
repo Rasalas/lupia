@@ -1,3 +1,4 @@
+import '../testGermanLocale'
 import { describe, expect, it } from 'vitest'
 import { cropPages, duplicatePages, insertPages, movePages, normalizeRotation, pageNumbers, removePages, rotatePages } from './pages'
 import type { Page } from './types'

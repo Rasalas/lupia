@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import {useEffect,useRef,useState} from 'react'
 import {ChevronLeft, ChevronRight, X, FilePlus2} from 'lucide-react'
 import type {Page,Sources} from '../model/types'
@@ -28,7 +29,7 @@ function RightPage({pdf,number}:{pdf:PDF;number:number}) {
     }).catch(()=>{if(live)setFailed(true)})
     return ()=>{live=false;cancel?.();canvas.remove()}
   },[pdf,number])
-  return <div ref={box}>{failed?'Seite nicht lesbar':null}</div>
+  return <div ref={box}>{failed?tr("Seite nicht lesbar"):null}</div>
 }
 
 function LeftPage({page,sources,fields}:{page:Page;sources:Sources;fields:FieldValues}) {
@@ -40,7 +41,7 @@ function LeftPage({page,sources,fields}:{page:Page;sources:Sources;fields:FieldV
     }).catch(()=>{if(live)setImage('error')})
     return ()=>{live=false;if(url)URL.revokeObjectURL(url)}
   },[page,sources,fields])
-  return <div>{image==='error'?'Seite nicht lesbar':image && <img src={image} alt="Aktuelle Seite"/>}</div>
+  return <div>{image==='error'?tr("Seite nicht lesbar"):image && <img src={image} alt={tr("Aktuelle Seite")}/>}</div>
 }
 
 export function CompareDialog({pages,sources,fields,start,title,close}:Props) {
@@ -63,30 +64,30 @@ export function CompareDialog({pages,sources,fields,start,title,close}:Props) {
   },[file])
   const count=Math.max(pages.length,pdf?.numPages||0)
   const both=!!pdf && index<pdf.numPages && index<pages.length
-  return <dialog className="dialog compare" ref={dialog} onClose={close} aria-label="Dokumente vergleichen"
+  return <dialog className="dialog compare" ref={dialog} onClose={close} aria-label={tr("Dokumente vergleichen")}
     onKeyDown={e=>{
       if(e.key==='ArrowRight') setIndex(Math.min(count-1,index+1))
       if(e.key==='ArrowLeft') setIndex(Math.max(0,index-1))
     }}>
     <header>
-      <label className="button"><FilePlus2 size={16}/>Vergleichs-PDF wählen
+      <label className="button"><FilePlus2 size={16}/>{tr("Vergleichs-PDF wählen")}
         <input type="file" accept=".pdf,application/pdf" onChange={e=>{
           const next=e.target.files?.[0]
           if(next){setFile(next);setPdf(undefined);setError(false);setIndex(Math.min(index,pages.length-1))}
           e.target.value=''
         }}/>
       </label>
-      <label><input type="checkbox" checked={overlay && both} disabled={!both} onChange={e=>setOverlay(e.target.checked)}/> Unterschiede hervorheben</label>
-      <button className="tool" aria-label="Schließen" onClick={close}><X size={17}/></button>
+      <label><input type="checkbox" checked={overlay && both} disabled={!both} onChange={e=>setOverlay(e.target.checked)}/> {tr("Unterschiede hervorheben")}</label>
+      <button className="tool" aria-label={tr("Schließen")} onClick={close}><X size={17}/></button>
     </header>
     <div className="compare-titles"><span>{title}</span><span>{file?.name}</span></div>
     <section className={overlay && both?'difference':''}>
-      {pages[index]?<LeftPage key={pages[index].id} page={pages[index]} sources={sources} fields={fields}/>:<div>Keine Seite</div>}
+      {pages[index]?<LeftPage key={pages[index].id} page={pages[index]} sources={sources} fields={fields}/>:<div>{tr("Keine Seite")}</div>}
       {pdf && index<pdf.numPages?<RightPage key={index} pdf={pdf} number={index+1}/>:
-        <div role="status">{error?'PDF nicht lesbar oder passwortgeschützt.':pdf?'Keine Seite':file?'Wird geladen …':'Wähle eine zweite PDF.'}</div>}
+        <div role="status">{error?tr("PDF nicht lesbar oder passwortgeschützt."):pdf?tr("Keine Seite"):file?tr("Wird geladen …"):tr("Wähle eine zweite PDF.")}</div>}
     </section>
-    <footer><button className="tool" aria-label="Vorherige Seite" onClick={()=>setIndex(index-1)} disabled={!index}><ChevronLeft/></button>
-      Seite {index+1} von {count}
-      <button className="tool" aria-label="Nächste Seite" onClick={()=>setIndex(index+1)} disabled={index+1>=count}><ChevronRight/></button></footer>
+    <footer><button className="tool" aria-label={tr("Vorherige Seite")} onClick={()=>setIndex(index-1)} disabled={!index}><ChevronLeft/></button>
+      {tr("Seite")} {index+1} {tr("von")} {count}
+      <button className="tool" aria-label={tr("Nächste Seite")} onClick={()=>setIndex(index+1)} disabled={index+1>=count}><ChevronRight/></button></footer>
   </dialog>
 }

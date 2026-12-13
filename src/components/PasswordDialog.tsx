@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 
@@ -36,12 +37,12 @@ export function PasswordDialog({ name, wrong, onAnswer }: Props) {
           if (password) answer(password)
         }}
       >
-        <h2 id="password-title">Passwort eingeben</h2>
-        <p>„{name}“ ist passwortgeschützt. Gib das Passwort ein, um die Datei zu öffnen.</p>
+        <h2 id="password-title">{tr("Passwort eingeben")}</h2>
+        <p>{tr("„")}{name}{tr("“ ist passwortgeschützt. Gib das Passwort ein, um die Datei zu öffnen.")}</p>
         <input
           type="password"
           name="pdf-password"
-          aria-label="Passwort"
+          aria-label={tr("Passwort")}
           aria-invalid={wrong}
           aria-describedby={wrong ? 'password-error' : undefined}
           autoComplete="off"
@@ -55,18 +56,18 @@ export function PasswordDialog({ name, wrong, onAnswer }: Props) {
         />
         {wrong ? (
           <p id="password-error" className="password-error" role="alert">
-            Das Passwort stimmt nicht. Versuch es noch einmal.
+            {tr("Das Passwort stimmt nicht. Versuch es noch einmal.")}
           </p>
         ) : null}
         <div className="dialog-actions">
           <span />
           <button type="button" className="button" disabled={busy} onClick={() => dialog.current!.close()}>
             <Icon name="close" width={15} />
-            Überspringen
+            {tr("Überspringen")}
           </button>
           <button type="submit" className="button is-primary" disabled={!password || busy}>
             <Icon name="unlock" width={15} />
-            Öffnen
+            {tr("Öffnen")}
           </button>
         </div>
       </form>

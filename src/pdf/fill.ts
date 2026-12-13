@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import {
   PDFArray,
   PDFCheckBox,
@@ -44,7 +45,7 @@ export async function fillForm(doc: PDFDocument, values: Record<string, FieldVal
     try {
       if (!field || !setValue(field, value)) skipped.push(name)
     } catch (e) {
-      console.warn(`Feld „${name}“ konnte nicht ausgefüllt werden`, e)
+      console.warn(tr("Feld „{0}“ konnte nicht ausgefüllt werden", name), e)
       skipped.push(name)
     }
   }
@@ -53,7 +54,7 @@ export async function fillForm(doc: PDFDocument, values: Record<string, FieldVal
     try {
       field.defaultUpdateAppearances(fonts.get(field) ?? await getFont(''))
     } catch (e) {
-      console.warn(`Aussehen von „${field.getName()}“ konnte nicht erzeugt werden`, e)
+      console.warn(tr("Aussehen von „{0}“ konnte nicht erzeugt werden", field.getName()), e)
     }
   }
   flattenWidgets(doc)

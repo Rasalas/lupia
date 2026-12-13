@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { physicalSize } from './density'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
@@ -97,14 +98,14 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
   } catch {
     // Only Safari opens HEIC itself; the others get libheif.
     if (kind === 'heic') return importHeic(name, bytes)
-    if (kind !== 'avif') throw new ImportError(`Das Bild „${name}“ konnte nicht geöffnet werden.`)
+    if (kind !== 'avif') throw new ImportError(tr("Das Bild „{0}“ konnte nicht geöffnet werden.", name))
     try {
       const { default: decode } = await import('@jsquash/avif/decode.js')
       const pixels = await decode(bytes.slice().buffer)
       if (!pixels) throw new Error('Empty AVIF')
       bitmap = await createImageBitmap(pixels)
     } catch {
-      throw new ImportError(`Das AVIF-Bild „${name}“ konnte nicht gelesen werden.`)
+      throw new ImportError(tr("Das AVIF-Bild „{0}“ konnte nicht gelesen werden.", name))
     }
   }
   const { width, height } = bitmap
@@ -146,7 +147,7 @@ async function importHeic(name: string, bytes: Uint8Array): Promise<Source> {
     return imageSource(name, await encodeCanvas(canvas, true, name), fitPage(width, height))
   } catch (e) {
     if (e instanceof ImportError) throw e
-    throw new ImportError(`Das HEIC-Foto „${name}“ konnte nicht geöffnet werden. Die Datei ist vielleicht beschädigt.`)
+    throw new ImportError(tr("Das HEIC-Foto „{0}“ konnte nicht geöffnet werden. Die Datei ist vielleicht beschädigt.", name))
   }
 }
 
@@ -156,7 +157,7 @@ async function importSvg(name: string, bytes: Uint8Array): Promise<Source> {
     return imageSource(name, await encodeCanvas(canvas, false, name), fitPage(size.width, size.height))
   } catch (e) {
     if (e instanceof ImportError) throw e
-    throw new ImportError(`Die SVG-Datei „${name}“ konnte nicht gelesen werden.`)
+    throw new ImportError(tr("Die SVG-Datei „{0}“ konnte nicht gelesen werden.", name))
   }
 }
 
@@ -171,7 +172,7 @@ async function importTiff(name: string, bytes: Uint8Array): Promise<Source[]> {
     }
   } catch (e) {
     if (e instanceof ImportError) throw e
-    throw new ImportError(e instanceof TiffError ? `„${name}“: ${e.message}` : `„${name}“ konnte nicht als TIFF gelesen werden.`)
+    throw new ImportError(e instanceof TiffError ? `„${name}“: ${e.message}` : tr("„{0}“ konnte nicht als TIFF gelesen werden.", name))
   }
   return sources
 }
@@ -224,7 +225,7 @@ async function encodeCanvas(canvas: HTMLCanvasElement, photo: boolean, name: str
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
     if (blob) return { bytes: new Uint8Array(await blob.arrayBuffer()), mime: 'image/png' }
   }
-  throw new ImportError(`Das Bild „${name}“ ist zu groß für diesen Browser.`)
+  throw new ImportError(tr("Das Bild „{0}“ ist zu groß für diesen Browser.", name))
 }
 
 function isOpaque(rgba: Uint8ClampedArray): boolean {

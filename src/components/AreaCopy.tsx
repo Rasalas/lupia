@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { Copy } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import type { Rect, Point, Page, Sources } from '../model/types'
@@ -86,11 +87,11 @@ export function useAreaSelection(id: string, selection?: AreaSelection) {
       selection.activate()
     },
   }
-  const overlay = active && <div className="area-copy" aria-label="Bereich zum Kopieren aufziehen">
+  const overlay = active && <div className="area-copy" aria-label={tr("Bereich zum Kopieren aufziehen")}>
     {area && area.w > 0 && area.h > 0 ?
       <div className="area-frame" style={{ left: area.x * 100 + '%', top: area.y * 100 + '%', width: area.w * 100 + '%', height: area.h * 100 + '%' }}>
-        {!dragging && <button className="button is-primary" aria-label="Kopieren" title="Kopieren" onClick={() => selection.copy(id,area)}>
-          <Copy size={15} aria-hidden="true"/><span>Kopieren</span>
+        {!dragging && <button className="button is-primary" aria-label={tr("Kopieren")} title={tr("Kopieren")} onClick={() => selection.copy(id,area)}>
+          <Copy size={15} aria-hidden="true"/><span>{tr("Kopieren")}</span>
         </button>}
       </div> : null}
   </div>

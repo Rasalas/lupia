@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { NotebookPen, Trash2, X } from 'lucide-react'
 import { MarkNote } from './MarkNote'
@@ -51,7 +52,7 @@ function decorate(root: HTMLElement, marks: Mark[], chapter?:number) {
       focusable.add(hit.i)
       part.setAttribute('role','button')
       part.textContent = value
-      part.title = 'Kommentar öffnen'
+      part.title = tr("Kommentar öffnen")
       span.append(part)
     }
     originals.set(span,node)
@@ -160,19 +161,19 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
     const anchor = [...el.getClientRects()].find(r=>r.top<=e.clientY && r.bottom>=e.clientY) ?? el.getBoundingClientRect()
     setPopup({i:Number(el.dataset.mark),anchor,target:el})
   }
-  const button = !disabled && <button className="button" aria-label="Markierungen und Notizen" aria-pressed={open}
-    onClick={()=>setOpen(!open)}><NotebookPen size={15}/>{marks.length || 'Notizen'}</button>
+  const button = !disabled && <button className="button" aria-label={tr("Markierungen und Notizen")} aria-pressed={open}
+    onClick={()=>setOpen(!open)}><NotebookPen size={15}/>{marks.length || tr("Notizen")}</button>
   const actions = !disabled && <>
     {popup && marks[popup.i]?.chapter===chapter && marks[popup.i] && <MarkNote anchor={popup.anchor} note={marks[popup.i].note} onClose={()=>setPopup(undefined)}
       onRemove={()=>remove(popup.i)} onEscape={()=>popup.target.focus({preventScroll:true})}
       onSave={note=>update(marks.map((m,i)=>popup.i===i ? {...m,note} : m))} />}
     <SelectionActions reader onMark={action=>mark(action === 'note')} />
   </>
-  const panel = open && !disabled && <aside ref={notes} className="reader-notes"><header>Notizen<button className="tool" aria-label="Notizen schließen" onClick={() => setOpen(false)}><X size={15}/></button></header>
-      <small>{storageKey && !error ? (chapters ? 'Lokal für dieses Buch gespeichert.' : 'Lokal für diese Textversion gespeichert.') : 'Nur für diese Sitzung.'}</small>
-      {!marks.length && <p>Wähle im Text eine Stelle aus, um sie zu markieren.</p>}
+  const panel = open && !disabled && <aside ref={notes} className="reader-notes"><header>{tr("Notizen")}<button className="tool" aria-label={tr("Notizen schließen")} onClick={() => setOpen(false)}><X size={15}/></button></header>
+      <small>{storageKey && !error ? (chapters ? tr("Lokal für dieses Buch gespeichert.") : tr("Lokal für diese Textversion gespeichert.")) : tr("Nur für diese Sitzung.")}</small>
+      {!marks.length && <p>{tr("Wähle im Text eine Stelle aus, um sie zu markieren.")}</p>}
       {marks.map((mark,i) => <div key={i}>
-        <button className="tool" aria-label="Markierung entfernen" onClick={() => remove(i)}><Trash2 size={15}/></button>
+        <button className="tool" aria-label={tr("Markierung entfernen")} onClick={() => remove(i)}><Trash2 size={15}/></button>
         {mark.chapter!==undefined && <small>{mark.chapter+1} · {chapters?.[mark.chapter]?.label}</small>}
         <button className="text-quote"  onClick={() => {
           const el = scroll.current!
@@ -183,7 +184,7 @@ export function useReaderMarks({article,scroll,content,storageKey,disabled,chapt
           }
           if (el.clientWidth < 440) setOpen(false)
         }}>{mark.quote}</button>
-        <textarea aria-label="Kommentar" placeholder="Kommentar hinzufügen …" value={mark.note}
+        <textarea aria-label={tr("Kommentar")} placeholder={tr("Kommentar hinzufügen …")} value={mark.note}
           onChange={e => update(marks.map((m,k) => i===k ? {...m,note:e.target.value} : m))}/>
       </div>)}
     </aside>

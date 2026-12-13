@@ -1,3 +1,4 @@
+import { tr } from '../locale'
 import { useEffect, useState } from 'react'
 import { Icon } from './icons'
 
@@ -48,15 +49,15 @@ export function SelectionActions({ onMark, reader = false }: { onMark: (type: Ac
 
   if (!position) return null
   return (
-    <div className="selection-actions" role="group" aria-label="Textauswahl" style={position}
+    <div className="selection-actions" role="group" aria-label={tr("Textauswahl")} style={position}
       onPointerDown={(e) => e.stopPropagation()} onMouseDown={(e) => e.preventDefault()}>
-      <button aria-label="Text kopieren" title="Text kopieren" onClick={() => {
+      <button aria-label={tr("Text kopieren")} title={tr("Text kopieren")} onClick={() => {
         const text = getSelection()?.toString()
         if (text) void navigator.clipboard.writeText(text).then(() => setPosition(null)).catch(() => document.execCommand('copy'))
       }}><Icon name="duplicate" width={16} /></button>
-      <button onClick={() => onMark('highlight')}><Icon name="marker" width={16} />Hervorheben</button>
-      <button data-note onClick={() => onMark('note')}><Icon name="bookmark" width={16} />Notiz</button>
-      {!reader && <button onClick={() => onMark('redact')}><Icon name="redact" width={16} />Schwärzen</button>}
+      <button onClick={() => onMark('highlight')}><Icon name="marker" width={16} />{tr("Hervorheben")}</button>
+      <button data-note onClick={() => onMark('note')}><Icon name="bookmark" width={16} />{tr("Notiz")}</button>
+      {!reader && <button onClick={() => onMark('redact')}><Icon name="redact" width={16} />{tr("Schwärzen")}</button>}
     </div>
   )
 }
