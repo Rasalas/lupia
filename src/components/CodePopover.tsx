@@ -26,7 +26,12 @@ export function CodePopover({ anchor, label, value, close }: Props) {
   useLayoutEffect(() => {
     const el = panel.current!
     const box = anchor.getBoundingClientRect()
-    const view = anchor.closest('.viewer,.html-stage')!.getBoundingClientRect()
+    const viewport = anchor.closest('.viewer,.html-stage')!.getBoundingClientRect()
+    // Reserve the hover controls even while hidden. Revealing them must not
+    // move the copy/open actions out from under the pointer.
+    const title = anchor.closest('.app')?.querySelector('.finder-title')
+    const safeTop = Math.max(viewport.top, title?.getBoundingClientRect().bottom ?? viewport.top)
+    const view = new DOMRect(viewport.left, safeTop, viewport.width, viewport.bottom - safeTop)
     el.style.maxWidth = Math.max(0, view.width - 16) + 'px'
     el.dataset.compact = String(view.width<400)
     el.style.setProperty('--available', Math.max(34, view.height - (view.width<400 ? 72 : 32))+'px')

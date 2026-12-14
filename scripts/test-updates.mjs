@@ -1,5 +1,6 @@
 // Test the update UI and IPC boundary without installing anything on the host.
 import {chromium,webkit} from 'playwright'
+import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
 for(const engine of [chromium,webkit]) {
@@ -9,15 +10,18 @@ for(const engine of [chromium,webkit]) {
     page.setDefaultTimeout(11000)
     await page.route('http://localhost/**',r=>r.fulfill({path:resolve('dist',new URL(r.request().url()).pathname.slice(1)||'index.html')}))
     await page.route('https://api.github.com/repos/Rasalas/lupia/releases**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:[{tag_name:'v99.1.0-beta.2',prerelease:true}]}))
-    await page.addInitScript(()=>{
+    await page.addInitScript(qr=>{
       window.calls=[]
       window.integration = {mode:'mac',state:'off',login:'off'}
       window.actions=[]
       window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
         if(cmd==='quick_preview')return location.search==='?finder'?'finder':location.search==='?preview'
         if(location.search==='?finder') {
-          if(cmd==='take_opened_files')return ['/test/portrait.png']
+          if(cmd==='take_opened_files')return [location.hash==='#html'?'/test/17 Druckprobe.html':'/test/portrait.png']
+          if(cmd==='open_in_lupia')window.opened=args.path
           if(cmd==='plugin:fs|read_file') {
+            if(location.hash==='#html')return new TextEncoder().encode('<p>HTML</p>').buffer
+            if(location.hash==='#qr')return Uint8Array.from(atob(qr),c=>c.charCodeAt(0)).buffer
             const canvas=document.createElement('canvas')
             canvas.width=300
             canvas.height=500
@@ -46,7 +50,7 @@ for(const engine of [chromium,webkit]) {
         if(args.action==='check')return args.beta?'99.1.0-beta.2':'99.0.0'
         if(args.action==='download')return localStorage.cached=args.version
       }}
-    })
+    },readFileSync('examples/04 QR-Code.png','base64'))
     await page.goto('http://localhost/')
     const calls=()=>page.evaluate(()=>window.calls)
     const schedule=page.getByRole('button',{name:'Beim nächsten Start installieren'})
@@ -130,7 +134,7 @@ for(const engine of [chromium,webkit]) {
     assert.deepEqual(await photo.boundingBox(),frame)
     const hidden=()=>page.waitForFunction(()=>getComputedStyle(document.querySelector('.finder-title')).opacity==='0')
     await hidden()
-    await page.mouse.move(200,14)
+    await page.mouse.move(200,66)
     await page.waitForFunction(()=>getComputedStyle(document.querySelector('.finder-title')).opacity==='1')
     assert.deepEqual(await photo.boundingBox(),frame)
     await page.getByRole('button',{name:'Vollbild',exact:true}).click()
@@ -141,6 +145,26 @@ for(const engine of [chromium,webkit]) {
     await page.getByRole('button',{name:'Schließen',exact:true}).click()
     await page.waitForFunction(()=>window.closedPreview)
     assert.deepEqual(await calls(),[])
+    await page.setViewportSize({width:400,height:400})
+    await page.mouse.move(380,380)
+    await page.goto('http://localhost/?finder#qr')
+    await page.reload()
+    await page.locator('.code-target').click()
+    await page.locator('.value-popover').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)))
+    const actions=await page.locator('.value-popover').boundingBox()
+    const title=await page.locator('.finder-title').boundingBox()
+    assert.ok(actions.y>=title.y+title.height+8 && actions.y+actions.height<=392,
+      `Code actions must stay clear of the Finder controls ${JSON.stringify({actions,title})}`)
+    await page.mouse.move(180,12)
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.finder-title')).opacity==='1')
+    assert.deepEqual(await page.locator('.value-popover').boundingBox(),actions)
+    await page.getByRole('button',{name:'In Lupia öffnen'}).click()
+    assert.equal(await page.evaluate(()=>window.opened),'/test/portrait.png')
+    await page.goto('http://localhost/?finder#html')
+    await page.reload()
+    await page.locator('.html-preview').waitFor()
+    assert.equal(await page.locator('.source-tabs').isVisible(),false)
+    assert.equal((await page.locator('.html-preview').boundingBox()).y,0)
     console.log(engine.name(),'automatic download, consent, cancellation, beta channel, manual check and quick preview passed')
   }finally{await browser.close()}
 }

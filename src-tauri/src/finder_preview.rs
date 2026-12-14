@@ -15,6 +15,48 @@ pub fn standby() -> bool {
     std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--finder-preview"))
 }
 
+// A preview must only hand off the exact file still selected in Finder.
+// LaunchServices starts the full editor even if a hidden preview is running.
+#[tauri::command]
+pub async fn open_in_lupia(window: tauri::WebviewWindow, path: String) -> Result<(), ()> {
+    let current = || {
+        window
+            .state::<super::OpenedFiles>()
+            .0
+            .lock()
+            .unwrap()
+            .first()
+            == Some(&path)
+    };
+    if !standby() || !current() || !Path::new(&path).is_file() {
+        return Err(());
+    }
+    let exe = std::env::current_exe().map_err(|_| ())?;
+    let bundle = exe.ancestors().nth(3).ok_or(())?;
+    let editor = if bundle.file_name().and_then(|n| n.to_str()) == Some("Lupia Preview.app") {
+        Path::new("/Applications/Lupia.app")
+    } else {
+        bundle
+    };
+    if editor.extension().is_none_or(|ext| ext != "app") {
+        return Err(());
+    }
+    let status = std::process::Command::new("/usr/bin/open")
+        .args(["-n", "-a"])
+        .arg(editor)
+        .arg("--args")
+        .arg(&path)
+        .status()
+        .map_err(|_| ())?;
+    if !status.success() {
+        return Err(());
+    }
+    if current() {
+        window.close().map_err(|_| ())?;
+    }
+    Ok(())
+}
+
 pub fn prepare<R: Runtime>(mut context: Context<R>) -> Context<R> {
     if standby() {
         for window in &mut context.config_mut().app.windows {
@@ -216,14 +258,18 @@ fn fit_photo([x, y, w, h]: [f64; 4], image: Option<[f64; 2]>) -> [f64; 4] {
 
 // Animate from the current frame. Fast arrow-key navigation can cancel
 // an in-flight transition and continue smoothly from that exact position.
-fn transition(native: &NSWindow, end: NSRect, duration: f64) {
+fn transition(native: &NSWindow, end: NSRect, duration: f64, closing: Option<AppHandle>) {
     let win = native.retain();
     let start = win.frame();
     let alpha = win.alphaValue();
     let began = Instant::now();
     let tick = block2::RcBlock::new(move |timer: std::ptr::NonNull<NSTimer>| {
         let t = (began.elapsed().as_secs_f64() / duration).min(1.);
-        let progress = 1. - (1. - t).powi(3);
+        let progress = if closing.is_some() {
+            t * t
+        } else {
+            1. - (1. - t).powi(3)
+        };
         let mix = |a: f64, b: f64| a + (b - a) * progress;
         let mut frame = end;
         frame.origin.x = mix(start.origin.x, end.origin.x);
@@ -235,11 +281,15 @@ fn transition(native: &NSWindow, end: NSRect, duration: f64) {
         if !interrupted {
             win.setFrame_display(frame, false);
         }
-        win.setAlphaValue(if interrupted { 1. } else { mix(alpha, 1.) });
+        let opacity = if closing.is_some() { 0. } else { 1. };
+        win.setAlphaValue(if interrupted { 1. } else { mix(alpha, opacity) });
         if t >= 1. || interrupted {
             // SAFETY: this is the timer firing on its owning main run loop.
             unsafe { timer.as_ref() }.invalidate();
             TRANSITION.take();
+            if let Some(app) = &closing {
+                app.exit(0);
+            }
         }
     });
     // SAFETY: scheduled on the main thread. The timer owns its callback
@@ -247,6 +297,53 @@ fn transition(native: &NSWindow, end: NSRect, duration: f64) {
     let timer =
         unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(1. / 120., true, &tick) };
     TRANSITION.set(Some(timer));
+}
+
+// Float only above Finder. Switching to another app must release the level
+// even if the user never clicked into the preview.
+fn sync_level(native: &NSWindow) {
+    use objc2_app_kit::{NSFloatingWindowLevel, NSNormalWindowLevel};
+    let front = NSWorkspace::sharedWorkspace().frontmostApplication();
+    let above = front.is_some_and(|app| {
+        app.processIdentifier() == std::process::id() as i32
+            || app
+                .bundleIdentifier()
+                .is_some_and(|id| id.to_string() == "com.apple.finder")
+    });
+    let level = if above {
+        NSFloatingWindowLevel
+    } else {
+        NSNormalWindowLevel
+    };
+    if native.level() != level {
+        native.setLevel(level);
+    }
+}
+
+fn dismiss(app: &AppHandle) {
+    remember(app);
+    if let Some(timer) = TRANSITION.take() {
+        timer.invalidate();
+    }
+    if let Some(window) = app.get_webview_window("main")
+        && let Ok(raw) = window.ns_window()
+    {
+        // SAFETY: both dismissal paths run on the main thread.
+        let native = unsafe { &*raw.cast::<NSWindow>() };
+        if native.isVisible()
+            && !native.styleMask().contains(NSWindowStyleMask::FullScreen)
+            && !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
+        {
+            let mut end = native.frame();
+            end.origin.x += end.size.width * 0.015;
+            end.origin.y += end.size.height * 0.015;
+            end.size.width *= 0.97;
+            end.size.height *= 0.97;
+            transition(native, end, 0.10, Some(app.clone()));
+            return;
+        }
+    }
+    app.exit(0);
 }
 
 fn show(
@@ -259,6 +356,7 @@ fn show(
         return;
     }
     let first = !native.isVisible();
+    sync_level(native);
     let preferred = if let Some(area) = screen.filter(|a| a[2] > 0. && a[3] > 0.) {
         preferred_on_display(area)
     } else {
@@ -309,7 +407,7 @@ fn show(
     let animate = start.is_some() || (!first && motion && end != native.frame());
     let duration = if first { 0.18 } else { 0.12 };
     if animate {
-        transition(native, end, duration);
+        transition(native, end, duration, None);
     } else {
         native.setFrame_display(end, false);
         native.setAlphaValue(1.);
@@ -336,10 +434,35 @@ pub fn wait_for_file(app: AppHandle) {
                 native.setAccessibilitySubrole(Some(NSAccessibilityFloatingWindowSubrole));
             }
         }
+        let view = window.clone();
+        let activated = block2::RcBlock::new(
+            move |_: std::ptr::NonNull<objc2_foundation::NSNotification>| {
+                if let Ok(raw) = view.ns_window() {
+                    // SAFETY: the observer is pinned to the AppKit main queue.
+                    let native = unsafe { &*raw.cast::<NSWindow>() };
+                    if native.isVisible() {
+                        sync_level(native);
+                    }
+                }
+            },
+        );
+        // SAFETY: the workspace retains this observer for the lifetime of the
+        // single-use preview process. The block captures a sendable window handle.
+        unsafe {
+            let _ = NSWorkspace::sharedWorkspace()
+                .notificationCenter()
+                .addObserverForName_object_queue_usingBlock(
+                    Some(objc2_app_kit::NSWorkspaceDidActivateApplicationNotification),
+                    None,
+                    Some(&objc2_foundation::NSOperationQueue::mainQueue()),
+                    &activated,
+                );
+        }
         let handle = app.clone();
         window.on_window_event(move |event| {
-            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                remember(&handle);
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                dismiss(&handle);
             }
         });
     }
@@ -418,8 +541,7 @@ pub fn wait_for_file(app: AppHandle) {
         // Closing via Space in Finder closes stdin instead of sending CloseRequested.
         let handle = app.clone();
         let _ = app.run_on_main_thread(move || {
-            remember(&handle);
-            handle.exit(0);
+            dismiss(&handle);
         });
     });
 }

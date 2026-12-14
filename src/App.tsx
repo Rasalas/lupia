@@ -1,5 +1,5 @@
 import { tr, translateLabel, useLanguage } from './locale'
-import { ArrowLeft, ChevronDown, Maximize2, Play, Save, X } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ExternalLink, Maximize2, Play, Save, X } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
 import { CompareDialog } from './components/CompareDialog'
 import { CommandPalette } from './components/CommandPalette'
@@ -1699,7 +1699,15 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
 
   return (
     <PlacedPages value={placed}>
-    <div className={`app${quick ? ' quick' : ''}${focus ? ' focus' : ''}`}>
+    <div className={`app${quick ? ' quick' : ''}${focus ? ' focus' : ''}`}
+      onPointerMove={finderPath === undefined ? undefined : e => {
+        const app = e.currentTarget
+        const near = app.hasAttribute('data-near-title')
+        const threshold = Math.min(72, Math.max(36, window.innerHeight * .24))
+        const reveal = e.clientY <= threshold + (near ? 24 : 0)
+        if (near !== reveal) app.toggleAttribute('data-near-title', reveal)
+      }}
+      onPointerLeave={finderPath === undefined ? undefined : e => e.currentTarget.removeAttribute('data-near-title')}>
       <div className="chrome">
       {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
       {finderPath !== undefined ? (
@@ -1718,7 +1726,23 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
           <strong data-tauri-drag-region="deep" title={finderName}>
             <bdi data-tauri-drag-region>{finderName.slice(0, finderName.length - finderSuffix.length)}</bdi>{finderSuffix}
           </strong>
-          {pages.length > 1 && <span data-tauri-drag-region>{currentIndex + 1} / {pages.length}</span>}
+          <div className="finder-actions">
+            {pages.length > 1 && <span data-tauri-drag-region>{currentIndex + 1} / {pages.length}</span>}
+            {finderPath && <button className="finder-open" aria-label={tr("In Lupia öffnen")} title={tr("In Lupia öffnen")}
+              onClick={async e => {
+                const button = e.currentTarget
+                button.disabled = true
+                try {
+                  const { invoke } = await import('@tauri-apps/api/core')
+                  await invoke('open_in_lupia', { path: finderPath })
+                } catch {
+                  button.disabled = false
+                  toast(tr("„{0}“ konnte nicht geöffnet werden.", finderName))
+                }
+              }}>
+              <ExternalLink size={13} aria-hidden="true"/><span>{tr("In Lupia öffnen")}</span>
+            </button>}
+          </div>
         </header>
       ) : !start && (
       <header data-tauri-drag-region={macWindow ? 'deep' : undefined}

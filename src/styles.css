@@ -100,7 +100,8 @@ button { font: inherit; color: inherit; }
   position:absolute;
   inset:0 0 auto;
   display:grid;
-  grid-template-columns:80px minmax(0, 1fr) 80px;
+  grid-template-columns:auto minmax(0, 1fr) auto;
+  gap:10px;
   align-items:center;
   height:36px;
   color:var(--text);
@@ -110,7 +111,7 @@ button { font: inherit; color: inherit; }
   box-shadow:0 1px var(--hairline);
   opacity:0;
   pointer-events:none;
-  transition:opacity .14s ease .18s;
+  transition:opacity .15s ease .32s;
   user-select:none;
   -webkit-user-select:none;
 }
@@ -118,16 +119,16 @@ button { font: inherit; color: inherit; }
   content:"";
   position:absolute;
   inset:0 0 auto;
-  height:9px;
+  height:100%;
   pointer-events:auto;
 }
-.app:has(.is-photo) .finder-title::before { height:100%; }
+.app[data-near-title] .finder-title,
 .finder-title:is(:hover, :has(:focus-visible)) {
   opacity:1;
   pointer-events:auto;
   transition-delay:0s;
 }
-.finder-title:is(:hover, :has(:focus-visible))::before { pointer-events:none; }
+.app[data-near-title] .finder-title::before, .finder-title:is(:hover, :has(:focus-visible))::before { pointer-events:none; }
 .finder-buttons { display:flex; gap:7px; padding-left:11px; }
 .finder-buttons button {
   display:grid;
@@ -157,8 +158,23 @@ button { font: inherit; color: inherit; }
 .finder-title strong bdi { overflow:hidden; text-overflow:ellipsis; }
 .finder-status { animation: finder-status .14s .18s backwards; }
 @keyframes finder-status { from { opacity:0 } to { opacity:1 } }
-.finder-title span {
-  padding-right: 12px;
+.finder-actions { display:flex; align-items:center; gap:10px; padding-right:9px; }
+.finder-open {
+  display:flex; align-items:center; gap:6px; height:25px; padding:0 9px;
+  color:inherit; background:var(--control); border:0; border-radius:var(--control-radius);
+  font:500 12px var(--font); white-space:nowrap; cursor:pointer;
+}
+.finder-open:hover { background:var(--control-hover); }
+@media (max-width:510px) {
+  .finder-open span { display:none; }
+  .finder-open { padding:0 6px; }
+}
+@media (max-width:310px) { .finder-actions > span { display:none; } }
+.app:has(.finder-title) :is(.source-tabs:not(:has(.table-tabs)),.reading-tools,.table-preview > .table-tools,.source-preview > p[role=status] button) { display:none; }
+.app:has(.finder-title) :is(.book-preview > .table-tools,.source-tabs:has(.table-tabs)) {
+  order:1; border-top:1px solid var(--hairline); border-bottom:0;
+}
+.finder-actions > span {
   text-align: right;
   font-size: 12px;
   font-variant-numeric: tabular-nums;

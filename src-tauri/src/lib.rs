@@ -448,6 +448,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             picker::pick_items,
             #[cfg(target_os = "macos")]
+            finder_preview::open_in_lupia,
+            #[cfg(target_os = "macos")]
             copy_png,
             #[cfg(target_os = "macos")]
             printing::print_pdf,

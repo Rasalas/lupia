@@ -38,7 +38,7 @@ private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
 // nil means Finder is editing text or the query failed. In either case
 // do not intercept a keystroke or replace the current document.
 private enum FinderSelection {
-  case empty, multiple, missingURL, unsupported
+  case empty, multiple, missingURL, unsupported, quickLook
   case selected(URL, AXUIElement)
   var file: URL? {
     if case .selected(let url, _) = self { return url }
@@ -50,6 +50,7 @@ private enum FinderSelection {
     case .multiple: return tr("Mehrfachauswahl", "Multiple selection")
     case .missingURL: return tr("Dateipfad fehlt", "File path unavailable")
     case .unsupported: return tr("Ordner oder unbekanntes Format", "Folder or unsupported file")
+    case .quickLook: return tr("Quick Look ist geöffnet", "Quick Look is open")
     case .selected: return ""
     }
   }
@@ -57,6 +58,30 @@ private enum FinderSelection {
 
 private struct SelectionReader {
   let attribute: (AXUIElement, String) -> CFTypeRef?
+
+  func lostWindow(in finder: AXUIElement, previous: AXUIElement) -> Bool {
+    // Only repair a stale, unlisted Finder window. A different live window,
+    // a sheet, the desktop, or a rename field is a legitimate focus change.
+    guard let current = element(finder, kAXFocusedWindowAttribute),
+      !CFEqual(current, previous),
+      attribute(current, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+      attribute(current, kAXIdentifierAttribute) as? String == "FinderWindow",
+      let windows = attribute(finder, kAXWindowsAttribute) as? [AXUIElement],
+      let front = windows.first, CFEqual(front, previous),
+      !windows.contains(where: { CFEqual($0, current) }),
+      attribute(previous, kAXIdentifierAttribute) as? String == "FinderWindow",
+      attribute(previous, kAXMinimizedAttribute) as? Bool == false
+    else { return false }
+    return selection(in: finder, focusOnly: true) != nil
+  }
+
+  func restoreWindow(in finder: AXUIElement, previous: AXUIElement) {
+    guard lostWindow(in: finder, previous: previous),
+      NSWorkspace.shared.frontmostApplication?.bundleIdentifier == finderID
+    else { return }
+    AXUIElementSetMessagingTimeout(previous, 0.035)
+    AXUIElementSetAttributeValue(previous, kAXMainAttribute as CFString, kCFBooleanTrue)
+  }
 
   func element(_ parent: AXUIElement, _ key: String) -> AXUIElement? {
     guard let value = attribute(parent, key), CFGetTypeID(value) == AXUIElementGetTypeID() else {
@@ -96,6 +121,10 @@ private struct SelectionReader {
   }
 
   func selection(in finder: AXUIElement, focusOnly: Bool = false) -> FinderSelection? {
+    if let window = element(finder, kAXFocusedWindowAttribute),
+      attribute(window, kAXSubroleAttribute) as? String == "Quick Look" {
+      return .quickLook
+    }
     guard let focus = element(finder, kAXFocusedUIElementAttribute) else { return nil }
     let allowed: Set<String> = [
       "AXList", "AXOutline", "AXTable", "AXBrowser", "AXGrid", "AXGroup",
@@ -205,23 +234,30 @@ private func unmodified(_ flags: CGEventFlags) -> Bool {
 // delivery beyond the budget. A late result cannot launch a preview.
 private final class SelectionLookup {
   static let queue = DispatchQueue(label: "finder-selection", qos: .userInteractive)
+  // Closing must not wait behind image metadata or a slow file provider.
+  private static let shortcutQueue = DispatchQueue(label: "finder-shortcut", qos: .userInteractive)
   private var result: FinderSelection?
+  private(set) var window: AXUIElement?
   private(set) var timedOut = false
 
-  func resolve(_ finder: AXUIElement, closing: Bool) -> FinderSelection? {
+  func resolve(_ finder: AXUIElement, closing: Bool, previous: AXUIElement?) -> FinderSelection? {
     let task = DispatchWorkItem {
+      if !closing, let previous {
+        reader.restoreWindow(in: finder, previous: previous)
+      }
+      self.window = reader.element(finder, kAXFocusedWindowAttribute)
       self.result = reader.selection(in: finder, focusOnly: closing)
-      if closing {return}
+      if closing && self.result != nil { return }
       // Retry transient AX snapshots within the original time budget. Do not
       // guess a selection while editing text or when a folder is selected.
       switch self.result {
       case .empty, .missingURL, nil:
         Thread.sleep(forTimeInterval: 0.008)
-        self.result = reader.selection(in: finder)
+        self.result = reader.selection(in: finder, focusOnly: closing)
       default: break
       }
     }
-    Self.queue.async(execute: task)
+    Self.shortcutQueue.async(execute: task)
     guard task.wait(timeout: .now() + .milliseconds(90)) == .success else {
       task.cancel()
       timedOut = true
@@ -259,6 +295,7 @@ private final class SelectionWatch {
       for name in [
         kAXSelectedChildrenChangedNotification, kAXSelectedRowsChangedNotification,
         kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification,
+        kAXWindowCreatedNotification,
       ] {
         AXObserverAddNotification(source, finder, name as CFString, context)
       }
@@ -317,6 +354,7 @@ private final class Agent: NSObject, NSApplicationDelegate {
   private var tap: CFMachPort?
   private var target: pid_t?
   private var finder: AXUIElement?
+  private var fileWindow: AXUIElement?
   private var keys = KeyPresses()
   private var paused = false
   private var opening = false
@@ -384,7 +422,9 @@ private final class Agent: NSObject, NSApplicationDelegate {
       let callback: CGEventTapCallBack = { _, type, event, context in
         guard let context else { return Unmanaged.passUnretained(event) }
         let agent = Unmanaged<Agent>.fromOpaque(context).takeUnretainedValue()
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        if type == .tapDisabledByTimeout {
+          if let tap = agent.tap, !agent.paused { CGEvent.tapEnable(tap: tap, enable: true) }
+        } else if type == .tapDisabledByUserInput {
           agent.paused = true
           DispatchQueue.main.async { agent.update() }
         } else if type == .keyDown || type == .keyUp {
@@ -450,9 +490,15 @@ private final class Agent: NSObject, NSApplicationDelegate {
     else { return }
     watch = SelectionWatch(finder: finder, pid: target, initial: viewer.selection) { [weak self, weak viewer] next, start, size in
       guard let self, let viewer, viewer === self.active, viewer.running,
-        self.target == NSWorkspace.shared.frontmostApplication?.processIdentifier,
-        next.file != viewer.selection
+        self.target == NSWorkspace.shared.frontmostApplication?.processIdentifier
       else { return }
+      // Finder can open Quick Look independently via its toolbar or menu.
+      // Yield our window instead of leaving two previews over the same file.
+      if case .quickLook = next {
+        self.endSession()
+        return
+      }
+      guard next.file != viewer.selection else { return }
       do {
         try self.send(next.file, to: viewer, start: start, image: size)
       } catch {
@@ -463,7 +509,21 @@ private final class Agent: NSObject, NSApplicationDelegate {
 
   private func endSession() {
     watch = nil
+    let followed = active?.followsFinder == true
     active = nil  // Closing the pipe dismisses the window, including a pending load.
+    guard followed, let previous = fileWindow else { return }
+    // Finder can switch to a hidden directory asynchronously after the child
+    // exits. Check again on an immediate reopen, always reading a fresh URL.
+    let session = request
+    for delay in [0.08, 0.25, 0.6] {
+      DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        guard let self, self.request == session, self.active == nil,
+          let finder = self.finder, !self.paused else { return }
+        SelectionLookup.queue.async {
+          reader.restoreWindow(in: finder, previous: previous)
+        }
+      }
+    }
   }
 
   private func handleShortcut(escape: Bool) -> Bool {
@@ -472,7 +532,7 @@ private final class Agent: NSObject, NSApplicationDelegate {
     let closing = opening || (active?.followsFinder == true && active?.running == true)
     let start = ProcessInfo.processInfo.systemUptime
     let lookup = SelectionLookup()
-    guard let selected = lookup.resolve(finder, closing: closing) else {
+    guard let selected = lookup.resolve(finder, closing: closing, previous: fileWindow) else {
       if !escape {
         fallback(
           lookup.timedOut
@@ -481,7 +541,14 @@ private final class Agent: NSObject, NSApplicationDelegate {
       }
       return false
     }
+    if case .quickLook = selected {
+      request += 1
+      opening = false
+      if closing { endSession() }
+      return false
+    }
     if closing {
+      if let window = lookup.window { fileWindow = window }
       request += 1
       opening = false
       endSession()
@@ -492,6 +559,7 @@ private final class Agent: NSObject, NSApplicationDelegate {
       fallback(selected.reason)
       return false
     }
+    fileWindow = lookup.window
     opening = true
     request += 1
     let current = request
@@ -666,6 +734,41 @@ private func testSelection() {
   precondition(selected() == nil)
 }
 
+// Finder can report an unlisted standard window as main after the viewer
+// exits. Its selection belongs to a different directory.
+private func testWindowRecovery() {
+  let app = AXUIElementCreateApplication(81001)
+  let original = AXUIElementCreateApplication(81002)
+  let other = AXUIElementCreateApplication(81003)
+  let focus = AXUIElementCreateApplication(81004)
+  var tree: [AXUIElement: [String: AnyObject]] = [
+    app: [kAXFocusedWindowAttribute: other, kAXWindowsAttribute: [original] as NSArray,
+          kAXFocusedUIElementAttribute: focus],
+    original: [kAXIdentifierAttribute: "FinderWindow" as NSString, kAXMinimizedAttribute: false as NSNumber],
+    other: [kAXIdentifierAttribute: "FinderWindow" as NSString, kAXSubroleAttribute: "AXStandardWindow" as NSString],
+    focus: [kAXRoleAttribute: "AXList" as NSString],
+  ]
+  let mock = SelectionReader { tree[$0]?[$1] }
+  func lost() -> Bool { mock.lostWindow(in: app, previous: original) }
+  precondition(lost(), "Unlisted Finder window took over the Space shortcut")
+  tree[app]?[kAXWindowsAttribute] = [original, other] as NSArray
+  precondition(!lost(), "Never take focus from a real window")
+  tree[app]?[kAXWindowsAttribute] = [] as NSArray
+  precondition(!lost(), "The original window was closed")
+  tree[app]?[kAXWindowsAttribute] = [original] as NSArray
+  tree[focus]?[kAXRoleAttribute] = "AXTextField" as NSString
+  precondition(!lost(), "Do not interrupt editing")
+  tree[focus]?[kAXRoleAttribute] = "AXList" as NSString
+  tree[original]?[kAXMinimizedAttribute] = true as NSNumber
+  precondition(!lost())
+  tree[original]?[kAXMinimizedAttribute] = false as NSNumber
+  tree[other]?[kAXSubroleAttribute] = "Quick Look" as NSString
+  precondition(!lost())
+  guard case .quickLook = mock.selection(in: app) else {
+    preconditionFailure("An active Quick Look panel must not be followed by a second preview")
+  }
+}
+
 private func testPlacement() {
   let screens = [
     CGRect(x: 0, y: 0, width: 2560, height: 1440),
@@ -705,6 +808,7 @@ if CommandLine.arguments.contains("--self-test") {
     == CGPoint(x: 55, y: 860))
   precondition(imageSize(URL(fileURLWithPath: "examples/04 QR-Code.png")) != nil)
   testSelection()
+  testWindowRecovery()
   testPlacement()
   print("Shortcut, Finder selection, screen placement and document checks passed")
   exit(0)
