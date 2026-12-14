@@ -10,13 +10,21 @@ for(const engine of [chromium,webkit]) {
     page.setDefaultTimeout(11000)
     await page.route('http://localhost/**',r=>r.fulfill({path:resolve('dist',new URL(r.request().url()).pathname.slice(1)||'index.html')}))
     await page.route('https://api.github.com/repos/Rasalas/lupia/releases**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:[{tag_name:'v99.1.0-beta.2',prerelease:true}]}))
-    await page.addInitScript(qr=>{
+    await page.addInitScript(({qr,invoice,mail})=>{
       window.calls=[]
       window.integration = {mode:'mac',state:'off',login:'off'}
       window.actions=[]
       window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
         if(cmd==='quick_preview')return location.search==='?finder'?'finder':location.search==='?preview'
         if(location.search==='?finder') {
+          if(location.hash==='#mail') {
+            if(cmd==='take_opened_files')return ['/test/Invite.eml']
+            if(cmd==='plugin:fs|read_file')return Uint8Array.from(atob(mail),c=>c.charCodeAt(0)).buffer
+          }
+          if(location.hash==='#invoice') {
+            if(cmd==='take_opened_files')return ['/test/Invoice.xml']
+            if(cmd==='read_text_preview')return Uint8Array.from(atob(invoice),c=>c.charCodeAt(0)).buffer
+          }
           if(cmd==='take_opened_files')return [location.hash==='#html'?'/test/17 Druckprobe.html':'/test/portrait.png']
           if(cmd==='open_in_lupia')window.opened=args.path
           if(cmd==='plugin:fs|read_file') {
@@ -50,7 +58,9 @@ for(const engine of [chromium,webkit]) {
         if(args.action==='check')return args.beta?'99.1.0-beta.2':'99.0.0'
         if(args.action==='download')return localStorage.cached=args.version
       }}
-    },readFileSync('examples/04 QR-Code.png','base64'))
+    },{qr:readFileSync('examples/04 QR-Code.png','base64'),
+       mail:readFileSync('examples/20 Einladung.eml','base64'),
+       invoice:readFileSync('examples/18b SEPA-Testrechnung – nicht bezahlen.xml','base64')})
     await page.goto('http://localhost/')
     const calls=()=>page.evaluate(()=>window.calls)
     const schedule=page.getByRole('button',{name:'Beim nächsten Start installieren'})
@@ -165,6 +175,31 @@ for(const engine of [chromium,webkit]) {
     await page.locator('.html-preview').waitFor()
     assert.equal(await page.locator('.source-tabs').isVisible(),false)
     assert.equal((await page.locator('.html-preview').boundingBox()).y,0)
+    await page.goto('http://localhost/?finder#invoice')
+    await page.reload()
+    await page.locator('.invoice-paper .payment-target img').waitFor()
+    for (const [width,theme] of [[720,'dark'],[360,'light']]) {
+      await page.setViewportSize({width,height:820})
+      await page.emulateMedia({colorScheme:theme})
+      await page.waitForFunction(t=>document.documentElement.dataset.theme===t,theme)
+      const paper=page.locator('.invoice-paper')
+      assert.equal((await paper.boundingBox()).width,width)
+      assert.ok(await paper.evaluate(el=>el.scrollWidth===el.clientWidth))
+      const colors=await paper.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).color])
+      assert.deepEqual(colors,theme==='dark'
+        ? ['rgb(25, 30, 41)','rgb(238, 243, 255)']
+        : ['rgb(255, 255, 255)','rgb(21, 35, 60)'])
+      assert.equal(await paper.locator('.payment-target img').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 255, 255)')
+    }
+    await page.setViewportSize({width:576,height:820})
+    await page.goto('http://localhost/?finder#mail')
+    await page.reload()
+    const mail=page.locator('.mail-preview .html-preview')
+    await mail.waitFor()
+    const {x,width}=await mail.boundingBox()
+    assert.equal(width,520)
+    assert.equal(x,28)
+    assert.equal(await page.locator('.mail-preview > header').evaluate(el=>getComputedStyle(el).paddingLeft),'28px')
     console.log(engine.name(),'automatic download, consent, cancellation, beta channel, manual check and quick preview passed')
   }finally{await browser.close()}
 }

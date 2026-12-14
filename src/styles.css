@@ -1545,6 +1545,7 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .html-stage { position:relative; flex:1; min-height:0; overflow:clip; }
 .html-preview { display:block; height:100%; width: 100%; min-height: 0; border: 0; background: white; color-scheme: light; }
 .source-code { overflow: auto; flex: 1; user-select: text; -webkit-user-select: text; }
+.quick .source-code pre { padding:16px clamp(12px,2.4vw,20px); }
 .source-code pre { margin: 0; padding: 20px 24px; font: 14px/1.65 ui-monospace, SFMono-Regular, Consolas, monospace; tab-size: 4; }
 .hljs-comment, .hljs-quote { color: var(--text-2); font-style: italic; }
 .hljs-keyword, .hljs-tag, .hljs-meta, .hljs-selector-tag { color: light-dark(#922481, #ed9ee5); }
@@ -1742,6 +1743,7 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
   .print-layout > footer .is-quiet svg { width:18px; height:18px; }
 }
 .mail-preview { --mail-inset:clamp(16px,3vw,32px); display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto minmax(0,1fr); flex:1; min-width:0; background: var(--field); user-select: text; -webkit-user-select: text; }
+.quick .mail-preview { --mail-inset:clamp(14px,calc((100vw - 520px) / 2),28px); }
 .mail-preview > header { padding: 18px var(--mail-inset); overflow: auto; max-height: 38dvh; border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
 .mail-preview h1 { font-size: 19px; margin: 0 0 8px; line-height: 1.25; }
 .mail-preview dl, .mail-preview dd { margin: 0; }
@@ -2025,25 +2027,30 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
   .secret-slot:has(.secret-inline) > .secret-value { display:inline; }
 }
 .text-preview.invoice-preview { background:var(--canvas); padding:clamp(8px,2vw,28px); }
-.text-preview .invoice-paper { background:#fff; color:#152642; box-shadow:var(--page-shadow); max-width:790px;
+.text-preview .invoice-paper { background:var(--field); color:var(--text); box-shadow:var(--page-shadow); max-width:790px;
   padding:clamp(18px,5vw,60px); font-size:15px; line-height:1.55; font-variant-numeric:tabular-nums; }
 .invoice-paper p { margin:5px 0; display:flex; flex-wrap:wrap; gap:0 12px; justify-content:space-between; }
-.invoice-paper p span,.invoice-paper .invoice-origin { color:#57677b; }
-.invoice-paper .invoice-kind { color:#285d9c; text-transform:uppercase; font-weight:650; letter-spacing:.09em; font-size:12px; }
+.invoice-paper p span,.invoice-paper .invoice-origin { color:var(--text-2); }
+.invoice-paper .invoice-kind { color:var(--accent-strong); text-transform:uppercase; font-weight:650; letter-spacing:.09em; font-size:12px; }
 .invoice-paper h1 { font-size:clamp(24px,3vw,34px); }
 .invoice-parties { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr)); gap:12px;
-  padding:16px 0; margin:24px 0; border-block:1px solid #d5dfe9; }
+  padding:16px 0; margin:24px 0; border-block:1px solid var(--hairline); }
 .invoice-parties p { flex-direction:column; font-size:17px; }
 .invoice-parties span { font-size:13px; }
 .text-preview .invoice-paper table { display:table; width:100%; table-layout:fixed; margin-top:28px; }
-.text-preview .invoice-paper :is(th,td) { background:none; border:none; border-bottom:1px solid #d5dfe9; padding:9px 0; }
+.text-preview .invoice-paper :is(th,td) { background:none; border:none; border-bottom:1px solid var(--hairline); padding:9px 0; }
 .text-preview .invoice-paper :is(th,td):not(:first-child) { width:27%; text-align:right; }
 .invoice-totals { margin:32px 0 16px auto; max-width:320px; }
-.invoice-payable { padding:10px 16px; background:#edf4fc; color:#184a82; font-size:19px; margin-bottom:22px; }
+.invoice-payable { padding:10px 16px; background:light-dark(#edf4fc,var(--accent-soft)); color:light-dark(#184a82,var(--accent-strong)); font-size:19px; margin-bottom:22px; }
+.invoice-payable p span { color:inherit; }
 .invoice-paper .invoice-origin { font-size:12px; margin-top:48px; }
+
+.quick .text-preview.invoice-preview { background:var(--field); padding:0; }
+.quick .text-preview .invoice-paper { box-shadow:none; padding:clamp(14px,4vw,28px); }
 
 .payment-code { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-top:24px;
   padding-top:18px; border-top:1px solid currentColor; border-color:color-mix(in srgb,currentColor 14%,transparent); }
+.payment-code img,.payment-dialog img { background:white; }
 .payment-code img { margin:auto; image-rendering:pixelated; }
 .payment-code > div { flex:1 1 200px; min-width:0; overflow-wrap:anywhere; }
 .payment-code div p { font-size:14px; color:inherit; margin:4px 0; font-variant-numeric:tabular-nums; }

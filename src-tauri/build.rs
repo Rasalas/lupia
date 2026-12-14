@@ -7,9 +7,10 @@ fn main() {
     // Keep the picker and the folder browser on the same list as the installer.
     println!("cargo:rerun-if-changed=tauri.conf.json");
     let config: serde_json::Value = serde_json::from_str(include_str!("tauri.conf.json")).unwrap();
-    let extensions: Vec<_> = config["bundle"]["fileAssociations"]
+    let associations = config["bundle"]["fileAssociations"]
         .as_array()
-        .expect("file associations")
+        .expect("file associations");
+    let extensions: Vec<_> = associations
         .iter()
         .flat_map(|group| group["ext"].as_array().expect("file extensions"))
         .map(|value| value.as_str().expect("extension"))
@@ -18,6 +19,16 @@ fn main() {
     println!(
         "cargo:rustc-env=PREVIEW_EXTENSIONS={}",
         extensions.join(",")
+    );
+    let text_extensions: Vec<_> = associations
+        .iter()
+        .filter(|group| group["mimeType"] == "text/plain")
+        .flat_map(|group| group["ext"].as_array().expect("text extensions"))
+        .map(|value| value.as_str().expect("extension"))
+        .collect();
+    println!(
+        "cargo:rustc-env=PREVIEW_TEXT_EXTENSIONS={}",
+        text_extensions.join(",")
     );
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         explorer_helper(&extensions.join(","));

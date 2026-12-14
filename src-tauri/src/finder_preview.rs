@@ -207,8 +207,8 @@ fn preferred_on_display(area: [f64; 4]) -> [f64; 4] {
     placement(area, saved)
 }
 
-// A photo is inscribed in the user's preferred frame. Never feed an
-// automatic fit back into the next photo or the window shrinks on each turn.
+// A reading column or fitted photo must not shrink the preferred frame
+// used by the next selection or saved when the preview closes.
 struct AutoFit {
     preferred: [f64; 4],
     target: [f64; 4],
@@ -239,6 +239,38 @@ fn preferred_frame(native: &NSWindow) -> [f64; 4] {
         let [left, bottom, width, height] = last.preferred;
         [left + actual[0] - x, bottom + actual[1] - y, width, height]
     })
+}
+
+// Choose a width before showing the window so a text preview never flashes
+// at the full size of the preceding image. Tables and diagrams need the space.
+fn reading_width(path: &str) -> Option<f64> {
+    let name = Path::new(path).file_name()?.to_str()?;
+    let (_, ext) = name.rsplit_once('.')?;
+    match ext.to_ascii_lowercase().as_str() {
+        "eml" | "msg" => Some(576.),
+        "xml" => Some(720.),
+        "txt" | "md" | "markdown" | "mdown" | "doc" | "docx" | "odt" | "pages" | "epub" => {
+            Some(624.)
+        }
+        "sql" | "html" | "htm" => None,
+        "json" => Some(864.),
+        lang if env!("PREVIEW_TEXT_EXTENSIONS")
+            .split(',')
+            .any(|ext| ext == lang) =>
+        {
+            Some(864.)
+        }
+        _ => None,
+    }
+}
+
+fn fit_content(preferred: [f64; 4], image: Option<[f64; 2]>, column: Option<f64>) -> [f64; 4] {
+    if let (None, Some(limit)) = (image, column) {
+        let [x, y, w, h] = preferred;
+        let width = w.min(limit);
+        return [x + ((w - width) / 2.).round(), y, width, h];
+    }
+    fit_photo(preferred, image)
 }
 
 fn fit_photo([x, y, w, h]: [f64; 4], image: Option<[f64; 2]>) -> [f64; 4] {
@@ -351,6 +383,7 @@ fn show(
     screen: Option<[f64; 4]>,
     image: Option<[f64; 2]>,
     origin: Option<[f64; 2]>,
+    column: Option<f64>,
 ) {
     if native.styleMask().contains(NSWindowStyleMask::FullScreen) || native.inLiveResize() {
         return;
@@ -373,7 +406,7 @@ fn show(
         }
         frame
     };
-    let target = fit_photo(preferred, image);
+    let target = fit_content(preferred, image, column);
     let mut end = native.frame();
     [end.origin.x, end.origin.y, end.size.width, end.size.height] = target;
     if let Some(timer) = TRANSITION.take() {
@@ -500,7 +533,7 @@ pub fn wait_for_file(app: AppHandle) {
             // SAFETY: this live window is accessed only on AppKit's main thread.
             let native = unsafe { &*raw.cast::<NSWindow>() };
             if native.isVisible() {
-                show(native, None, Some([ratio * 10_000., 10_000.]), None);
+                show(native, None, Some([ratio * 10_000., 10_000.]), None, None);
             }
         });
     });
@@ -519,6 +552,7 @@ pub fn wait_for_file(app: AppHandle) {
             let Some(window) = app.get_webview_window("main") else {
                 break;
             };
+            let column = reading_width(&path);
             // Replace pending work during fast keyboard navigation. Multiple
             // selections must never turn into a combined document.
             *app.state::<super::OpenedFiles>().0.lock().unwrap() =
@@ -530,7 +564,7 @@ pub fn wait_for_file(app: AppHandle) {
                     // SAFETY: the live Tauri window owns this NSWindow, accessed
                     // only on AppKit's main thread. Keep Finder as key application.
                     let native = unsafe { &*raw.cast::<objc2_app_kit::NSWindow>() };
-                    show(native, screen, image, origin);
+                    show(native, screen, image, origin, column);
                     let _ = writeln!(std::io::stdout(), "shown");
                 })
                 .is_err()
@@ -582,6 +616,35 @@ mod tests {
         );
         assert_eq!(fit_photo(base, None), base);
         assert_eq!(fit_photo(base, Some([0., 20.])), base);
+    }
+
+    #[test]
+    fn reading_windows_keep_the_center_and_respect_small_frames() {
+        let frame = [-1280., 80., 1280., 860.];
+        for (file, width) in [
+            ("invoice.XML", 720.),
+            ("invitation.eml", 576.),
+            ("mail.msg", 576.),
+            ("note.md", 624.),
+            ("novel.txt", 624.),
+            ("main.rs", 864.),
+            (".env", 864.),
+            ("info.json", 864.),
+            ("data.csv", 1280.),
+            ("schema.sql", 1280.),
+            ("slides.pdf", 1280.),
+            ("page.html", 1280.),
+        ] {
+            let column = reading_width(file);
+            let actual = fit_content(frame, None, column);
+            assert_eq!(actual, [-640. - width / 2., 80., width, 860.], "{file}");
+            let narrow = [30., 10., 410., 600.];
+            assert_eq!(fit_content(narrow, None, column), narrow);
+        }
+        assert_eq!(
+            fit_content(frame, Some([400., 400.]), None),
+            [-840., 310., 400., 400.]
+        );
     }
 
     #[test]
