@@ -26,6 +26,7 @@ export interface Source {
   signed?: boolean
   encrypted?: boolean
   copyOnly?: boolean
+  previewOnly?: boolean
   highlights?: Record<number, Annotation[]>
   /** Set when a PDF holds JBIG2 images; `symbols` when they may have been coded lossily (see pdf/jbig2.ts). */
   jbig2?: 'lossless' | 'symbols'

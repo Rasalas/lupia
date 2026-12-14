@@ -7,13 +7,23 @@ import { defineConfig, type Plugin } from 'vite'
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), pdfjsAssets(), libheifAssets(), ocrAssets()],
-  // Relative paths, so the same build works on GitHub Pages, GitLab Pages and in the desktop app.
-  base: './',
-  resolve: { alias: { buffer: 'buffer/', string_decoder: 'string_decoder/' } },
-  worker: { format: 'es' },
-  define: { __APP_VERSION__: JSON.stringify(version) },
+export default defineConfig(async ({ mode }) => {
+  let sample = ''
+  if (mode === 'desktop' && process.platform === 'darwin') {
+    // Warm PDF.js without opening a user file in the waiting Finder process.
+    const { PDFDocument } = await import('pdf-lib')
+    const doc = await PDFDocument.create({ updateMetadata: false })
+    doc.addPage([48, 24]).drawText('Lupia', { x: 2, y: 4, size: 12 })
+    sample = await doc.saveAsBase64()
+  }
+  return {
+    plugins: [react(), pdfjsAssets(), libheifAssets(), ocrAssets()],
+    // Relative paths, so the same build works on GitHub Pages, GitLab Pages and in the desktop app.
+    base: './',
+    resolve: { alias: { buffer: 'buffer/', string_decoder: 'string_decoder/' } },
+    worker: { format: 'es' as const },
+    define: { __APP_VERSION__: JSON.stringify(version), 'import.meta.env.VITE_FINDER_PREVIEW': JSON.stringify(sample) },
+  }
 })
 
 /**

@@ -107,7 +107,9 @@ In **Settings → File types**, change individual defaults or review a group and
 
 On macOS 12 or later, use **Currently in Preview** to try Lupia for just the types that Apple Preview opens today. macOS may ask for confirmation for individual types. **Stop** cancels the remaining requests. Lupia remembers the previous app identifier locally after each successful change. **Previous apps** lets you switch back while Lupia is still the default and the previous app is available. These settings affect double-clicking files in Finder. Quick Look stays unchanged.
 
-Linux needs an installed desktop entry. Windows opens the system default apps settings. See [quick preview in a file manager](../integrations/README.md).
+Linux needs an installed desktop entry. Windows opens the system default apps settings.
+
+Under **Settings → Quick preview**, enable the Space key for Finder, File Explorer or GNOME Files. **Start at login** runs only the helper. Linux also offers a context menu entry for Nautilus and Dolphin. See [quick preview in a file manager](../integrations/README.md).
 
 Under **Settings → General**, check for updates manually or change daily checks and background downloads independently. Beta releases are optional. Leaving the beta channel waits for a newer stable release. Quick preview skips automatic checks and downloads.
 

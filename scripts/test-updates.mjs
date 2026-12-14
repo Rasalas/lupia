@@ -11,8 +11,21 @@ for(const engine of [chromium,webkit]) {
     await page.route('https://api.github.com/repos/Rasalas/lupia/releases**',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:[{tag_name:'v99.1.0-beta.2',prerelease:true}]}))
     await page.addInitScript(()=>{
       window.calls=[]
+      window.integration = {mode:'mac',state:'off',login:'off'}
+      window.actions=[]
       window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd,args)=>{
         if(cmd==='quick_preview')return location.search==='?preview'
+        if(cmd==='preview_integration'){
+          const {action}=args
+          if(action!=='status') window.actions.push(action)
+          const status=window.integration
+          if(action==='start')status.state='permission'
+          if(action==='login'){status.login='on';status.state='on'}
+          if(action==='unlogin')status.login='off'
+          if(action==='stop')status.state='off'
+          if(action==='menu')status.menu=true
+          return status
+        }
         if(cmd==='default_apps')return {mode:'types',list:[]}
         if(['take_opened_files','pinned_items','recent_items'].includes(cmd))return []
         if(cmd!=='signed_update')return
@@ -35,7 +48,7 @@ for(const engine of [chromium,webkit]) {
     const settings=page.locator('dialog.settings')
     for (const [width,height] of [[720,750],[640,480],[950,700]]) {
       await page.setViewportSize({width,height})
-      for (const tab of ['types','shortcuts','print','info','general']) {
+      for (const tab of ['types','preview','shortcuts','print','info','general']) {
         await settings.locator('#tab-'+tab).click()
         const panels=settings.locator('[role=tabpanel]:visible')
         assert.deepEqual(await panels.evaluateAll(nodes=>nodes.map(el=>el.id)),['panel-'+tab])
@@ -43,6 +56,30 @@ for(const engine of [chromium,webkit]) {
         const pane=await panels.boundingBox()
         assert.ok(pane.x>=nav.x+nav.width-1 && Math.abs(pane.y-nav.y)<=8 && pane.width>350)
         if (tab==='shortcuts') await panels.locator('input').first().click({trial:true})
+      }
+    }
+    const quick=settings.locator('#tab-preview')
+    await quick.click()
+    assert.deepEqual(await page.evaluate(()=>window.actions),[])
+    const finder=settings.getByRole('switch',{name:'Leertaste im Finder'})
+    await finder.click()
+    await settings.getByRole('button',{name:'Bedienungshilfen öffnen …'}).click()
+    const login=settings.getByRole('switch',{name:'Bei der Anmeldung starten'})
+    await login.click()
+    await settings.locator('#panel-preview [role=switch]:checked').nth(1).waitFor()
+    await login.click()
+    await finder.click()
+    assert.deepEqual(await page.evaluate(()=>window.actions),['start','accessibility','login','unlogin','stop'])
+    for(const mode of ['windows','linux']) {
+      await settings.locator('#tab-general').click()
+      await page.evaluate(mode=>{window.integration={mode,state:mode==='linux'?'conflict':'off',login:'off'}},mode)
+      await quick.click()
+      if(mode==='windows')await settings.getByRole('switch',{name:'Leertaste im Explorer'}).waitFor()
+      else {
+        const gnome=settings.getByRole('switch',{name:'Leertaste in GNOME Dateien'})
+        assert.ok(await gnome.isDisabled())
+        await settings.getByRole('switch',{name:'Vorschau im Kontextmenü'}).click()
+        assert.equal(await page.evaluate(()=>window.actions.at(-1)),'menu')
       }
     }
     await settings.locator('#tab-shortcuts').click()

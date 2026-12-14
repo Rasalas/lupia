@@ -95,6 +95,11 @@ jobs:
           $msi = Get-ChildItem packages -Recurse -Filter "*.msi"
           Install-PackageFile $msi.FullName
           $exe = Join-Path $env:ProgramFiles 'Lupia\lupia.exe'
+          if ([version]($env:VERSION -split '-')[0] -ge [version]'0.5.10') {
+            $helper = Join-Path $env:ProgramFiles 'Lupia\LupiaExplorer.exe'
+            $status = Start-Process $helper -ArgumentList 'status' -Wait -PassThru
+            if ($status.ExitCode -ne 0) { throw 'Expected an available, inactive Explorer helper on a clean install' }
+          }
           $checker = Join-Path $env:ProgramFiles 'Lupia\lupia-eidas-x86_64.exe'
           $result = '[]' | & $checker verify (Join-Path $env:RUNNER_TEMP 'empty-lists') | ConvertFrom-Json
           if ($result.error -ne 'lists') { throw 'EU validation helper failed' }

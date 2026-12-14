@@ -3,12 +3,15 @@ mod cups;
 mod default_apps;
 mod eidas;
 #[cfg(target_os = "macos")]
+mod finder_preview;
+#[cfg(target_os = "macos")]
 mod magnify;
 #[cfg(target_os = "macos")]
 mod menu;
 mod payto;
 #[cfg(target_os = "macos")]
 mod picker;
+mod preview_integration;
 #[cfg(target_os = "macos")]
 mod printing;
 mod recent;
@@ -58,7 +61,19 @@ fn take_opened_files(
     app: AppHandle,
     state: tauri::State<OpenedFiles>,
 ) -> Result<Vec<String>, String> {
-    let paths = std::mem::take(&mut *state.0.lock().unwrap());
+    let paths = {
+        let mut pending = state.0.lock().unwrap();
+        // Finder sends a selection snapshot, not an import queue. The initial
+        // read can race with the first notification and must be idempotent.
+        #[cfg(target_os = "macos")]
+        if finder_preview::standby() {
+            pending.clone()
+        } else {
+            std::mem::take(&mut *pending)
+        }
+        #[cfg(not(target_os = "macos"))]
+        std::mem::take(&mut *pending)
+    };
     let scope = app.fs_scope();
     for path in &paths {
         allow_selection(&scope, Path::new(path), false)?;
@@ -262,13 +277,25 @@ async fn trash_file(app: AppHandle, path: PathBuf) -> Result<bool, String> {
 }
 
 #[tauri::command]
-fn quick_preview() -> bool {
+fn quick_preview() -> serde_json::Value {
+    #[cfg(target_os = "macos")]
+    if finder_preview::standby() {
+        return serde_json::json!("finder");
+    }
+    serde_json::json!(is_quick_preview())
+}
+
+fn is_quick_preview() -> bool {
+    #[cfg(target_os = "macos")]
+    if finder_preview::standby() {
+        return true;
+    }
     std::env::args().nth(1).as_deref() == Some("--preview")
 }
 
 #[tauri::command]
 fn dismiss_preview(window: tauri::WebviewWindow) -> tauri::Result<()> {
-    if quick_preview() {
+    if is_quick_preview() {
         window.close()?;
     }
     Ok(())
@@ -339,14 +366,30 @@ fn exit_after_flush(app: AppHandle) {
 }
 
 fn app_context<R: tauri::Runtime>() -> tauri::Context<R> {
-    tauri::generate_context!()
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "macos")]
+    let context = finder_preview::prepare(context);
+    context
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--preview-service")) {
+        if let Err(e) = preview_integration::serve() {
+            eprintln!("{e}");
+        }
+        return;
+    }
     let mut builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    if finder_preview::standby() {
+        // Starting the next hidden viewer must not take focus from Finder
+        // or from the preview the user is currently reading.
+        builder = builder.activate_ignoring_other_apps(false);
+    }
     #[cfg(desktop)]
-    if !quick_preview() {
+    if !is_quick_preview() {
         // Must come first: a second launch ("Open with" on Windows/Linux, several selected files)
         // forwards its files to the running window instead of opening another one.
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
@@ -373,6 +416,12 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             if let Some(window) = app.get_webview_window("main") {
                 magnify::install(window);
+            }
+            #[cfg(target_os = "macos")]
+            if finder_preview::standby() {
+                app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                finder_preview::wait_for_file(app.handle().clone());
+                return Ok(());
             }
             // Windows and Linux pass files to open as arguments; macOS uses RunEvent::Opened below.
             let cwd = std::env::current_dir().unwrap_or_default();
@@ -421,6 +470,7 @@ pub fn run() {
             video::video_rate,
             read_text_preview,
             quick_preview,
+            preview_integration::preview_integration,
             dismiss_preview
         ])
         .build(app_context())

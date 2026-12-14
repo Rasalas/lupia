@@ -36,6 +36,8 @@ test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = de
 archs=$(lipo -archs "$app/Contents/MacOS/lupia")
 [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
 
+LUPIA_SIGNING_IDENTITY="$identity" bash integrations/macos/build.sh "$app/Contents/Library/LoginItems" --embed
+
 # The PyInstaller archives must already contain signed native dependencies.
 for arch in aarch64 x86_64; do
   helper="lupia-eidas-$arch"

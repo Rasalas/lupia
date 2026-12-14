@@ -1,6 +1,6 @@
 [package]
 name = "lupia"
-version = "0.5.9"
+version = "0.5.10"
 description = "Dateien ansehen, Ordner durchblättern und PDFs bearbeiten"
 authors = ["Torben Buck"]
 license = "MIT"
@@ -45,9 +45,11 @@ windows-sys = { version = "0.61", features = ["Win32_UI_Shell", "Win32_UI_Window
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
+serde = { version = "1", features = ["derive"] }
 objc2 = "0.6"
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSError", "NSData", "NSString", "NSURL", "NSUserDefaults"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["NSWorkspace", "NSEvent", "NSView", "block2", "objc2-core-foundation", "NSOpenPanel", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSSavePanel", "NSWindow", "NSApplication", "objc2-uniform-type-identifiers"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["libc", "NSRunningApplication", "NSWorkspace", "NSEvent", "NSView", "block2", "objc2-core-foundation", "NSOpenPanel", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSSavePanel", "NSWindow", "NSApplication", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
 
 [dev-dependencies]

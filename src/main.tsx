@@ -1,11 +1,12 @@
 import './polyfills'
-import { StrictMode } from 'react'
+import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { startUpdates } from './updater'
-import { isDesktop } from './desktop'
+import { isDesktop, onFilesOpened } from './desktop'
 import './styles.css'
 import { initializePreferences } from './locale'
+import { loadPdfBytes } from './pdf/pdfjs'
 
 initializePreferences(isDesktop ? (german, theme) => {
   void import('@tauri-apps/api/core')
@@ -37,14 +38,54 @@ document.addEventListener('click', (e) => {
   if (dialog && outside(e) === dialog && dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
 }, true)
 
-const render = (quick: boolean) => createRoot(document.getElementById('root')!).render(
+// Keep the window and PDF worker warm. A new selection gets fresh document
+// state so even a pending password prompt cannot hold up the next file.
+function FinderPreview() {
+  const [path, setPath] = useState('')
+  useEffect(() => {
+    let generation = 0
+    let live = true
+    const refresh = async () => {
+      if (!live) return
+      const current = ++generation
+      const { invoke } = await import('@tauri-apps/api/core')
+      const paths = await invoke<string[]>('take_opened_files').catch(() => [])
+      if (live && current === generation) setPath(paths[0] ?? '')
+    }
+    const listening = onFilesOpened(refresh)
+    void listening.then(refresh)
+    return () => { live = false; void listening.then(unlisten => unlisten()) }
+  }, [])
+  return <App key={path} quick finderPath={path} />
+}
+
+const render = (quick: boolean | 'finder') => createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App quick={quick} />
+    {quick === 'finder' ? <FinderPreview /> : <App quick={quick} />}
   </StrictMode>,
 )
 
-if (isDesktop) void import('@tauri-apps/api/core').then(({ invoke }) => invoke<boolean>('quick_preview')).then(async quick=>{
+if (isDesktop) void import('@tauri-apps/api/core').then(({ invoke }) => invoke<boolean | 'finder'>('quick_preview')).then(async quick=>{
   if (!quick) await startUpdates()
   render(quick)
+  if (quick === 'finder') {
+    void import('@tauri-apps/plugin-fs').catch(console.warn)
+    void warmPreview(import.meta.env.VITE_FINDER_PREVIEW).catch(console.warn)
+  }
 })
 else render(false)
+
+async function warmPreview(sample: string) {
+  const pdf = await loadPdfBytes(Uint8Array.from(atob(sample), c => c.charCodeAt(0)))
+  try {
+    const page = await pdf.getPage(1)
+    const canvas = document.createElement('canvas')
+    const viewport = page.getViewport({ scale: 1 })
+    canvas.width = viewport.width
+    canvas.height = viewport.height
+    // Print intent avoids waiting for animation frames in a hidden window.
+    await page.render({ canvas, viewport, intent: 'print' }).promise
+  } finally {
+    await pdf.loadingTask.destroy()
+  }
+}

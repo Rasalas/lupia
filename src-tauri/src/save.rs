@@ -71,7 +71,7 @@ pub async fn replace_document<R: tauri::Runtime>(
             .as_ref(),
     );
     let expected = header("digest")?.to_owned();
-    if !path.is_absolute() || !app.fs_scope().is_allowed(&path) || super::quick_preview() {
+    if !path.is_absolute() || !app.fs_scope().is_allowed(&path) || super::is_quick_preview() {
         return Err("unsupported");
     }
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {

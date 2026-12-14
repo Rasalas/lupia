@@ -454,8 +454,18 @@ function ViewerPage({ copyArea, scanQr, readOnly, page, sources, number, width, 
   const area = useAreaSelection(page.id, copyArea)
   const box = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [near, setNear] = useState(false)
+  const [near, setNear] = useState(!!readOnly && number === 1)
   const [rendered, setRendered] = useState(false)
+  useEffect(() => {
+    if (!import.meta.env.VITE_FINDER_PREVIEW || !rendered || number !== 1) return
+    // The next animation frame starts after the first canvas was submitted.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        void import('@tauri-apps/api/event').then(({emit}) => emit('preview-painted'))
+      })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [rendered, number])
   const textBox = useRef<HTMLDivElement>(null)
   // Text items that read as one string for searching: one per pdf.js span, one per line of recognised words.
   const [spans, setSpans] = useState<HTMLElement[][]>([])
@@ -502,7 +512,7 @@ function ViewerPage({ copyArea, scanQr, readOnly, page, sources, number, width, 
     // Debounced so that zooming with repeated key presses renders once.
     const t = setTimeout(() => {
       // Pages with fields are drawn without them; the form layer provides those.
-      const fields = source.kind === 'pdf' ? pageForm(source, page.index).catch(() => null) : Promise.resolve(null)
+      const fields = source.kind === 'pdf' && !source.previewOnly ? pageForm(source, page.index).catch(() => null) : Promise.resolve(null)
       fields
         .then((f) => {
           if (!ctrl.signal.aborted) setForm(f?.interactive ? f : null)

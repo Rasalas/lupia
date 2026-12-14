@@ -19,5 +19,35 @@ fn main() {
         "cargo:rustc-env=PREVIEW_EXTENSIONS={}",
         extensions.join(",")
     );
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        explorer_helper(&extensions.join(","));
+    }
     tauri_build::build()
+}
+
+// The Windows installer ships a native .NET Framework helper. Generate the
+// extension list from the installer manifest instead of maintaining two lists.
+fn explorer_helper(extensions: &str) {
+    let source = "../integrations/windows/ExplorerPreview.cs";
+    println!("cargo:rerun-if-changed={source}");
+    let out = std::path::Path::new("target/windows-helper");
+    std::fs::create_dir_all(out).unwrap();
+    let code = std::fs::read_to_string(source)
+        .unwrap()
+        .replace("__EXTENSIONS__", extensions);
+    let input = out.join("ExplorerPreview.cs");
+    std::fs::write(&input, code).unwrap();
+    let compiler = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
+        .join(r"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
+    let status = std::process::Command::new(compiler)
+        .args([
+            "/nologo",
+            "/target:winexe",
+            "/optimize+",
+            "/out:target/windows-helper/LupiaExplorer.exe",
+        ])
+        .arg(input)
+        .status()
+        .expect("Windows C# compiler");
+    assert!(status.success(), "Explorer helper did not compile");
 }

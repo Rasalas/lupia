@@ -12,6 +12,8 @@ export { ImportError }
 export type PasswordAnswer = { password: string; remember: boolean } | null
 
 export interface ImportOptions {
+  /** Standalone read-only viewer. Never used when editing or exporting. */
+  previewOnly?: boolean
   /** Owned by the current window. Never included in a source or snapshot. */
   passwords?: Map<string,string>
   /** Resolves with the password, or null when the user skips the file. */
@@ -47,9 +49,42 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
 
 const unreadable = (file: File) => new ImportError(tr("„{0}“ konnte nicht gelesen werden. Die Datei ist vielleicht beschädigt.", file.name))
 
+async function pageSizes(doc: Awaited<ReturnType<typeof openPdf>>, file: File) {
+  const pages: PageSize[] = []
+  // Keep the PDF worker busy without queuing an entire book at once.
+  for (let start = 1; start <= doc.numPages; start += 16) {
+    const count = Math.min(16, doc.numPages - start + 1)
+    const batch = await Promise.all(Array.from({ length: count }, (_, i) => doc.getPage(start + i)))
+    for (const page of batch) {
+      const { width, height } = page.getViewport({ scale: 1 })
+      pages.push({ width, height })
+    }
+  }
+  if (!pages.length) throw new ImportError(tr("„{0}“ enthält keine Seiten.", file.name))
+  return pages
+}
+
 async function importPdf(file: File, options: ImportOptions): Promise<Source | null> {
   const id = newId()
   let bytes: Uint8Array = new Uint8Array(await file.arrayBuffer())
+  if (options.previewOnly) {
+    // Let PDF.js draw the original widgets and annotations. The viewer has no
+    // need for an editable copy, signature analysis or attachment extraction.
+    let doc
+    let encrypted = false
+    try {
+      doc = await openPdf({ id, bytes })
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'PasswordException')) throw unreadable(file)
+      const plain = await unlock(file, bytes, options)
+      if (!plain) return null
+      bytes = plain
+      encrypted = true
+      doc = await openPdf({ id, bytes }).catch(() => { throw unreadable(file) })
+    }
+    return { id, name: file.name, kind: 'pdf', mime: 'application/pdf', bytes, encrypted,
+      pages: await pageSizes(doc, file), copyOnly: true, previewOnly: true }
+  }
   // pdf-lib must be able to read the file, or it could not be exported later.
   const { loadForExport, isEncryptedError } = await import('./export')
   let parsed
@@ -102,12 +137,7 @@ async function importPdf(file: File, options: ImportOptions): Promise<Source | n
   } catch {
     throw unreadable(file)
   }
-  const pages: PageSize[] = []
-  for (let i = 1; i <= doc.numPages; i++) {
-    const { width, height } = (await doc.getPage(i)).getViewport({ scale: 1 })
-    pages.push({ width, height })
-  }
-  if (pages.length === 0) throw new ImportError(tr("„{0}“ enthält keine Seiten.", file.name))
+  const pages = await pageSizes(doc, file)
   const { readBookmarks } = await import('./bookmarks')
   const bookmarks = await readBookmarks(doc).catch(() => undefined)
   const { detectJbig2 } = await import('./jbig2')

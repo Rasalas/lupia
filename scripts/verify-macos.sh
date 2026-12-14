@@ -25,6 +25,10 @@ test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = de
 archs=$(lipo -archs "$app/Contents/MacOS/lupia")
 [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
 codesign --verify --strict --deep --all-architectures -R="$requirement" "$app"
+finder="$app/Contents/Library/LoginItems/Lupia im Finder.app"
+codesign --verify --strict --all-architectures -R="$requirement" "$finder"
+archs=$(lipo -archs "$finder/Contents/MacOS/LupiaFinder")
+[[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
 for arch in aarch64 x86_64; do
   codesign --verify --strict -R="$requirement" "$app/Contents/MacOS/lupia-eidas-$arch"
 done

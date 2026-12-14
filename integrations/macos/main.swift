@@ -1,0 +1,636 @@
+import AppKit
+import ApplicationServices
+
+// A session-only Finder integration. Never install a session-wide keyboard tap.
+private let finderID = "com.apple.finder"
+let parentApp = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+  .deletingLastPathComponent().deletingLastPathComponent()
+let embedded = Bundle(url: parentApp)?.bundleIdentifier == "de.tbuck.pdfpreview"
+private let lupiaURL = embedded ? parentApp : URL(fileURLWithPath: "/Applications/Lupia.app")
+private let german = Locale.preferredLanguages.first?.hasPrefix("de") == true
+private func tr(_ de: String, _ en: String) -> String { german ? de : en }
+
+private let extensions: Set<String> = {
+  guard let bundle = Bundle(url: lupiaURL), bundle.bundleIdentifier == "de.tbuck.pdfpreview",
+    let types = bundle.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]]
+  else { return [] }
+  return Set(types.flatMap { $0["CFBundleTypeExtensions"] as? [String] ?? [] })
+}()
+
+private func supports(_ url: URL) -> Bool {
+  guard url.isFileURL, extensions.contains(url.pathExtension.lowercased()),
+    let values = try? url.resourceValues(forKeys: [
+      .isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey,
+    ])
+  else { return false }
+  return values.isRegularFile == true && values.isAliasFile != true && values.isSymbolicLink != true
+}
+
+private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
+  AXUIElementSetMessagingTimeout(element, 0.035)
+  var value: CFTypeRef?
+  guard AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success else {
+    return nil
+  }
+  return value
+}
+
+// nil means Finder is editing text or the query failed. In either case
+// do not intercept a keystroke or replace the current document.
+private enum FinderSelection {
+  case empty, multiple, missingURL, unsupported
+  case selected(URL, AXUIElement)
+  var file: URL? {
+    if case .selected(let url, _) = self { return url }
+    return nil
+  }
+  var reason: String {
+    switch self {
+    case .empty: return tr("Keine Auswahl", "No selection")
+    case .multiple: return tr("Mehrfachauswahl", "Multiple selection")
+    case .missingURL: return tr("Dateipfad fehlt", "File path unavailable")
+    case .unsupported: return tr("Ordner oder unbekanntes Format", "Folder or unsupported file")
+    case .selected: return ""
+    }
+  }
+}
+
+private struct SelectionReader {
+  let attribute: (AXUIElement, String) -> CFTypeRef?
+
+  func element(_ parent: AXUIElement, _ key: String) -> AXUIElement? {
+    guard let value = attribute(parent, key), CFGetTypeID(value) == AXUIElementGetTypeID() else {
+      return nil
+    }
+    return (value as! AXUIElement)
+  }
+
+  func bounds(_ item: AXUIElement) -> CGRect? {
+    guard let position = attribute(item, kAXPositionAttribute),
+      CFGetTypeID(position) == AXValueGetTypeID(),
+      let size = attribute(item, kAXSizeAttribute), CFGetTypeID(size) == AXValueGetTypeID()
+    else { return nil }
+    var rect = CGRect.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &rect.origin),
+      AXValueGetValue(size as! AXValue, .cgSize, &rect.size), !rect.isEmpty
+    else { return nil }
+    return rect
+  }
+
+  func anchor(_ item: AXUIElement, in finder: AXUIElement) -> CGRect? {
+    bounds(item) ?? element(finder, kAXFocusedWindowAttribute).flatMap(bounds)
+  }
+
+  // Finder exposes icons directly, but a list row may carry its URL on a child.
+  func fileURL(_ item: AXUIElement, depth: Int = 0) -> URL? {
+    let value = attribute(item, kAXURLAttribute)
+    if let url = value as? URL, url.isFileURL { return url }
+    if let text = value as? String, let url = URL(string: text), url.isFileURL { return url }
+    guard depth < 3, let children = attribute(item, kAXChildrenAttribute) as? [AXUIElement] else {
+      return nil
+    }
+    for child in children.prefix(8) {
+      if let url = fileURL(child, depth: depth + 1) { return url }
+    }
+    return nil
+  }
+
+  func selection(in finder: AXUIElement) -> FinderSelection? {
+    guard let focus = element(finder, kAXFocusedUIElementAttribute) else { return nil }
+    let allowed: Set<String> = [
+      "AXList", "AXOutline", "AXTable", "AXBrowser", "AXGrid", "AXGroup",
+      "AXRow", "AXCell", "AXImage", "AXScrollArea", "AXStaticText", "AXLayoutArea",
+    ]
+    var current = focus
+    var empty: FinderSelection?
+    for _ in 0..<7 {
+      guard let role = attribute(current, kAXRoleAttribute) as? String, allowed.contains(role)
+      else {
+        break
+      }
+      // A group inside a Finder column can expose an empty selection even
+      // though its enclosing list has a selected child. Rows and children
+      // can also coexist, with only one populated.
+      for key in [kAXSelectedRowsAttribute, kAXSelectedChildrenAttribute] {
+        guard let items = attribute(current, key) as? [AXUIElement] else { continue }
+        if items.isEmpty {
+          empty = .empty
+          continue
+        }
+        // Never replace a real multiple selection with one of its ancestors.
+        guard items.count == 1 else { return .multiple }
+        guard let url = fileURL(items[0]) else { return .missingURL }
+        return supports(url) ? .selected(url, items[0]) : .unsupported
+      }
+      guard let next = element(current, kAXParentAttribute) else { break }
+      current = next
+    }
+    return empty
+  }
+}
+
+private let reader = SelectionReader(attribute: attribute)
+
+// AX coordinates start at the upper left of the primary screen. AppKit
+// uses its lower left, even for screens above or to the left of it.
+private func screenIndex(anchor: CGRect?, pointer: CGPoint, screens: [CGRect]) -> Int? {
+  guard let primary = screens.first else { return nil }
+  if var rect = anchor {
+    rect.origin.y = primary.maxY - rect.maxY
+    var best: Int?
+    var area: CGFloat = 0
+    for (index, screen) in screens.enumerated() {
+      let overlap = screen.intersection(rect)
+      if !overlap.isEmpty && overlap.width * overlap.height > area {
+        area = overlap.width * overlap.height
+        best = index
+      }
+    }
+    if let best { return best }
+  }
+  return screens.firstIndex(where: { $0.contains(pointer) }) ?? 0
+}
+
+private func visibleScreen(_ anchor: CGRect?) -> CGRect? {
+  let screens = NSScreen.screens
+  let index = screenIndex(
+    anchor: anchor, pointer: NSEvent.mouseLocation, screens: screens.map(\.frame))
+  return index.map { screens[$0].visibleFrame }
+}
+
+private func unmodified(_ flags: CGEventFlags) -> Bool {
+  flags.intersection([
+    .maskShift, .maskControl, .maskAlternate, .maskCommand, .maskSecondaryFn,
+  ]).isEmpty
+}
+
+// Finder and file providers may block on network I/O. Never hold up keyboard
+// delivery beyond the budget. A late result cannot launch a preview.
+private final class SelectionLookup {
+  static let queue = DispatchQueue(label: "finder-selection", qos: .userInteractive)
+  private var result: FinderSelection?
+  private(set) var timedOut = false
+
+  func resolve(_ finder: AXUIElement) -> FinderSelection? {
+    let task = DispatchWorkItem { self.result = reader.selection(in: finder) }
+    Self.queue.async(execute: task)
+    guard task.wait(timeout: .now() + .milliseconds(90)) == .success else {
+      task.cancel()
+      timedOut = true
+      return nil
+    }
+    return result
+  }
+}
+
+// Observe only the foreground Finder for the lifetime of an open preview.
+// Some Finder views omit selection notifications. A low-rate reconciliation
+// handles those views without blocking the keyboard event tap.
+private final class SelectionWatch {
+  private let finder: AXUIElement
+  private let change: (FinderSelection, Double) -> Void
+  private var observer: AXObserver?
+  private var fallback: Timer?
+  private var pending: Timer?
+  private var busy = false
+  private var again = false
+
+  init(finder: AXUIElement, pid: pid_t, change: @escaping (FinderSelection, Double) -> Void) {
+    self.finder = finder
+    self.change = change
+    var source: AXObserver?
+    let callback: AXObserverCallback = { _, _, _, context in
+      guard let context else { return }
+      Unmanaged<SelectionWatch>.fromOpaque(context).takeUnretainedValue().schedule()
+    }
+    if AXObserverCreate(pid, callback, &source) == .success, let source {
+      observer = source
+      let context = Unmanaged.passUnretained(self).toOpaque()
+      for name in [
+        kAXSelectedChildrenChangedNotification, kAXSelectedRowsChangedNotification,
+        kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification,
+      ] {
+        AXObserverAddNotification(source, finder, name as CFString, context)
+      }
+      CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(source), .commonModes)
+    }
+    fallback = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] _ in
+      self?.refresh()
+    }
+    schedule()
+  }
+
+  private func schedule() {
+    guard pending == nil else { return }
+    pending = Timer.scheduledTimer(withTimeInterval: 0.025, repeats: false) { [weak self] _ in
+      self?.pending = nil
+      self?.refresh()
+    }
+  }
+
+  private func refresh() {
+    guard !busy else {
+      again = true
+      return
+    }
+    busy = true
+    let start = ProcessInfo.processInfo.systemUptime
+    SelectionLookup.queue.async { [weak self, finder] in
+      let next = reader.selection(in: finder)
+      DispatchQueue.main.async {
+        guard let self else { return }
+        self.busy = false
+        if let next { self.change(next, start) }
+        if self.again {
+          self.again = false
+          self.schedule()
+        }
+      }
+    }
+  }
+
+  deinit {
+    fallback?.invalidate()
+    pending?.invalidate()
+    if let observer {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+    }
+  }
+}
+
+private final class Agent: NSObject, NSApplicationDelegate {
+  private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+  private var tap: CFMachPort?
+  private var target: pid_t?
+  private var finder: AXUIElement?
+  private var paused = false
+  private var opening = false
+  private var waiting: Timer?
+  private var permissionWasGranted = false
+  private var standby: Standby?
+  private var active: Standby?
+  private var timing = ""
+  private var watch: SelectionWatch?
+  private var warmingFailed = false
+  private var preparingNext = false
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    signal(SIGPIPE, SIG_IGN)
+    item.button?.toolTip = "Lupia · Finder"
+    NSWorkspace.shared.notificationCenter.addObserver(
+      self, selector: #selector(update),
+      name: NSWorkspace.didActivateApplicationNotification, object: nil)
+    update()
+    if !AXIsProcessTrusted() {
+      let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
+      _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+      waiting = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        if AXIsProcessTrusted() {
+          self?.waiting?.invalidate()
+          self?.update()
+        }
+      }
+    }
+  }
+
+  private func disconnect() {
+    watch = nil
+    if let tap { CFMachPortInvalidate(tap) }
+    tap = nil
+    target = nil
+    finder = nil
+  }
+
+  private func prepare() {
+    guard !paused, !warmingFailed, !preparingNext, AXIsProcessTrusted(), standby?.running != true
+    else { return }
+    do { standby = try Standby() } catch { warmingFailed = true }
+  }
+
+  @objc func update() {
+    let trusted = AXIsProcessTrusted()
+    if trusted { permissionWasGranted = true }
+    if !trusted && permissionWasGranted { paused = true }
+    if paused || !trusted {
+      standby = nil
+      active = nil
+    } else {
+      prepare()
+    }
+    let front = NSWorkspace.shared.frontmostApplication
+    let isFinder = front?.bundleIdentifier == finderID
+    if paused || !trusted || !isFinder || target != front?.processIdentifier { disconnect() }
+    if trusted && !paused && isFinder, let front, tap == nil {
+      let pid = front.processIdentifier
+      let app = AXUIElementCreateApplication(pid)
+      AXUIElementSetMessagingTimeout(app, 0.06)
+      let callback: CGEventTapCallBack = { _, type, event, context in
+        guard let context else { return Unmanaged.passUnretained(event) }
+        let agent = Unmanaged<Agent>.fromOpaque(context).takeUnretainedValue()
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+          agent.paused = true
+          DispatchQueue.main.async { agent.update() }
+        } else if type == .keyDown {
+          let key = event.getIntegerValueField(.keyboardEventKeycode)
+          let escape = key == 53 && agent.active?.followsFinder == true
+          if (key == 49 || escape) && unmodified(event.flags)
+            && agent.handleShortcut(
+              escape: escape, repeating: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+          {
+            return nil
+          }
+        }
+        return Unmanaged.passUnretained(event)
+      }
+      if let port = CGEvent.tapCreateForPid(
+        pid: pid, place: .headInsertEventTap, options: .defaultTap,
+        eventsOfInterest: 1 << CGEventType.keyDown.rawValue, callback: callback,
+        userInfo: Unmanaged.passUnretained(self).toOpaque())
+      {
+        tap = port
+        target = pid
+        finder = app
+        CFRunLoopAddSource(
+          CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+        CGEvent.tapEnable(tap: port, enable: true)
+      }
+    }
+    startFollowingIfNeeded()
+    let ready = trusted && !paused && (!isFinder || tap != nil)
+    let status = !trusted ? "permission" : paused ? "paused" : ready ? "on" : "blocked"
+    let value = "\(ProcessInfo.processInfo.processIdentifier):\(status)"
+    if UserDefaults.standard.string(forKey: "previewStatus") != value {
+      UserDefaults.standard.set(value, forKey: "previewStatus")
+    }
+    item.button?.image = NSImage(
+      systemSymbolName: ready ? "eye" : "eye.slash", accessibilityDescription: "Lupia · Finder")
+    let menu = NSMenu()
+    func add(_ name: String, _ selector: Selector?) {
+      menu.addItem(withTitle: name, action: selector, keyEquivalent: "").target = self
+    }
+    add("Lupia · Finder", nil)
+    if !timing.isEmpty { add(timing, nil) }
+    if !trusted {
+      add(tr("Bedienungshilfen öffnen …", "Open Accessibility Settings…"), #selector(settings))
+    } else {
+      if !ready && !paused { add(tr("Leertaste nicht verfügbar", "Space unavailable"), nil) }
+      add(
+        paused
+          ? tr("Lupia aktivieren", "Enable Lupia")
+          : tr("Mit Quick Look fortfahren", "Pause and use Quick Look"), #selector(toggle))
+    }
+    add(tr("Beispiel ansehen", "Preview example"), #selector(example))
+    add(tr("Datei zum Testen auswählen …", "Choose a file to preview…"), #selector(choose))
+    menu.addItem(.separator())
+    add(tr("Helfer beenden", "Quit helper"), #selector(quit))
+    item.menu = menu
+  }
+
+  private func startFollowingIfNeeded() {
+    guard watch == nil, let finder, let target, let viewer = active,
+      viewer.followsFinder, viewer.running
+    else { return }
+    watch = SelectionWatch(finder: finder, pid: target) { [weak self, weak viewer] next, start in
+      guard let self, let viewer, viewer === self.active, viewer.running,
+        self.target == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+        next.file != viewer.selection
+      else { return }
+      do {
+        try self.send(next.file, to: viewer, start: start)
+      } catch {
+        self.endSession()
+      }
+    }
+  }
+
+  private func endSession() {
+    watch = nil
+    active = nil  // Closing the pipe dismisses the window, including a pending load.
+  }
+
+  private func handleShortcut(escape: Bool, repeating: Bool) -> Bool {
+    guard !paused, let finder, target == NSWorkspace.shared.frontmostApplication?.processIdentifier
+    else { return false }
+    if opening { return true }
+    let start = ProcessInfo.processInfo.systemUptime
+    if repeating { return active?.followsFinder == true }
+    let lookup = SelectionLookup()
+    guard let selected = lookup.resolve(finder) else {
+      if !escape {
+        fallback(
+          lookup.timedOut
+            ? tr("Finder antwortet zu spät", "Finder timed out")
+            : tr("Keine aktive Dateiliste", "No focused file list"))
+      }
+      return false
+    }
+    if active?.followsFinder == true && active?.running == true {
+      endSession()
+      return true
+    }
+    guard !escape else { return false }
+    guard case .selected(let url, let item) = selected else {
+      fallback(selected.reason)
+      return false
+    }
+    opening = true
+    // Resolve geometry outside the key tap, once per Space session.
+    SelectionLookup.queue.async {
+      let anchor = reader.anchor(item, in: finder)
+      DispatchQueue.main.async {
+        guard !self.paused,
+          self.target == NSWorkspace.shared.frontmostApplication?.processIdentifier,
+          self.target != nil
+        else {
+          self.opening = false
+          return
+        }
+        self.preview(url, start: start, follow: true, anchor: anchor)
+      }
+    }
+    return true
+  }
+
+  // Keep the last routing decision in the menu without retaining a file name.
+  private func fallback(_ reason: String) {
+    let label = "Quick Look · " + reason
+    guard timing != label else { return }
+    timing = label
+    DispatchQueue.main.async { [weak self] in self?.update() }
+  }
+
+  private func send(_ url: URL?, to viewer: Standby, start: Double, screen: CGRect? = nil) throws {
+    func ms() -> Int { Int((ProcessInfo.processInfo.systemUptime - start) * 1000) }
+    let selected = ms()
+    viewer.onStage = { [weak self, weak viewer] stage in
+      guard let self, let viewer, self.active === viewer else { return }
+      if stage == "shown" {
+        self.timing = "Finder \(selected) · " + tr("Fenster", "Window") + " \(ms()) ms"
+      } else if stage == "painted" {
+        self.timing += " · " + tr("Seite", "Page") + " \(ms()) ms"
+      }
+      self.update()
+    }
+    try viewer.show(url, screen: screen)
+  }
+
+  private func preview(
+    _ url: URL, start: Double = ProcessInfo.processInfo.systemUptime, follow: Bool = false,
+    anchor: CGRect? = nil
+  ) {
+    endSession()
+    if standby?.running != true && follow { standby = try? Standby() }
+    if let viewer = standby, viewer.running {
+      standby = nil
+      active = viewer
+      viewer.followsFinder = follow
+      viewer.onExit = { [weak self, weak viewer] in
+        if let self, let viewer, self.active === viewer { self.endSession() }
+      }
+      do {
+        try send(url, to: viewer, start: start, screen: visibleScreen(anchor))
+        opening = false
+        startFollowingIfNeeded()
+        preparingNext = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+          self?.preparingNext = false
+          self?.prepare()
+        }
+        return
+      } catch { endSession() }
+    }
+    timing = ""
+    let options = NSWorkspace.OpenConfiguration()
+    options.createsNewApplicationInstance = true
+    options.arguments = ["--preview", url.path]
+    options.activates = true
+    NSWorkspace.shared.openApplication(at: lupiaURL, configuration: options) { _, error in
+      DispatchQueue.main.async {
+        self.opening = false
+        if let error {
+          self.paused = true
+          self.update()
+          NSAlert(error: error).runModal()
+        }
+      }
+    }
+  }
+
+  @objc func settings() {
+    if let url = URL(
+      string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+    {
+      NSWorkspace.shared.open(url)
+    }
+  }
+  @objc func toggle() {
+    paused.toggle()
+    update()
+  }
+  @objc func example() {
+    if let file = Bundle.main.url(forResource: "Mondsee", withExtension: "pdf") { preview(file) }
+  }
+  @objc func choose() {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = false
+    NSApp.activate(ignoringOtherApps: true)
+    if panel.runModal() == .OK, let url = panel.url {
+      if supports(url) {
+        preview(url)
+      } else {
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+      }
+    }
+  }
+  @objc func quit() {
+    disconnect()
+    standby = nil
+    NSApp.terminate(nil)
+  }
+}
+
+// AX handles serve as identities only. All attributes come from the fixture.
+private func testSelection() {
+  let app = AXUIElementCreateApplication(80001)
+  let focus = AXUIElementCreateApplication(80002)
+  let list = AXUIElementCreateApplication(80003)
+  let row = AXUIElementCreateApplication(80004)
+  let url = URL(fileURLWithPath: "examples/01 Mondsee Querformat.pdf")
+  var tree: [AXUIElement: [String: AnyObject]] = [
+    app: [kAXFocusedUIElementAttribute: focus],
+    focus: [kAXRoleAttribute: "AXGroup" as NSString, kAXParentAttribute: list],
+    list: [kAXRoleAttribute: "AXList" as NSString, kAXSelectedChildrenAttribute: [row] as NSArray],
+    row: [kAXURLAttribute: url as NSURL],
+  ]
+  let mock = SelectionReader { tree[$0]?[$1] }
+  func selected() -> URL? { mock.selection(in: app)?.file }
+  precondition(selected() == url)
+  var origin = CGPoint(x: 1300, y: 120)
+  var size = CGSize(width: 720, height: 600)
+  tree[app]?[kAXFocusedWindowAttribute] = list
+  tree[list]?[kAXPositionAttribute] = AXValueCreate(.cgPoint, &origin)
+  tree[list]?[kAXSizeAttribute] = AXValueCreate(.cgSize, &size)
+  precondition(mock.anchor(row, in: app) == CGRect(origin: origin, size: size))
+  origin = CGPoint(x: 24, y: 150)
+  size = CGSize(width: 450, height: 24)
+  tree[row]?[kAXPositionAttribute] = AXValueCreate(.cgPoint, &origin)
+  tree[row]?[kAXSizeAttribute] = AXValueCreate(.cgSize, &size)
+  precondition(mock.anchor(row, in: app) == CGRect(origin: origin, size: size))
+  tree[focus]?[kAXSelectedChildrenAttribute] = [] as NSArray
+  precondition(selected() == url, "Empty child selection hid the list selection")
+  tree[list]?[kAXSelectedRowsAttribute] = [] as NSArray
+  precondition(selected() == url, "Empty rows hid the selected item")
+  tree[focus]?[kAXRoleAttribute] = "AXTextField" as NSString
+  precondition(mock.selection(in: app) == nil)
+  tree[app]?[kAXFocusedUIElementAttribute] = list
+  tree[list]?[kAXSelectedChildrenAttribute] = [row, row] as NSArray
+  precondition(selected() == nil)
+  tree[list]?[kAXSelectedChildrenAttribute] = [] as NSArray
+  precondition(mock.selection(in: app) != nil && selected() == nil)
+}
+
+private func testPlacement() {
+  let screens = [
+    CGRect(x: 0, y: 0, width: 2560, height: 1440),
+    CGRect(x: 2560, y: 0, width: 2560, height: 1440),
+    CGRect(x: -1600, y: -300, width: 1600, height: 900),
+    CGRect(x: 0, y: 1440, width: 1800, height: 1200),
+  ]
+  func target(_ x: CGFloat, _ y: CGFloat) -> Int? {
+    screenIndex(
+      anchor: CGRect(x: x, y: y, width: 200, height: 30),
+      pointer: CGPoint(x: 3000, y: 120), screens: screens)
+  }
+  precondition(target(30, 80) == 0)
+  precondition(target(2520, 80) == 1)
+  precondition(target(-1500, 1500) == 2)
+  precondition(target(150, -600) == 3)
+  precondition(target(8000, 80) == 1)
+  precondition(screenIndex(anchor: nil, pointer: .zero, screens: []) == nil)
+}
+
+if CommandLine.arguments.contains("--self-test") {
+  precondition(unmodified([]))
+  precondition(!unmodified(.maskCommand) && !unmodified(.maskShift))
+  precondition(!unmodified(.maskAlternate))
+  precondition(supports(URL(fileURLWithPath: "examples/01 Mondsee Querformat.pdf")))
+  precondition(!supports(URL(fileURLWithPath: "examples", isDirectory: true)))
+  precondition(!supports(URL(fileURLWithPath: "examples/missing.pdf")))
+  testSelection()
+  testPlacement()
+  print("Shortcut, Finder selection, screen placement and document checks passed")
+  exit(0)
+}
+// Registering a login item can launch it while a manual session is running.
+if let id = Bundle.main.bundleIdentifier,
+  NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: {
+    $0.processIdentifier != ProcessInfo.processInfo.processIdentifier
+      && $0.bundleURL == Bundle.main.bundleURL && !$0.isTerminated
+  })
+{
+  exit(0)
+}
+let app = NSApplication.shared
+private let agent = Agent()
+app.delegate = agent
+app.run()

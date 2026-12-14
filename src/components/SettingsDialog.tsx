@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { savePreferences, usePreferences, tr, translateLabel, language, type LanguageChoice, type Theme } from '../locale'
-import { Files, Save, Info, Keyboard, SlidersHorizontal, Printer } from 'lucide-react'
+import { Eye, Files, Save, Info, Keyboard, SlidersHorizontal, Printer } from 'lucide-react'
 import { marginPresets, papers } from '../model/print'
 import { printDefaults, readPrintDefaults } from '../model/printDefaults'
 import { Shortcuts, commandIds, type Bindings } from './Shortcuts'
+import { PreviewSettings } from './PreviewSettings'
 import { DefaultApps } from './DefaultApps'
 import { readUpdates, saveUpdates } from '../updater'
 import { Updates } from './Updates'
@@ -21,7 +22,8 @@ const external = (e: React.MouseEvent<HTMLAnchorElement>) => {
 
 const tabs = [
   { id: 'general', name: 'Allgemein', icon: SlidersHorizontal },
-  ...(isDesktop ? [{id:'types', name:'Dateitypen', icon:Files} as const] : []),
+  ...(isDesktop ? [{id:'types', name:'Dateitypen', icon:Files} as const,
+    {id:'preview', name:'Schnellansicht', icon:Eye} as const] : []),
   { id: 'shortcuts', name: 'Tastenkürzel', icon: Keyboard },
   { id: 'print', name: 'Drucken', icon: Printer },
   { id: 'info', name: 'Info', icon: Info },
@@ -141,6 +143,9 @@ export function SettingsDialog({initialTab, bindings, onBindings, recovery, onRe
       </section>
       {isDesktop && <section role="tabpanel" id="panel-types" aria-labelledby="tab-types" hidden={tab!=='types'}>
         {tab==='types' && <DefaultApps/>}
+      </section>}
+      {isDesktop && <section role="tabpanel" id="panel-preview" aria-labelledby="tab-preview" hidden={tab!=='preview'}>
+        {tab==='preview' && <PreviewSettings/>}
       </section>}
       <section role="tabpanel" id="panel-shortcuts" aria-labelledby="tab-shortcuts" hidden={tab!=='shortcuts'}>
         <Shortcuts values={keys} onChange={setKeys}/>

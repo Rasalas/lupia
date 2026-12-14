@@ -78,7 +78,7 @@ pub async fn signed_update(
     tag: Option<String>,
     version: Option<String>,
 ) -> Result<Option<String>> {
-    if super::quick_preview() {
+    if super::is_quick_preview() {
         return Ok(None);
     }
     let _guard = BUSY.lock().await;

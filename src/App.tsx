@@ -94,7 +94,7 @@ function changed(doc: State) {
   return !!doc.restoredEdit || hasEdits(doc.title, pagesOf(doc), doc.sources, doc.fields)
 }
 
-export default function App({ quick = false }: { quick?: boolean }) {
+export default function App({ quick = false, finderPath }: { quick?: boolean; finderPath?: string }) {
   useLanguage()
   const MOD = isMac ? '⌘' : tr("Strg+")
   const [state, dispatch] = useReducer(reducer, initialState)
@@ -143,6 +143,9 @@ export default function App({ quick = false }: { quick?: boolean }) {
     return () => { window.removeEventListener('pagehide', clear); clear() }
   }, [pdfPasswords])
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest | null>(null)
+  const currentPassword = useRef(passwordRequest)
+  currentPassword.current = passwordRequest
+  const disposed = useRef(false)
   const [sessions, setSessions] = useState<Session[]>([])
   const [dropping, setDropping] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -206,7 +209,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
     const previous = state.sources
     return () => {
       for (const id of Object.keys(previous)) {
-        if (!latest.current.sources[id]) releaseSource(id)
+        if (disposed.current || !latest.current.sources[id]) releaseSource(id)
       }
     }
   }, [state.sources])
@@ -391,8 +394,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const readDocument = (file: File) => importFile(file, {
+    previewOnly: quick,
     passwords: quick ? undefined : pdfPasswords,
-    askPassword: request => new Promise(answer => setPasswordRequest({ id: Math.random(), ...request, answer })),
+    askPassword: request => disposed.current ? Promise.resolve(null) :
+      new Promise(answer => setPasswordRequest({ id: Math.random(), ...request, answer })),
     notify: (text) => toast(text, true),
   })
 
@@ -413,6 +418,10 @@ export default function App({ quick = false }: { quick?: boolean }) {
             doc = initialState
           } else {
             const sources = await readDocument(file)
+            if (disposed.current) {
+              for (const source of sources) releaseSource(source.id)
+              return
+            }
             if (!sources.length) return
             doc = reducer(initialState, { type: 'import', sources, before: null })
             const path = pathOf(file)
@@ -510,7 +519,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
       toast(tr("Bitte sichere deine Änderungen und schließe das Dokument zuerst."))
       return
     }
-    const siblings = selection.length === 1 && fileType(file.name) !== 'application/pdf'
+    const siblings = finderPath === undefined && selection.length === 1 && fileType(file.name) !== 'application/pdf'
       ? await folderFor(file).catch(() => undefined) : undefined
     const entries = selection.map((f) => ({ name: f.name, load: async () => f, path: pathOf(f) }))
     const next = siblings ?? makeFolder(tr("Auswahl"), entries, selection.length === 1 ? file.name : undefined)
@@ -1414,26 +1423,46 @@ export default function App({ quick = false }: { quick?: boolean }) {
   }
 
   const importRef = useRef(importFiles)
+  const [waitingForFile, setWaitingForFile] = useState(quick && finderPath !== '')
   importRef.current = importFiles
+  useLayoutEffect(() => {
+    if (finderPath === undefined) return
+    disposed.current = false
+    return () => {
+      disposed.current = true
+      currentPassword.current?.answer(null)
+    }
+  }, [finderPath])
   useEffect(() => {
     if (!isDesktop) return
     let live = true
     const take = async () => {
       if (!live) return
-      const files = await takeOpenedFiles()
-      if (live && files.length) importRef.current(files, pagesRef.current.length, true)
+      try {
+        const files = finderPath ? [await entryForPath(finderPath).load()] : await takeOpenedFiles()
+        if (live && files.length) {
+          setWaitingForFile(false)
+          importRef.current(files, pagesRef.current.length, true)
+        }
+      } catch {
+        if (live) {
+          setWaitingForFile(false)
+          toast(tr("Keine Vorschau verfügbar."), true)
+        }
+      }
     }
-    const files = onFilesOpened(take)
-    void files.then(take)
+    const files = finderPath === undefined ? onFilesOpened(take) : undefined
+    if (files) void files.then(take)
+    else if (finderPath) void take()
     const commands = import('@tauri-apps/api/event').then(({ listen }) =>
       listen<string>('document-command', ({ payload }) => nativeCommand.current(payload)),
     )
     return () => {
       live = false
-      void files.then((unlisten) => unlisten())
+      void files?.then((unlisten) => unlisten())
       void commands.then((unlisten) => unlisten())
     }
-  }, [])
+  }, [finderPath, toast])
 
   const startResize = (e: React.PointerEvent) => {
     e.preventDefault()
@@ -1644,7 +1673,12 @@ export default function App({ quick = false }: { quick?: boolean }) {
     <div className={`app${quick ? ' quick' : ''}${focus ? ' focus' : ''}`}>
       <div className="chrome">
       {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
-      {!start && (
+      {finderPath !== undefined ? (
+        <header className="finder-title" data-tauri-drag-region="deep">
+          <strong data-tauri-drag-region>{preview?.name ?? folder?.current.name ?? (finderPath.split('/').at(-1) || tr("Schnellansicht"))}</strong>
+          {pages.length > 1 && <span data-tauri-drag-region>{currentIndex + 1} / {pages.length}</span>}
+        </header>
+      ) : !start && (
       <header data-tauri-drag-region={macWindow ? 'deep' : undefined}
         className={`toolbar${previewOnly ? ' preview-header' : ''}${compact ? ' is-compact' : ''}`}>
         {!quick && !focus && !searchOpen && <ToolButton icon="home" label={tr("Zur Startseite")}
@@ -1777,7 +1811,7 @@ export default function App({ quick = false }: { quick?: boolean }) {
             <FilePreview onAttachment={openAttachment} file={preview} paused={paused} remember={recovery && !quick} />
           </InvoicePreview>
         ) : quick && empty ? (
-          <p className="preview-message">{task ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>
+          <p className="preview-message">{task || waitingForFile ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>
         ) : empty ? (
           <EmptyState sessions={sessions} onRecent={isDesktop && recovery ? item=>{
             if (task || switching.current) return

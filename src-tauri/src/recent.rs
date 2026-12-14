@@ -50,7 +50,7 @@ fn remember(items: &mut Entries, path: PathBuf, directory: bool, pinned: &Entrie
 // selections the picker or OS has already authorized in this process.
 #[tauri::command]
 pub fn remember_recent(app: AppHandle, path: PathBuf) -> Result<(), String> {
-    if super::quick_preview() || !app.fs_scope().is_allowed(&path) {
+    if super::is_quick_preview() || !app.fs_scope().is_allowed(&path) {
         return Err("Keine Freigabe".into());
     }
     let path = path.canonicalize().map_err(|e| e.to_string())?;
@@ -116,7 +116,7 @@ fn available(items: &Entries, path: &Path, directory: bool) -> bool {
 pub async fn reopen_recent(app: AppHandle, path: PathBuf, directory: bool) -> Result<(), String> {
     let file = history(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        if super::quick_preview() || !available(&read(&file), &path, directory) {
+        if super::is_quick_preview() || !available(&read(&file), &path, directory) {
             return Err(ui("Eintrag nicht mehr verfügbar", "Item no longer available").into());
         }
         super::allow_selection(&app.fs_scope(), &path, directory)

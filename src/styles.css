@@ -66,6 +66,36 @@ button { font: inherit; color: inherit; }
 
 /* Toolbar */
 .chrome { position: relative; z-index: 10; }
+.finder-title {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 90px;
+  align-items: center;
+  height: 28px;
+  color: var(--text-2);
+  background: var(--canvas);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.app:has(.media-preview) .finder-title {
+  color: #b4bfd2;
+  background: #0e1421;
+}
+.app:has(.text-preview, .table-preview, .mail-preview) .finder-title { background: var(--field); }
+.finder-title strong {
+  grid-column: 2;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.finder-title span {
+  padding-right: 12px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
 .toolbar {
   display: flex;
   align-items: center;
@@ -2203,3 +2233,20 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .settings .type-note, .settings .type-actions span { color:var(--text-2); font-size:13px; }
 .settings .type-actions { border-top:1px solid var(--hairline); padding-top:14px; justify-content:flex-end; }
 .settings .type-actions span { margin-right:auto; }
+
+.preview-settings label {
+  display:flex; flex-direction:row-reverse; justify-content:space-between; align-items:center;
+  gap:16px; margin:18px 0 6px; border-top:1px solid var(--hairline); padding-top:16px;
+}
+.preview-settings [role=switch] {
+  flex:none; margin:0; appearance:none; -webkit-appearance:none; cursor:pointer;
+  width:34px; height:20px; padding:2px; border-radius:12px; background:var(--text-3);
+}
+.preview-settings [role=switch]::before {
+  content:""; display:block; width:16px; height:16px; border-radius:50%;
+  background:white; box-shadow:0 1px 3px #0004;
+}
+.preview-settings [role=switch]:checked { background:var(--accent); }
+.preview-settings [role=switch]:checked::before { transform:translateX(14px); }
+.preview-settings [role=switch]:disabled { opacity:.5; cursor:default; }
+.preview-settings [role=alert] { color:var(--danger); }

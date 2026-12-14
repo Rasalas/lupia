@@ -1,15 +1,29 @@
 # Quick preview in a file manager
 
-Run `lupia --preview "path/to/file"` to open a separate window. Press Space or Esc to close it. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
+Open **Settings → Quick preview** in the desktop app. Turn on Space for the current session or select **Start at login** to run the helper automatically. The switches take effect immediately. Stopping the helper leaves your next login preference intact. Turn both off to disable the integration completely. File associations stay unchanged.
 
-## Windows
+Select one supported local file and press Space. Press Space or Esc to close the preview. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
 
-Install [AutoHotkey v2](https://www.autohotkey.com/). The Windows package includes [Lupia.ahk](windows/Lupia.ahk) next to `lupia.exe`. If you move the script elsewhere, set the full path to Lupia on the `viewer :=` line.
+## Finder on macOS
 
-Double-click the script, select a file in Explorer and press Space. If you also use a tool such as PowerToys Peek, assign Space to only one preview tool. Use the AutoHotkey icon in the notification area to stop the script.
+Allow **Lupia im Finder** under **System Settings → Privacy & Security → Accessibility**. This grants broad access. The helper attaches a keyboard event tap only to Finder while Finder is active. It checks the selection on plain Space and leaves Quick Look in charge when it cannot identify a single supported file. You can revoke the permission in System Settings. Start at login requires macOS 13 or later.
+
+The preview opens on the display containing the selection. If Finder omits its bounds, Lupia uses the focused Finder window, then the pointer. Drag the filename to move the preview. Finder keeps keyboard focus, so arrow keys and clicks change the file in the same window using Finder's own sort order. If you click inside the preview, click back in Finder to resume browsing.
+
+The eye menu lets you pause the integration, return to Quick Look or quit the helper. While enabled, it keeps one empty viewer ready in memory. It sends selections over a private pipe and closes the pipe when the session ends.
+
+The signed Mac package includes the helper under `Contents/Library/LoginItems`. Run `python3 integrations/macos/benchmark.py /Applications/Lupia.app 2 --follow` to test the installed viewer with sample files. The benchmark excludes Finder selection time. The eye menu includes selection lookup, window display and the first rendered PDF or image frame.
+
+For development, `bash integrations/macos/build.sh "$HOME/Applications"` builds a separate session-only helper. It uses the file types of Lupia installed in Applications. Quit it before enabling the integrated helper.
+
+## File Explorer on Windows
+
+The installer includes LupiaExplorer.exe, built with the Windows .NET Framework compiler. No additional key mapping tool is required. Quit the old AutoHotkey script before enabling the helper. It uses Space in the Explorer file list, leaving the search field, address bar and rename editor alone. The optional login entry belongs to the current Windows user. If Windows disables it, check **Settings → Apps → Startup**.
 
 ## Linux
 
-GNOME Files uses Space for its own preview service when installed. To add Lupia to **Scripts** in the context menu, copy the executable [Lupia script](linux/Lupia) to `~/.local/share/nautilus/scripts/Lupia`. The `lupia` command must be on your path.
+In GNOME Files, Space uses the Nautilus preview service on the session bus. Lupia leaves an already running provider such as Sushi in control. Start at login creates an entry in the user's XDG autostart directory.
 
-In file managers with custom actions, such as Thunar, add `lupia --preview %f` for files. Assign Space if available. Lupia does not register global shortcuts.
+**Preview in the context menu** installs a Nautilus script and a Dolphin service menu for the current user. This works independently of the background service. Lupia only removes entries whose content matches what it installs. Disable the entries before moving an AppImage.
+
+For other file managers with custom actions, such as Thunar, add `lupia --preview %f` for files. Assign Space if available. Lupia does not register a global shortcut on Linux.
