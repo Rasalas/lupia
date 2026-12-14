@@ -8,6 +8,8 @@ import { VideoEditor } from './VideoEditor'
 import { mediaSource, pathOf } from '../desktop'
 import { previewType } from '../model/folder'
 import { RecordGroove } from './RecordGroove'
+import type { Tracking } from './useVideoTracking'
+import { VideoViewport } from './VideoViewport'
 import { VideoText } from './VideoText'
 
 interface Props {
@@ -26,6 +28,8 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
   const [remux, setRemux] = useState(false)
   const path = pathOf(file)
   const [editing, setEditing] = useState<Clip|'all'>()
+  const [mode,change]=useState<Tracking>('off')
+  const tracker={mode,change}
   const editingPause = useRef(false)
   const player = useRef<HTMLMediaElement>(null)
   useEffect(() => {
@@ -95,6 +99,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (el.isConnected && !el.ended && !el.error) paused.current = true
     },
     onError: () => {
+      change('off')
       if (!remux && /\.mkv$/i.test(file.name)) {
         setUrl('')
         setRemux(true)
@@ -102,20 +107,21 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
     },
   }
   const edit = video && path && !remux ? (clip?:Clip)=>{
+    change('off')
     editingPause.current = !!player.current && !player.current.paused
     player.current?.pause()
     setEditing(clip ?? 'all')
   } : undefined
   return <div className="media-preview">
     {editing && path && <VideoEditor url={url} path={path} clip={editing==='all'?undefined:editing} close={() => setEditing(undefined)} />}
-    {video ? <>
+    {video ? <VideoViewport key={'viewport:'+url} tracker={tracker}>
       <video crossOrigin="anonymous" playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} />
-      {!editing && <VideoText player={player} key={url} />}
-    </> : <>
+      {!editing && <VideoText player={player} />}
+    </VideoViewport> : <>
       {artwork}
       <div className="track-info"><strong>{info.title || file.name}</strong>{info.artist && <span>{info.artist}</span>}</div>
       <audio tabIndex={-1} ref={(el) => { player.current = el }} {...props} />
     </>}
-    <Playback key={url} url={url} name={file.name} editVideo={edit} identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
+    <Playback tracker={tracker} key={url} url={url} name={file.name} editVideo={edit} identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
   </div>
 }

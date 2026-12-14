@@ -4,7 +4,7 @@ use objc2::{MainThreadMarker, Message};
 use objc2_app_kit::{NSScreen, NSWindow, NSWindowButton, NSWindowStyleMask, NSWorkspace};
 use objc2_foundation::{NSNumber, NSString, NSUserDefaults, ns_string};
 use objc2_foundation::{NSRect, NSTimer};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -214,9 +214,119 @@ struct AutoFit {
     target: [f64; 4],
     settling: Instant,
 }
+#[derive(Clone, Copy, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Media {
+    Photo,
+    Video,
+}
+
 thread_local! {
     static TRANSITION: RefCell<Option<objc2::rc::Retained<NSTimer>>> = const { RefCell::new(None) };
+    static MEDIA_RATIO: Cell<Option<(f64,Media)>> = const { Cell::new(None) };
     static LAST_FIT: RefCell<Option<AutoFit>> = const { RefCell::new(None) };
+}
+
+pub fn window_zoom() -> bool {
+    NSUserDefaults::standardUserDefaults().boolForKey(ns_string!("FinderPreviewZoomWindow"))
+}
+
+pub fn set_window_zoom(enabled: bool) {
+    NSUserDefaults::standardUserDefaults()
+        .setBool_forKey(enabled, ns_string!("FinderPreviewZoomWindow"));
+}
+
+// Keep the point underneath the cursor stationary until an edge of this
+// display is reached. The screen and window use AppKit's bottom-left origin.
+fn scaled_frame(
+    [x, y, w, h]: [f64; 4],
+    [left, bottom, sw, sh]: [f64; 4],
+    (ratio, media): (f64, Media),
+    factor: f64,
+    [u, v]: [f64; 2],
+) -> [f64; 4] {
+    let max_w = sw.min(sh * ratio);
+    let [mw, mh]: [f64; 2] = match media {
+        Media::Video => [320., 190.],
+        Media::Photo => [180., 120.],
+    };
+    let min_w = mw.max(mh * ratio).min(max_w);
+    let width = (w.min(h * ratio) * factor).clamp(min_w, max_w);
+    // Extremely wide or narrow media can need letterboxing at the minimum window size.
+    let height = (width / ratio).max(mh).min(sh);
+    let width = width.max(mw).min(sw);
+    [
+        (x + (w - width) * u).clamp(left, left + (sw - width)),
+        (y + (h - height) * v).clamp(bottom, bottom + (sh - height)),
+        width,
+        height,
+    ]
+}
+
+pub fn resize_for_zoom(native: &NSWindow, factor: f64, anchor: [f64; 2]) -> bool {
+    let Some(media) = MEDIA_RATIO.get() else {
+        return false;
+    };
+    if native.styleMask().contains(NSWindowStyleMask::FullScreen)
+        || native.inLiveResize()
+        || !native.isVisible()
+        || !window_zoom()
+    {
+        return false;
+    }
+    let Some(display) = native.screen() else {
+        return false;
+    };
+    if TRANSITION.with_borrow(Option::is_some) || factor == 1. {
+        return true;
+    }
+    let screen = display.visibleFrame();
+    let mut frame = native.frame();
+    let mut current = [
+        frame.origin.x,
+        frame.origin.y,
+        frame.size.width,
+        frame.size.height,
+    ];
+    // Carry fractional steps across AppKit's pixel-aligned frames.
+    let preferred = LAST_FIT.with_borrow(|fit| {
+        if let Some(last) = fit
+            && current
+                .iter()
+                .zip(last.target)
+                .all(|(a, b)| (a - b).abs() <= 1.)
+        {
+            current = last.target;
+            return Some(last.preferred);
+        }
+        None
+    });
+    let target = scaled_frame(
+        current,
+        [
+            screen.origin.x,
+            screen.origin.y,
+            screen.size.width,
+            screen.size.height,
+        ],
+        media,
+        factor,
+        anchor,
+    );
+    let preferred = preferred.unwrap_or_else(|| preferred_frame(native));
+    [
+        frame.origin.x,
+        frame.origin.y,
+        frame.size.width,
+        frame.size.height,
+    ] = target;
+    native.setFrame_display(frame, false);
+    LAST_FIT.set(Some(AutoFit {
+        preferred,
+        target,
+        settling: Instant::now(),
+    }));
+    true
 }
 
 fn preferred_frame(native: &NSWindow) -> [f64; 4] {
@@ -501,7 +611,9 @@ pub fn wait_for_file(app: AppHandle) {
     }
     let handle = app.clone();
     app.listen("finder-aspect", move |event| {
-        let Ok((path, ratio)) = serde_json::from_str::<(String, f64)>(event.payload()) else {
+        let Ok((path, ratio, media)) =
+            serde_json::from_str::<(String, f64, Option<Media>)>(event.payload())
+        else {
             return;
         };
         if !(0.01..=100.).contains(&ratio) {
@@ -520,6 +632,7 @@ pub fn wait_for_file(app: AppHandle) {
             {
                 return;
             }
+            MEDIA_RATIO.set(media.map(|kind| (ratio, kind)));
             if LAST_FIT.with_borrow(|fit| {
                 fit.as_ref()
                     .is_some_and(|f| (f.target[2] - ratio * f.target[3]).abs() <= ratio.max(1.))
@@ -564,6 +677,7 @@ pub fn wait_for_file(app: AppHandle) {
                     // SAFETY: the live Tauri window owns this NSWindow, accessed
                     // only on AppKit's main thread. Keep Finder as key application.
                     let native = unsafe { &*raw.cast::<objc2_app_kit::NSWindow>() };
+                    MEDIA_RATIO.set(None);
                     show(native, screen, image, origin, column);
                     let _ = writeln!(std::io::stdout(), "shown");
                 })
@@ -583,6 +697,42 @@ pub fn wait_for_file(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn zooms_both_ways_about_cursor_on_left_display() {
+        let area = [-1920., -180., 1920., 1050.];
+        let base = [-1300., 50., 400., 600.];
+        let anchor = [0.25, 0.75];
+        let larger = scaled_frame(base, area, (2. / 3., Media::Photo), 1.5, anchor);
+        assert_eq!(larger, [-1350., -175., 600., 900.]);
+        assert_eq!(
+            scaled_frame(larger, area, (2. / 3., Media::Photo), 1. / 1.5, anchor),
+            base
+        );
+        assert_eq!(
+            scaled_frame(base, area, (2. / 3., Media::Photo), 20., anchor),
+            [-1375., -180., 700., 1050.]
+        );
+        assert_eq!(
+            scaled_frame(base, area, (2. / 3., Media::Photo), 0.01, anchor),
+            [-1245., 297.5, 180., 270.]
+        );
+    }
+
+    #[test]
+    fn keeps_the_video_controls_on_the_current_screen() {
+        let bounds = [80., 10., 900., 640.];
+        let media = (1.6, Media::Video);
+        let frame = [120., 150., 640., 400.];
+        assert_eq!(
+            scaled_frame(frame, bounds, media, 0.2, [0.5, 0.5]),
+            [280., 250., 320., 200.]
+        );
+        assert_eq!(
+            scaled_frame(frame, bounds, media, 5., [1., 0.]),
+            [80., 87.5, 900., 562.5]
+        );
+    }
+
     #[test]
     fn keeps_title_visible_on_rearranged_and_smaller_displays() {
         assert_eq!(

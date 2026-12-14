@@ -4,6 +4,13 @@ import { useEffect, useRef, useState, type RefObject } from 'react'
 const transientPauses = new WeakSet<HTMLMediaElement>()
 export const consumeScrubPause = (el: HTMLMediaElement) => transientPauses.delete(el)
 
+export function pauseForGesture(video:HTMLVideoElement) {
+  if (!video.paused) {
+    transientPauses.add(video)
+    video.pause()
+  }
+}
+
 interface Drag {
   begin(): void
   move(seconds: number): void
@@ -16,7 +23,7 @@ export function useVideoScrub(player: RefObject<HTMLMediaElement|null>, url: str
   useEffect(()=>{
     const video = player.current
     if (!(video instanceof HTMLVideoElement) || !url) return
-    const parent = video.closest<HTMLElement>('.video-editor') ?? video.parentElement!
+    const parent = video.closest<HTMLElement>('.video-editor,.media-preview') ?? video.parentElement!
     let mode: 'wheel'|'drag'|undefined
     let target=0, resume=false, frame=0, timeout=0, lastSample=0
     let fingersDown=false, inertiaUntil=0, pending=false
@@ -24,10 +31,8 @@ export function useVideoScrub(player: RefObject<HTMLMediaElement|null>, url: str
       if (!mode) {
         target=video.currentTime
         resume=!video.paused && !editor
-        if (!video.paused) {
-          if (!editor) transientPauses.add(video)
-          video.pause()
-        }
+        if (editor) video.pause()
+        else pauseForGesture(video)
       }
       mode=source
       clearTimeout(timeout)

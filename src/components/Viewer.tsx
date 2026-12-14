@@ -131,7 +131,9 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
   const sizes = pages.map((p) => displayedSize(sources[p.sourceId].pages[p.index], p))
   const widest = Math.max(1, ...sizes.map((s) => s.width))
   // Finder fits the whole preview window. The editor caps automatic zoom at actual size.
-  const fitWidth = Math.max(0.1, Math.min(fillPreview ? Infinity : 1, (width - 2 * padding) / (widest * PX_PER_PT)))
+  const firstSource = sources[pages[0]?.sourceId]
+  const photo = pages.length===1 && firstSource?.kind==='image' && !crop
+  const fitWidth = Math.max(photo ? .01 : .1, Math.min(fillPreview ? Infinity : 1, (width - 2 * padding) / (widest * PX_PER_PT)))
   const scale = typeof zoom === 'number' ? zoom : zoom === 'fit' ? fitWidth
     : Math.max(0.01, Math.min(fitWidth, (height - 2 * padding) / (Math.max(1, ...sizes.map((s) => s.height)) * PX_PER_PT)))
   // With per-page fitting, zoom steps should start from the page being read.
@@ -143,7 +145,6 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
   useEffect(() => onScale(reported), [reported, onScale])
 
   // While pinching, the content under the fingers stays under them; otherwise the page under the reading line stays put.
-  const firstSource = sources[pages[0]?.sourceId]
   const fingerprint = remember && firstSource?.fingerprint && pages.length === firstSource.pages.length &&
     pages.every((p, i) => p.sourceId === firstSource.id && p.index === i) ? firstSource.fingerprint : undefined
   const opened = useRef<string | undefined>(undefined)
@@ -159,12 +160,17 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
     window.addEventListener('pagehide', flush)
     return () => { window.removeEventListener('pagehide', flush); flush() }
   }, [fingerprint])
+  // Large photos may fit well below 25%, tiny Finder previews above 400%.
+  // The first pinch must continue from the fitted size in either direction.
+  const fitted = photo ? Math.min(fitWidth,(height-2*padding)/(sizes[0].height*PX_PER_PT)) : 1
+  const minZoom = photo ? Math.min(MIN_ZOOM,Math.max(.01,fitted)) : MIN_ZOOM
+  const maxZoom = photo ? Math.max(MAX_ZOOM,fitted*2) : MAX_ZOOM
   const zoomPoint = useRef<{ target:HTMLElement; x:number; y:number; u:number; v:number } | null>(null)
   useMagnify(scroller,(factor,x,y) => {
     const target = document.elementFromPoint(x,y)?.closest<HTMLElement>('.viewer-page') ?? elements.current.get(current ?? '')
     if (!target || !onZoom || !scroller.current?.contains(target)) return
     const box = target.getBoundingClientRect()
-    const value = Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,reported*factor))
+    const value = Math.min(maxZoom,Math.max(minZoom,reported*factor))
     if (value === reported) return
     zoomPoint.current = {target,x,y,u:(x-box.left)/box.width,v:(y-box.top)/box.height}
     onZoom(value)
@@ -249,7 +255,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
       const mid = midpoint(points)
       const r = el.getBoundingClientRect()
       const pinch = points.length > 1 && gesture.spread > 0
-      const scale = pinch ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (gesture.scale * spread(points)) / gesture.spread)) : gesture.scale
+      const scale = pinch ? Math.min(maxZoom, Math.max(minZoom, (gesture.scale * spread(points)) / gesture.spread)) : gesture.scale
       const k = scale / gesture.scale
       const left = (gesture.left + gesture.mid[0] - r.left) * k - (mid[0] - r.left)
       const top = (gesture.top + gesture.mid[1] - r.top) * k - (mid[1] - r.top)
@@ -302,7 +308,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
       removeEventListener('pointerup', up)
       removeEventListener('pointercancel', up)
     }
-  }, [drawingTool])
+  }, [drawingTool,minZoom,maxZoom])
 
   const frame = useRef(0)
   const onScroll = useCallback(() => {
@@ -354,7 +360,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
       {!readOnly && markup.tool === 'select' && !crop ? (
         <SelectionActions onMark={(type) => markSelection(type, pages, sources, elements.current, markup)} />
       ) : null}
-      <div className={`viewer-pages${pages.length === 1 && sources[pages[0].sourceId].kind === 'image' && !crop ? ' is-photo' : ''}`} style={{ padding, gap: Math.min(16, padding) }}>
+      <div className={`viewer-pages${photo ? ' is-photo' : ''}`} style={{ padding, gap: Math.min(16, padding) }}>
         {pages.map((page, i) => {
           const cropEdit = draft && crop?.pageId === page.id ? { draft, onChange: (rect: Rect) => setEdit({ request: crop, draft: rect }) } : null
           const size = displayedSize(sources[page.sourceId].pages[page.index], cropEdit ? { rotation: page.rotation } : page)

@@ -7,8 +7,9 @@ type Status = {
   state: 'off' | 'starting' | 'on' | 'paused' | 'permission' | 'blocked' | 'missing' | 'conflict'
   login: 'off' | 'on' | 'approval' | 'unavailable'
   menu?: boolean
+  zoomWindow?: boolean
 }
-type Action = 'status' | 'start' | 'stop' | 'login' | 'unlogin' | 'accessibility' | 'approval' | 'menu' | 'unmenu'
+type Action = 'status' | 'start' | 'stop' | 'login' | 'unlogin' | 'accessibility' | 'approval' | 'menu' | 'unmenu' | 'zoom-window' | 'zoom-content'
 
 export function PreviewSettings() {
   const [status, setStatus] = useState<Status>()
@@ -67,6 +68,14 @@ export function PreviewSettings() {
     <p>{login === 'unavailable' && mode === 'mac' && state !== 'missing' ? tr('Autostart ist ab macOS 13 verfügbar.') :
       tr('Startet nur den Helfer, auch wenn Lupia geschlossen ist. Änderungen gelten sofort.')}</p>
     {login === 'approval' && <button className="button" onClick={()=>void update('approval')}>{tr('Autostart in den Systemeinstellungen erlauben …')}</button>}
+    {mode === 'mac' && state !== 'missing' && <>
+      <label>
+        <input type="checkbox" role="switch" checked={!!status.zoomWindow} disabled={busy}
+          onChange={event => void update(event.target.checked ? 'zoom-window' : 'zoom-content')} />
+        <strong>{tr('Fenster beim Zoomen anpassen')}</strong>
+      </label>
+      <p>{tr('Bei Fotos und Videos vergrößerst und verkleinerst du mit zwei Fingern das Vorschaufenster. Sonst zoomst du im Fenster. Im Vollbild bleibt die Fenstergröße immer gleich.')}</p>
+    </>}
     {mode === 'linux' && <><label>
       <input type="checkbox" role="switch" checked={status.menu === true} disabled={busy}
         onChange={event => void update(event.target.checked ? 'menu' : 'unmenu')} />

@@ -48,6 +48,7 @@ for(const engine of [chromium,webkit]) {
           if(action==='unlogin')status.login='off'
           if(action==='stop')status.state='off'
           if(action==='menu')status.menu=true
+          if(action.startsWith('zoom-'))status.zoomWindow=action==='zoom-window'
           return status
         }
         if(cmd==='default_apps')return {mode:'types',list:[]}
@@ -96,10 +97,17 @@ for(const engine of [chromium,webkit]) {
     await login.click()
     await finder.click()
     assert.deepEqual(await page.evaluate(()=>window.actions),['start','accessibility','login','unlogin','stop'])
+    const resize=settings.getByRole('switch',{name:'Fenster beim Zoomen anpassen'})
+    assert.equal(await resize.isChecked(),false)
+    await resize.click()
+    await page.waitForFunction(()=>window.integration.zoomWindow===true)
+    await resize.click()
+    await page.waitForFunction(()=>window.integration.zoomWindow===false)
     for(const mode of ['windows','linux']) {
       await settings.locator('#tab-general').click()
       await page.evaluate(mode=>{window.integration={mode,state:mode==='linux'?'conflict':'off',login:'off'}},mode)
       await quick.click()
+      assert.equal(await resize.count(),0)
       if(mode==='windows')await settings.getByRole('switch',{name:'Leertaste im Explorer'}).waitFor()
       else {
         const gnome=settings.getByRole('switch',{name:'Leertaste in GNOME Dateien'})

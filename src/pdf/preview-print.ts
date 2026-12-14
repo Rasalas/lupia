@@ -113,7 +113,7 @@ async function printContent(file: File): Promise<Content[]> {
   const type = previewType(file.name)
   if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail(tr("Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt."))
   const media = workspace.querySelector<HTMLVideoElement | HTMLCanvasElement | SVGSVGElement | HTMLImageElement>(
-    '.office-cover img, .media-preview > video, .media-preview > img, .model-stage canvas, .model-stage svg')
+    '.office-cover img, .video-surface > video, .media-preview > img, .model-stage canvas, .model-stage svg')
   if (media) return [{ text: file.name, bold: true, fontSize: 15 }, await picture(media)]
   if (type.startsWith('audio/')) return [{ text: workspace.querySelector('.track-info')?.textContent || file.name, fontSize: 16 }]
   const grid = workspace.querySelector<HTMLTableElement>('.table-preview table')

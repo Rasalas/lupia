@@ -222,7 +222,7 @@ for (const engine of [chromium, webkit]) {
     await page.waitForFunction(() => document.querySelector('.media-preview video')?.currentTime > 0)
     assert.deepEqual(await header(), initialHeader)
     assert.equal(await page.locator('.media-preview video').evaluate((el) => el.clientWidth), 320)
-    const clip = page.locator('.media-preview > video')
+    const clip = page.locator('.video-surface > video')
     const word = page.locator('.video-text span').first()
     await clip.evaluate(el => { el.focus(); el.pause(); el.currentTime = 0.3 })
     await word.waitFor({ timeout: 15000 })
@@ -561,11 +561,11 @@ for (const engine of [chromium, webkit]) {
     assert.ok(await page.evaluate(() => window.tagReads.length && window.tagReads.every((size) => size <= 1024 * 1024)))
     await page.reload()
     await pick([['/Movie/Clip.mp4', false]])
-    await page.waitForFunction(()=>document.querySelector('.media-preview > video')?.duration>0)
+    await page.waitForFunction(()=>document.querySelector('.video-surface > video')?.duration>0)
     const positionClip=async time=>{
       await clip.evaluate((el,time)=>{el.pause(); el.currentTime=time},time)
       await page.waitForFunction(()=>{
-        const el=document.querySelector('.media-preview > video')
+        const el=document.querySelector('.video-surface > video')
         return el.readyState>=2 && !el.seeking
       })
     }

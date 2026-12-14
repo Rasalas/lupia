@@ -1,6 +1,6 @@
 use block2::RcBlock;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSEvent, NSEventMask, NSEventPhase, NSEventType};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags, NSEventPhase, NSEventType};
 use std::ptr::{self, NonNull};
 use tauri::WebviewWindow;
 
@@ -11,6 +11,7 @@ pub fn install(view: WebviewWindow) {
     let (Some(mtm), Ok(raw)) = (MainThreadMarker::new(), view.ns_window()) else {
         return;
     };
+    let finder = crate::finder_preview::standby();
     let handler = RcBlock::new(move |ptr: NonNull<NSEvent>| {
         // SAFETY: AppKit hands the monitor a live event on the main thread.
         let event = unsafe { ptr.as_ref() };
@@ -22,7 +23,13 @@ pub fn install(view: WebviewWindow) {
         }
         // WebKit exposes the deltas but not the moment fingers leave the pad.
         // Leave scrolling to the view and forward just the gesture boundaries.
-        if event.r#type() == NSEventType::ScrollWheel {
+        let wheel = event.r#type() == NSEventType::ScrollWheel;
+        if wheel
+            && !(finder
+                && event
+                    .modifierFlags()
+                    .intersects(NSEventModifierFlags::Control | NSEventModifierFlags::Command))
+        {
             let phase = event.phase();
             let momentum = event.momentumPhase();
             let ended = NSEventPhase::Ended | NSEventPhase::Cancelled;
@@ -41,8 +48,26 @@ pub fn install(view: WebviewWindow) {
         let x = (point.x - bounds.origin.x) / bounds.size.width;
         let y = (point.y - bounds.origin.y) / bounds.size.height;
         let y = if content.isFlipped() { y } else { 1.0 - y };
-        let k = 1.0 + event.magnification();
+        let k = if wheel {
+            let delta = event.scrollingDeltaY()
+                * if event.hasPreciseScrollingDeltas() {
+                    1.
+                } else {
+                    18.
+                };
+            (delta * if delta.abs() < 12. { 0.009 } else { 0.0025 })
+                .clamp(-0.45, 0.45)
+                .exp()
+        } else {
+            1.0 + event.magnification()
+        };
         if !(0.0..=1.0).contains(&x) || !(0.0..=1.0).contains(&y) || !k.is_finite() {
+            return ptr.as_ptr();
+        }
+        if finder && k > 0. && crate::finder_preview::resize_for_zoom(&window, k, [x, 1. - y]) {
+            return ptr::null_mut();
+        }
+        if wheel {
             return ptr.as_ptr();
         }
         if k > 0.0 && k != 1.0 {

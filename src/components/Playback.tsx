@@ -1,11 +1,12 @@
 import { tr } from '../locale'
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { useVideoScrub } from './useVideoScrub'
+import type { Tracker } from './useVideoTracking'
 import { FrameCapture } from './FrameCapture'
 import { useABLoop, type Clip } from './useABLoop'
 import { usePointNotes } from './usePointNotes'
 import { PlaybackSettings } from './PlaybackSettings'
-import { BookmarkPlus, Repeat, Scissors, X, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
+import { BookmarkPlus, Crosshair, Repeat, Scissors, X, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
 
 const frameTimes = new WeakMap<HTMLMediaElement,number>()
 export function timestamp(seconds: number, precision = false) {
@@ -139,6 +140,7 @@ function Timeline({player,video,url,duration,children}:{
 }
 
 interface PlaybackProps {
+  tracker:Tracker
   player:RefObject<HTMLMediaElement|null>
   video:boolean
   url:string
@@ -148,7 +150,7 @@ interface PlaybackProps {
   editVideo?:(clip?:Clip)=>void
 }
 
-export function Playback({player,video,identity,remember,url,name,editVideo}:PlaybackProps) {
+export function Playback({player,video,identity,remember,url,name,editVideo,tracker}:PlaybackProps) {
   const notes = usePointNotes('time',identity,remember)
   const edit = (ms:string,el:HTMLElement)=>{
     const media = player.current!
@@ -160,6 +162,7 @@ export function Playback({player,video,identity,remember,url,name,editVideo}:Pla
   const {selection,clip,mark,toggle:toggleRepeat,clear}=useABLoop(player,duration)
   const labelA=tr("Schleifenanfang setzen (A)")
   const labelB=tr("Schleifenende setzen (B)")
+  const trackLabel=tracker.mode==='off' ? tr("Motiv verfolgen") : tr("Verfolgung beenden")
   const loopLabel=clip ? tr("Abschnitt wiederholen") : selection ? labelB : labelA
   const [playing,setPlaying] = useState(false)
   const [volume,setVolume] = useState(1)
@@ -168,7 +171,7 @@ export function Playback({player,video,identity,remember,url,name,editVideo}:Pla
     const update = () => {
       const length = Number.isFinite(el.duration) ? el.duration : 0
       setDuration(length); setPlaying(!el.paused); setVolume(el.muted?0:el.volume)
-      el.parentElement?.classList.toggle('is-playing',!el.paused)
+      el.closest('.media-preview')?.classList.toggle('is-playing',!el.paused)
     }
     update()
     const events = ['loadedmetadata','durationchange','play','pause','volumechange']
@@ -198,6 +201,10 @@ export function Playback({player,video,identity,remember,url,name,editVideo}:Pla
           style={{left:Math.min(100,+ms/(duration*10))+'%'}} onClick={e=>edit(ms,e.currentTarget)}/>
       })}
       </Timeline>
+      {video && <button className="tool track-subject" aria-pressed={tracker.mode!=='off'} title={trackLabel} aria-label={trackLabel}
+        disabled={!duration} onClick={e=>{tracker.change(tracker.mode==='off'?'select':'off');e.currentTarget.blur()}}>
+        <Crosshair size={16}/>
+      </button>}
       <PlaybackSettings player={player} video={video}/>
     </div>
     <div className="transport">
@@ -227,7 +234,7 @@ export function Playback({player,video,identity,remember,url,name,editVideo}:Pla
           onClick={e=>edit(String(Math.round(player.current!.currentTime*1000)),e.currentTarget)}><BookmarkPlus/></button>
         {video && action(tr("Vollbild"),<Maximize/>,el=>{
         if(document.fullscreenElement) void document.exitFullscreen()
-        else void el.parentElement?.requestFullscreen?.().catch(()=>{})
+        else void el.closest('.media-preview')?.requestFullscreen?.().catch(()=>{})
       })}</div>
     </div>
     {notes.dialog}

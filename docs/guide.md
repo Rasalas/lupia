@@ -65,6 +65,10 @@ Press F5 to present from the beginning of a PDF, PPT, PPTX, Keynote or ODP file,
 
 Media support depends on installed codecs. If the player cannot open MKV directly, Lupia can repackage compatible tracks such as H.264 and AAC into MP4 locally for playback. This leaves the original unchanged. Large files require streaming support. Playback starts where permitted. After you pause, browsing to another file keeps it paused until you press Play. Space toggles playback. Shift+←/→ skips five seconds and Alt+←/→ skips ten. Swipe horizontally over a video to scrub. Move slowly for fine adjustments or swipe faster to cover more time. Hold Shift for extra precision. When dragging the timeline, move the pointer farther above or below the track to slow down. Playback resumes on release if the video was playing. Comma and period step by a frame, approximately for variable frame rates. Bookmark and annotate a timestamp or pause a video to copy recognized text.
 
+Pinch or hold ⌘/Ctrl while scrolling over a photo or video to zoom toward the pointer. Drag an enlarged video to move the crop. Click the percentage to fit the video again. Horizontal swipes still scrub.
+
+Use the crosshair next to the timeline to follow a moving detail. Click a distinctive feature such as a jacket emblem. Playback resumes if it was running. Lupia matches a small pattern locally and stops tracking on seeking, manual dragging or loss of the pattern. Fast motion, similar objects and occlusion can cause lost or incorrect matches. Click the crosshair again to stop following. Zoom and tracking affect viewing only. Exports and stills keep the full frame.
+
 Press **A** at the start of a passage and **B** at the end, or click the **A–B** control twice. Video and audio repeat the selection during playback. Use the repeat button to stop looping without losing the selection. Click either timestamp to move that boundary to the playhead, or **×** to clear both. Selections last until you switch files.
 
 For a local video in the desktop app, click the scissors to open the selection in the video editor. Adjust the cut if needed and save an MP4 copy. To capture a single frame, click the camera, then copy the image or save a PNG. The camera freezes the frame at the video's own resolution without the player controls, even if playback continues.
@@ -117,6 +121,8 @@ On macOS 12 or later, use **Currently in Preview** to try Lupia for just the typ
 Linux needs an installed desktop entry. Windows opens the system default apps settings.
 
 Under **Settings → Quick preview**, enable the Space key for Finder, File Explorer or GNOME Files. **Start at login** runs only the helper. Linux also offers a context menu entry for Nautilus and Dolphin. See [quick preview in a file manager](../integrations/README.md).
+
+On macOS, **Settings → Quick preview → Resize window when zooming** makes a pinch or ⌘/Ctrl-scroll grow or shrink the Finder preview window for photos and videos. It stays on its current screen. Changing files restores the preferred window size. The main app and full screen always zoom within the window.
 
 Under **Settings → General**, check for updates manually or change daily checks and background downloads independently. Beta releases are optional. Leaving the beta channel waits for a newer stable release. Quick preview skips automatic checks and downloads.
 

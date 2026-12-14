@@ -53,6 +53,9 @@ pub fn configure(action: &str) -> Result<Value, String> {
     let current = running(&helper);
     match action {
         "status" => {}
+        "zoom-window" | "zoom-content" => {
+            crate::finder_preview::set_window_zoom(action == "zoom-window")
+        }
         "start" if current.is_none() => launch(&helper)?,
         "start" => {}
         "stop" => {
@@ -128,5 +131,7 @@ pub fn configure(action: &str) -> Result<Value, String> {
             .unwrap_or_else(|| "starting".into())
         }
     };
-    Ok(json!({"mode":"mac","state":state,"login":login}))
+    Ok(
+        json!({"mode":"mac","state":state,"login":login,"zoomWindow":crate::finder_preview::window_zoom()}),
+    )
 }

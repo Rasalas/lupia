@@ -26,6 +26,7 @@ Additional tests in [scripts](../scripts) run individually with Node. Install Po
 | Test scripts | Coverage |
 | --- | --- |
 | `test-interface.mjs`, `test-preview.mjs`, `test-beta.mjs` | Settings, browsing, media, Office documents, commands and recovery |
+| `test-zoom.mjs` | Photo and video zoom, dragging and subject tracking across a cut in WebKit and Chromium with FFmpeg |
 | `test-clips.mjs` | Audio and video loops, full-resolution frame capture and compact player controls in WebKit and Chromium |
 | `test-scrub.mjs` | Video scrubbing, trackpad direction, precision dragging and playback state in WebKit and Chromium with H.264 playback |
 | `test-reading.mjs`, `test-moved-highlight.mjs` | Nested attachments, notes, zoom, long QR links and moved highlights |

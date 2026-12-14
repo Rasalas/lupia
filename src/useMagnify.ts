@@ -26,7 +26,7 @@ export function useMagnify(ref: RefObject<HTMLElement|null>, change: Change) {
       })
     }
     const wheel = (event: WheelEvent) => {
-      if (!event.ctrlKey && !event.metaKey) return
+      if (!event.deltaY || (!event.ctrlKey && !event.metaKey)) return
       event.preventDefault()
       // OrbitControls also has a wheel listener.
       event.stopImmediatePropagation()

@@ -1249,7 +1249,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     // Native media controls consume arrow keys before the event bubbles.
     const mediaKey = (e: globalThis.KeyboardEvent) => {
       if (!preview || document.querySelector('dialog[open]') || menu) return
-      const player = document.querySelector<HTMLMediaElement>('.media-preview > video, .media-preview > audio')
+      const player = document.querySelector<HTMLMediaElement>('.video-surface > video, .media-preview > audio')
       if (!player || (e.target as HTMLElement)?.closest?.('textarea,select,input:not([type=range]),[contenteditable],.playback-settings,.playback-options')) return
       if (!(quick && e.key === ' ')) handleMediaKey(player,e)
       if (e.defaultPrevented) return
@@ -1513,26 +1513,26 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   useEffect(() => {
     if (!finderPath) return
     let live = true
-    const fit = (width: number, height: number) => {
+    const fit = (width: number, height: number, media: 'photo' | 'video' | null) => {
       if (!(width > 0 && height > 0)) return
       void import('@tauri-apps/api/event').then(({ emit }) => {
-        if (live) return emit('finder-aspect', [finderPath, width / height])
+        if (live) return emit('finder-aspect', [finderPath, width / height, media])
       })
     }
-    const video = document.querySelector<HTMLVideoElement>('.media-preview > video')
+    const video = document.querySelector<HTMLVideoElement>('.video-surface > video')
     const measure = (event: Event) => {
       const element = event.target
-      if (element instanceof HTMLVideoElement && element.matches('.media-preview > video')) {
-        fit(element.videoWidth, element.videoHeight)
+      if (element instanceof HTMLVideoElement && element.matches('.video-surface > video')) {
+        fit(element.videoWidth, element.videoHeight, 'video')
       }
     }
     if (firstSource) {
       const size = displayedSize(firstSource.pages[first.index], first)
-      fit(size.width, size.height)
-    } else if (video) fit(video.videoWidth, video.videoHeight)
+      fit(size.width, size.height, firstSource.kind === 'image' && pages.length === 1 && fileType(finderPath).startsWith('image/') ? 'photo' : null)
+    } else if (video) fit(video.videoWidth, video.videoHeight, 'video')
     document.addEventListener('loadedmetadata', measure, true)
     return () => { live = false; document.removeEventListener('loadedmetadata', measure, true) }
-  }, [finderPath, firstSource, first])
+  }, [finderPath, firstSource, first, pages.length])
   const signatureCheck = useSignatureCheck(source?.signed ? source.bytes ?? undefined : undefined)
   const currentPage=pages[currentIndex]
   const readText=currentPage && (currentPage.correctedText ?? state.ocr[currentPage.sourceId]?.[currentPage.index])

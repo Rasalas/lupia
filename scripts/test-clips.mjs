@@ -14,7 +14,7 @@ for (const engine of [webkit, chromium]) {
     await page.route('http://localhost/**', r => r.fulfill({ path:resolve('dist',new URL(r.request().url()).pathname.slice(1)||'index.html') }))
     await page.goto('http://localhost/')
     await page.locator('input[type=file]').first().setInputFiles('examples/52 Mondaufgang.mp4')
-    const video=page.locator('.media-preview > video')
+    const video=page.locator('.video-surface > video')
     const toggle=page.locator('.loop-toggle')
     const position=async time=>{
       await video.evaluate(async (el,time)=>{
@@ -25,11 +25,11 @@ for (const engine of [webkit, chromium]) {
         el.currentTime=time
       },time)
       await page.waitForFunction(()=>{
-        const el=document.querySelector('.media-preview > video')
+        const el=document.querySelector('.video-surface > video')
         return !el.seeking && el.readyState>=2
       })
     }
-    await page.waitForFunction(()=>document.querySelector('.media-preview > video')?.duration>0)
+    await page.waitForFunction(()=>document.querySelector('.video-surface > video')?.duration>0)
     await position(2)
     await page.keyboard.press('a')
     await position(2.5)
@@ -39,11 +39,11 @@ for (const engine of [webkit, chromium]) {
     await position(2.3)
     await video.evaluate(el=>el.play())
     await page.waitForFunction(()=>{
-      const el=document.querySelector('.media-preview > video')
+      const el=document.querySelector('.video-surface > video')
       return !el.paused && el.currentTime>=2 && el.currentTime<2.2
     })
     await toggle.click()
-    await page.waitForFunction(()=>document.querySelector('.media-preview > video').currentTime>2.6)
+    await page.waitForFunction(()=>document.querySelector('.video-surface > video').currentTime>2.6)
     assert.equal(await toggle.getAttribute('aria-pressed'),'false')
     await page.getByRole('button',{name:'Standbild aufnehmen'}).click()
     const canvas=page.locator('.frame-capture canvas')
@@ -51,7 +51,7 @@ for (const engine of [webkit, chromium]) {
     const pixels=await canvas.evaluate(c=>c.toDataURL())
     const timestamp=await page.locator('.frame-capture time').textContent()
     const playing=await video.evaluate(el=>el.currentTime)
-    await page.waitForFunction(t=>document.querySelector('.media-preview > video').currentTime>t+.2,playing)
+    await page.waitForFunction(t=>document.querySelector('.video-surface > video').currentTime>t+.2,playing)
     assert.equal(await canvas.evaluate(c=>c.toDataURL()),pixels)
     const download=page.waitForEvent('download')
     await page.getByRole('button',{name:'Als PNG sichern …'}).click()
