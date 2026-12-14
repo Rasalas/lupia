@@ -1,4 +1,5 @@
-import { isDesign, rawTypes } from '../model/folder'
+import {drawingSvg,type Drawing} from './cad'
+import { extraImages, isDesign, rawTypes } from '../model/folder'
 import { tr } from '../locale'
 import { physicalSize } from './density'
 import { newId } from '../model/ids'
@@ -85,6 +86,20 @@ export function fitPage(width: number, height: number): PageSize {
 
 /** Imports one image file. TIFFs yield one source per page. */
 export async function importImage(file: File, declaredType: string): Promise<Source[]> {
+  if (Object.hasOwn(extraImages,file.name.split('.').at(-1)!.toLowerCase())) {
+    if (file.size>128*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
+    try {
+      const {decode}=await import('../model/decoder')
+      const output=await decode<Drawing[]|Uint8Array>(new Worker(new URL('./graphics.worker.ts',import.meta.url),{type:'module'}),file)
+      if(Array.isArray(output)){
+        const sheets:Source[]=[]
+        for(const drawing of output)sheets.push(await renderDrawing(file.name,drawing))
+        return sheets
+      }
+      const image=await importRaster(file.name,output,'png')
+      return [{...image,copyOnly:true}]
+    } catch { throw new ImportError(tr("Das Bild „{0}“ konnte nicht geöffnet werden.", file.name)) }
+  }
   if (isDesign(file.name)) {
     if (file.size > 160*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
     try {
@@ -191,10 +206,12 @@ async function importHeic(name: string, bytes: Uint8Array): Promise<Source> {
   }
 }
 
-async function importSvg(name: string, bytes: Uint8Array): Promise<Source> {
+async function importSvg(name: string, bytes: Uint8Array, drawing = false): Promise<Source> {
   try {
     const { canvas, size } = await rasterizeSvg(new TextDecoder().decode(bytes))
-    return imageSource(name, await encodeCanvas(canvas, false, name), fitPage(size.width, size.height))
+    // Drawing units may be metres or millimetres. Use the rendered bitmap for preview sizing.
+    const {width,height}=drawing ? canvas : size
+    return imageSource(name, await encodeCanvas(canvas, false, name), fitPage(width,height))
   } catch (e) {
     if (e instanceof ImportError) throw e
     throw new ImportError(tr("Die SVG-Datei „{0}“ konnte nicht gelesen werden.", name))
@@ -271,4 +288,9 @@ async function encodeCanvas(canvas: HTMLCanvasElement, photo: boolean, name: str
 function isOpaque(rgba: Uint8ClampedArray): boolean {
   for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 255) return false
   return true
+}
+
+export async function renderDrawing(name:string,drawing:Drawing):Promise<Source>{
+  const image=await importSvg(name,new TextEncoder().encode(drawingSvg(drawing)),true)
+  return {...image,copyOnly:true,drawing}
 }

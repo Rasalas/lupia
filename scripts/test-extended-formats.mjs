@@ -1,0 +1,213 @@
+// Run after a production build. Optional arguments are paths to additional samples.
+import { chromium, webkit } from 'playwright'
+import { basename, resolve } from 'node:path'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { zipSync, gzipSync } from 'fflate'
+import initSqlJs from 'sql.js'
+import { CadDocument, DxfWriter, DwgWriter, Layer, Line, Spline, ACadVersion, XYZ } from '@node-projects/acad-ts'
+
+// A non-square line is enough to catch missing coordinates in production builds.
+const doc = new CadDocument()
+doc.header.version = ACadVersion.AC1032
+doc.header.codePage = 'ANSI_1252'
+const line = new Line()
+line.startPoint = new XYZ(0, 0, 0)
+line.endPoint = new XYZ(70, 50, 0)
+doc.modelSpace.entities.add(line)
+const extra = new Layer('Route')
+doc.layers.add(extra)
+const route = new Line()
+route.startPoint = new XYZ(0, 50, 0)
+route.endPoint = new XYZ(70, 0, 0)
+route.layer = extra
+doc.modelSpace.entities.add(route)
+const dxf = new Uint8Array(1024 * 1024)
+new DxfWriter(dxf, doc).write()
+
+const plan = new CadDocument()
+plan.header.version = ACadVersion.AC1032
+plan.header.codePage = 'ANSI_1252'
+const spline = new Spline()
+spline.controlPoints.push(new XYZ(1, 1, 0), new XYZ(10, 36, 0), new XYZ(30, 40, 0), new XYZ(58, 15, 0))
+spline.knots.push(0, 0, 0, 0, 1, 1, 1, 1)
+plan.modelSpace.entities.add(spline)
+const border = new Line()
+border.endPoint = new XYZ(70, 0, 0)
+plan.paperSpace.entities.add(border)
+const plans = new Uint8Array(1024 * 1024)
+new DxfWriter(plans, plan).write()
+
+const sql = await initSqlJs()
+const db = new sql.Database()
+db.run(
+  "CREATE TABLE sites(id INTEGER PRIMARY KEY); CREATE TABLE visits(site INTEGER REFERENCES sites(id), label TEXT, password TEXT); INSERT INTO visits VALUES(1, 'Mondsee', 'hidden-value')",
+)
+const png = readFileSync('examples/04 QR-Code.png')
+const fixtures = [
+  ['layouts.dxf', plans.slice(0, plans.indexOf(0)), '.viewer-page:not(.is-loading) canvas'],
+  ['drawing.dxf', dxf.slice(0, dxf.indexOf(0)), '.viewer-page:not(.is-loading) canvas'],
+  ['drawing.dwg', new Uint8Array(DwgWriter.writeToBuffer(doc)), '.viewer-page:not(.is-loading) canvas'],
+  ['broken.db', 'missing header', '.binary-info'],
+  ['broken.jxl', 'missing header', '.binary-info'],
+  ['notes.rtf', String.raw`{\rtf1\ansi Hello {\b World}\par Gr\'fc\'dfe}`, '.rich-text'],
+  ['sample.ttf', readFileSync('node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf'), '.font-preview textarea'],
+  [
+    'route.gpx',
+    '<gpx><trk><trkseg><trkpt lat="47" lon="13"><ele>310</ele></trkpt><trkpt lat="48" lon="14"><ele>460</ele></trkpt></trkseg></trk></gpx>',
+    '.map-preview footer svg',
+  ],
+  [
+    'point.kml',
+    '<kml><Placemark><Point><coordinates>13,47</coordinates></Point></Placemark></kml>',
+    '.map-preview canvas',
+  ],
+  ['point.geojson', '{"type":"Point","coordinates":[10,52]}', '.map-preview canvas'],
+  ['places.sqlite', db.export(), '.schema-node'],
+  ['pages.cbz', zipSync({ 'page10.png': png, 'page2.png': png }), '.page-art img'],
+  [
+    'cube.step',
+    readFileSync('node_modules/occt-import-js/test/testfiles/simple-basic-cube/cube.stp'),
+    '.model-controls',
+  ],
+  ['text.gz', gzipSync(Buffer.from('compressed data')), '.zip-entry'],
+  ['file.bin', Buffer.concat([Buffer.alloc(10), png]), '.binary-actions'],
+  [
+    'package.apk',
+    zipSync({ 'AndroidManifest.xml': Buffer.from('test'), 'META-INF/DATA.RSA': png }),
+    '.binary-info',
+  ],
+  ...[
+    ['67 Abendrunde.gpx', '.map-preview footer svg'],
+    ['68 Feldnotizen.rtf', '.rich-text'],
+    ['69 Messungen.sqlite', '.schema-node'],
+    ['70 Abendrunde.tar.gz', '.archive-filter'],
+    ['71 Lichtwechsel.cbz', '.page-art img'],
+  ].map(([name, selector]) => [name, readFileSync(resolve('examples', name)), selector]),
+  ...process.argv
+    .slice(2)
+    .map((path) => [
+      basename(path),
+      readFileSync(path),
+      /\.(?:tar|gz|bz2|xz|tgz)$/.test(path)
+        ? '.zip-entry'
+        : path.endsWith('.cbr')
+          ? '.page-art img'
+          : path.endsWith('.djvu')
+            ? '.page-art canvas'
+            : /\.(woff2?|otf)$/.test(path)
+              ? '.font-preview textarea'
+              : '.viewer-page:not(.is-loading) canvas',
+    ]),
+]
+db.close()
+for (const engine of [webkit, chromium]) {
+  const browser = await engine.launch()
+  try {
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 920, height: 690 } })
+    page.setDefaultTimeout(10000)
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text().slice(0, 160))
+    })
+    await page.route('http://localhost/**', (r) =>
+      r.fulfill({ path: resolve('dist', new URL(r.request().url()).pathname.slice(1) || 'index.html') }),
+    )
+    for (const [name, buffer, selector] of fixtures) {
+      if (process.env.ONLY && !new RegExp(process.env.ONLY).test(name)) continue
+      errors.length = 0
+      await page.goto('http://localhost/')
+      await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({ name, buffer: Buffer.from(buffer), mimeType: 'application/octet-stream' })
+      try {
+        const element = page.locator(selector).first()
+        await element.waitFor()
+        if (/\.(dwg|dxf)$/.test(name)) {
+          const ink = await element.evaluate((c) => {
+            const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+            let count = 0
+            for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 16 && pixels[i] < 220) count++
+            return count
+          })
+          assert.ok(ink > 30, 'No visible linework')
+          if (name === 'layouts.dxf') assert.equal(await page.locator('.viewer-page').count(), 2)
+          if (name === 'drawing.dxf') {
+            await page.locator('.drawing-layers').click()
+            await page.getByRole('checkbox', { name: 'Route' }).uncheck()
+            await page.locator('.drawing-dialog .is-primary').click()
+            await page.locator('.drawing-layers').filter({ hasText: '1/2' }).waitFor()
+            await page.waitForFunction((ink) => {
+              const c = document.querySelector('.viewer-page:not(.is-loading) canvas')
+              if (!c) return false
+              const pixels = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+              let n = 0
+              for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3] > 16 && pixels[i] < 220) n++
+              return n > 30 && n < ink * 0.75
+            }, ink)
+          }
+        }
+        if (name === 'notes.rtf') assert.match(await element.innerText(), /World\s+Grüße/)
+        if (name === 'places.sqlite') {
+          await page.locator('.table-tabs button').filter({ hasText: 'visits' }).click()
+          await page.getByText('Mondsee', { exact: true }).first().waitFor()
+          assert.doesNotMatch(await page.innerText('body'), /hidden-value/)
+        }
+        if (name === 'pages.cbz') {
+          assert.equal(await element.getAttribute('alt'), 'page2.png')
+          await page.locator('.paged-book .table-tools button').nth(1).click()
+          await page.locator('img[alt="page10.png"]').waitFor()
+        }
+        if (name === '70 Abendrunde.tar.gz') {
+          await element.fill('Feldnotizen')
+          assert.equal(await page.locator('.zip-entry').count(), 1)
+        }
+        if (name === '67 Abendrunde.gpx') {
+          await element.hover()
+          await page.locator('.map-preview footer strong').waitFor()
+        }
+        if (name === 'file.bin') {
+          await page.getByRole('button', { name: 'Hex' }).click()
+          await page.locator('.binary-info pre').waitFor()
+          await page.locator('.binary-info summary').click()
+          await page.waitForFunction(() => document.querySelector('.binary-info img')?.naturalWidth > 0)
+        }
+        if (name === 'package.apk') {
+          assert.match(await element.innerText(), /Signature data found/)
+          await page.locator('summary').last().click()
+          await page.getByText('AndroidManifest.xml', { exact: true }).waitFor()
+        }
+        if (name === 'text.gz') assert.match(await page.innerText('body'), /compressed data/)
+        assert.deepEqual(errors, [])
+        console.log(engine.name(), name, 'ok')
+      } catch (e) {
+        console.error(
+          engine.name(),
+          name,
+          'FAIL',
+          e.message.slice(0, 170),
+          errors.slice(0, 3),
+          (await page.innerText('body')).slice(-160),
+        )
+        process.exitCode = 1
+      }
+    }
+    if (!process.env.ONLY || /rtfd/.test(process.env.ONLY)) {
+      await page.goto('http://localhost/')
+      await page.locator('input[webkitdirectory]').setInputFiles(resolve('examples/72 Reiseplan.rtfd'))
+      await page.waitForFunction(() => document.querySelector('.rich-text img')?.naturalWidth > 0)
+      const body = await page.locator('.rich-text').textContent()
+      assert.doesNotMatch(body, /¬|￼/)
+      assert.match(body, /Route\n+Bis Samstag!/)
+      await page.getByRole('button', { name: 'Open Plan.pdf' }).click()
+      await page.locator('.viewer-page:not(.is-loading) canvas').first().waitFor()
+      await page.locator('button[aria-label*="72 Reiseplan.rtfd"]').first().click()
+      await page.locator('.rich-text img').waitFor()
+      console.log(engine.name(), 'RTFD ok')
+    }
+  } finally {
+    await browser.close()
+  }
+}

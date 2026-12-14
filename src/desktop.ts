@@ -1,6 +1,6 @@
 import { ImportError } from './pdf/errors'
 import { tr } from './locale'
-import { logReader } from './model/log'
+import { logReader, type LogSource } from './model/log'
 import { type FolderEntry, fileType, imageTypes, isDesign, makeFolder, previewTypes, rawTypes } from './model/folder'
 
 // Native integration for the Tauri desktop app. The Tauri packages load on demand, so the web build stays lean.
@@ -34,23 +34,29 @@ export async function chooseFiles(insert = false) {
   const { open } = await import('@tauri-apps/plugin-dialog')
   const paths = await open({
     multiple: true,
-    filters: [{ name: insert ? tr("PDFs und Bilder") : tr("Unterstützte Dateien"), extensions: ['pdf', ...Object.keys(imageTypes), ...(insert ? [] : Object.keys(previewTypes))] }],
+    filters: [{ name: insert ? tr("PDFs und Bilder") : tr("Unterstützte Dateien"), extensions: ['pdf', ...Object.keys(imageTypes), ...(insert ? [] : Object.keys(previewTypes))] }, ...(insert ? [] : [{name:tr("Alle Dateien"),extensions:['*']}])],
   })
   return readFiles(paths ?? [])
 }
 
 async function readPath(path: string) {
+  path=path.replace(/(\.rtfd)[\\/]+$/i,'$1')
   const { readFile, stat } = await import('@tauri-apps/plugin-fs')
   const name = basename(path)
   const type = fileType(name)
   // Check before IPC copies a potentially huge archive into the WebView.
-  const limit = /\.(ase|aco)$/i.test(name) ? 4 : isDesign(name) || Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
+  const limit = /\.(ttf|otf|woff2?|gpx|kml|geojson|rtf|rtfd|dwg|dxf)$/i.test(name) ? 24
+    : /\.(tar|t?gz|t?xz|bz2|tbz2|cbz|cbr|djvu|djv|step|stp|db|sqlite3?|ico|icns|tga|jxl|exr)$/i.test(name) ? 128
+    : /\.(ase|aco)$/i.test(name) ? 4 : isDesign(name) || Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
     : /\.(doc|xls|ppt|pages|numbers|key|7z|rar|zip)$/i.test(name) ? 64 : 0
   if (limit && (await stat(path)).size > limit*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
   // Media and logs stay on disk until the player or log reader requests a range.
-  const stream = /^(video|audio)\//.test(type) || /\.log$/i.test(name)
+  const stream = type === 'application/octet-stream' || /^(video|audio)\//.test(type) || /\.log$/i.test(name)
   const parts: BlobPart[] = []
-  if (!stream && type.startsWith('text/')) {
+  if (/\.rtfd$/i.test(name) && (await stat(path)).isDirectory) {
+    const { invoke } = await import('@tauri-apps/api/core')
+    parts.push(await invoke<ArrayBuffer>('read_rtfd',{path}))
+  } else if (!stream && type.startsWith('text/')) {
     const { invoke } = await import('@tauri-apps/api/core')
     parts.push(await invoke<ArrayBuffer>('read_text_preview', { path }))
   } else if (type && !stream) parts.push(await readFile(path))
@@ -60,18 +66,22 @@ async function readPath(path: string) {
 }
 
 export async function openLog(file: File) {
+  return logReader(await openBytes(file))
+}
+
+export async function openBytes(file: File): Promise<LogSource> {
   const path = pathOf(file)
-  if (!path) return logReader({
+  if (!path) return {
     size:file.size, read:async (start,end)=>new Uint8Array(await file.slice(start,end).arrayBuffer()),
-  })
+  }
   const { stat } = await import('@tauri-apps/plugin-fs')
   const { invoke } = await import('@tauri-apps/api/core')
-  return logReader({
+  return {
     size:(await stat(path)).size,
     read:async (offset,end)=>new Uint8Array(await invoke<ArrayBuffer>('read_text_preview', {
       path, offset, length:end-offset,
     })),
-  })
+  }
 }
 
 function readFiles(paths: string[]) {
@@ -281,4 +291,20 @@ export async function systemPrint(bytes: Uint8Array, title: string) {
     setTimeout(()=>{frame.remove();URL.revokeObjectURL(url)},60_000)
   }
   document.body.append(frame)
+}
+
+/** Materialize only bounded inputs required by a local decoder. */
+export async function decoderFile(file:File, maxMiB:number, signal:AbortSignal) {
+  const source=await openBytes(file)
+  if(source.size>maxMiB*1024*1024)throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
+  if(!pathOf(file))return file
+  const parts:BlobPart[]=[]
+  for(let offset=0;offset<source.size;offset+=2*1024*1024){
+    signal.throwIfAborted()
+    const end=Math.min(source.size,offset+2*1024*1024)
+    const bytes=await source.read(offset,end)
+    if(bytes.length!==end-offset)throw Error()
+    parts.push(bytes as BlobPart)
+  }
+  return new File(parts,file.name,{type:file.type})
 }

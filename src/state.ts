@@ -178,7 +178,9 @@ export function reducer(state: State, action: Action): State {
       const { source, pageId } = action
       const old = pages.find(p => p.id === pageId)
       if (!old || state.sources[old.sourceId].kind !== 'image' || source.kind !== 'image') return state
-      const page: Page = {id:pageId, sourceId:source.id, index:0, rotation:0, bookmarks:old.bookmarks}
+      const page: Page = source.drawing && state.sources[old.sourceId].drawing ?
+        {...old,sourceId:source.id,correctedText:undefined} :
+        {id:pageId, sourceId:source.id, index:0, rotation:0, bookmarks:old.bookmarks}
       const next = pages.map(p => p === old ? page : p)
       const copyOnly = state.sources[old.sourceId].copyOnly || hasRedactions([old]) ||
         old.annotations?.some(a => a.type === 'highlight' && a.note)

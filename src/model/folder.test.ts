@@ -10,8 +10,8 @@ describe('folder preview', () => {
     const folder = makeFolder('Fotos', entries, 'a10.avif')!
     expect(folder.current).toBe(entries[0])
     expect(visibleFiles(folder).map((f) => f.name)).toEqual(['a2.PNG', 'a10.avif'])
-    expect(visibleFiles({ ...folder, imagesOnly: false }).map((f) => f.name)).toEqual(['a1.pdf', 'a2.PNG', 'a10.avif', 'b.txt'])
-    expect(makeFolder('', entries, 'x.exe')).toBeUndefined()
+    expect(visibleFiles({ ...folder, imagesOnly: false }).map((f) => f.name)).toEqual(['a1.pdf', 'a2.PNG', 'a10.avif', 'b.txt', 'x.exe'])
+    expect(makeFolder('', entries, 'x.exe')?.current.name).toBe('x.exe')
   })
 
   it('excludes nested files from web directories', () => {

@@ -4,10 +4,12 @@ mod default_apps;
 mod eidas;
 #[cfg(target_os = "macos")]
 mod finder_preview;
+mod formats;
 #[cfg(target_os = "macos")]
 mod magnify;
 #[cfg(target_os = "macos")]
 mod menu;
+mod package_check;
 mod payto;
 #[cfg(target_os = "macos")]
 mod picker;
@@ -101,25 +103,25 @@ fn extensions() -> impl Iterator<Item = &'static str> {
 }
 
 /// Enumerate siblings, never their contents. Ignore directories, links and hidden files.
-fn folder_files(dir: &Path) -> std::io::Result<Vec<String>> {
+fn folder_files(dir: &Path, explicit: bool) -> std::io::Result<Vec<String>> {
     let mut files = Vec::new();
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
-        let Some(ext) = path
+        let ext = path
             .extension()
             .and_then(|ext| ext.to_str())
             .or_else(|| (path.file_name()?.to_str()? == ".env").then_some("env"))
-        else {
-            continue;
-        };
+            .unwrap_or_default();
         let env = entry
             .file_name()
             .to_string_lossy()
             .eq_ignore_ascii_case(".env");
-        if !extensions().any(|e| ext.eq_ignore_ascii_case(e))
+        if (!explicit
+            && !extensions().any(|e| ext.eq_ignore_ascii_case(e))
+            && !matches!(ext.to_ascii_lowercase().as_str(), "dmg" | "exe" | "apk"))
             || (!env && entry.file_name().to_string_lossy().starts_with('.'))
-            || !entry.file_type()?.is_file()
+            || !(entry.file_type()?.is_file() || formats::rtfd(&path))
         {
             continue;
         }
@@ -137,14 +139,15 @@ async fn list_folder(app: AppHandle, path: PathBuf) -> Result<Vec<String>, Strin
         if !scope.is_allowed(&path) {
             return Err(ui("Ordner nicht freigegeben", "Folder access not granted").to_owned());
         }
-        let dir = if path.is_file() {
+        let selected = path.is_file() || formats::rtfd(&path);
+        let dir = if selected {
             path.parent().unwrap_or(&path)
         } else {
             &path
         };
-        let files = folder_files(dir).map_err(|e| e.to_string())?;
+        let files = folder_files(dir, !selected).map_err(|e| e.to_string())?;
         // A selected file grants browsing supported siblings, never subtrees.
-        if path.is_file() {
+        if selected {
             for file in &files {
                 scope.allow_file(file).map_err(|e| e.to_string())?;
             }
@@ -176,17 +179,12 @@ async fn read_text_preview(
         let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
         let count = match (offset, length) {
             (None, None) => limit * 1024 * 1024 + 1,
-            (Some(start), Some(count))
-                if count <= 2 * 1024 * 1024
-                    && path
-                        .extension()
-                        .is_some_and(|ext| ext.eq_ignore_ascii_case("log")) =>
-            {
+            (Some(start), Some(count)) if count <= 2 * 1024 * 1024 && path.is_file() => {
                 file.seek(SeekFrom::Start(start))
                     .map_err(|e| e.to_string())?;
                 count
             }
-            _ => return Err("Invalid log range".into()),
+            _ => return Err("Invalid file range".into()),
         };
         file.take(count)
             .read_to_end(&mut bytes)
@@ -200,6 +198,9 @@ async fn read_text_preview(
 /// Let the WebView seek in the selected media file using byte ranges.
 #[tauri::command]
 fn allow_media(app: AppHandle, path: PathBuf) -> Result<u64, String> {
+    if !app.fs_scope().is_allowed(&path) {
+        return Err("File outside scope".into());
+    }
     let path = path.canonicalize().map_err(|e| e.to_string())?;
     let ext = path
         .extension()
@@ -208,7 +209,23 @@ fn allow_media(app: AppHandle, path: PathBuf) -> Result<u64, String> {
     if !path.is_file()
         || !matches!(
             ext.to_ascii_lowercase().as_str(),
-            "mp4" | "m4v" | "mov" | "mkv" | "webm" | "mp3" | "wav" | "m4a" | "ogg" | "oga" | "flac"
+            "mp4"
+                | "m4v"
+                | "mov"
+                | "mkv"
+                | "webm"
+                | "mp3"
+                | "wav"
+                | "m4a"
+                | "ogg"
+                | "oga"
+                | "flac"
+                | "avi"
+                | "wmv"
+                | "opus"
+                | "aac"
+                | "aiff"
+                | "aif"
         )
     {
         return Err("Unsupported media file".into());
@@ -343,7 +360,7 @@ fn file_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<String> 
             } else {
                 cwd.join(path)
             };
-            path.is_file().then(|| path.to_string_lossy().into_owned())
+            (path.is_file() || formats::rtfd(&path)).then(|| path.to_string_lossy().into_owned())
         })
         .collect()
 }
@@ -487,6 +504,12 @@ pub fn run() {
             cups::printer_options,
             #[cfg(any(target_os = "macos", target_os = "linux"))]
             cups::print_direct,
+            formats::read_rtfd,
+            formats::rtfd_attachments,
+            formats::read_rtfd_attachment,
+            package_check::verify_package,
+            formats::media_fallback,
+            formats::package_contents,
             allow_media,
             read_media_range,
             thumbnail_bytes,
@@ -592,7 +615,7 @@ mod tests {
             .canonicalize()
             .unwrap();
         super::allow_selection(&scope, &samples, true).unwrap();
-        let paths = folder_files(&samples).unwrap();
+        let paths = folder_files(&samples, true).unwrap();
         for n in 1..=9 {
             let prefix = format!("{n:02} ");
             let file = paths
@@ -629,7 +652,10 @@ mod tests {
         }
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.join("Photo.AVIF"), dir.join("link.avif")).unwrap();
-        let mut files = folder_files(&dir).unwrap();
+        let explicit = folder_files(&dir, true).unwrap();
+        assert_eq!(explicit.len(), 5);
+        assert!(explicit.iter().any(|file| file.ends_with("skip.xyz")));
+        let mut files = folder_files(&dir, false).unwrap();
         files.sort();
         assert_eq!(
             files,

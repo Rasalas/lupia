@@ -6,6 +6,7 @@ import TablePreview from './TablePreview'
 
 export default function OfficePreview({file,remember}:{file:File;remember:boolean}) {
   const uiLanguage = useLanguage()
+  const [query,setQuery]=useState('')
   const [data,setData]=useState<DocumentView>()
   const [index,setIndex]=useState(0)
   const [error,setError]=useState('')
@@ -26,7 +27,10 @@ export default function OfficePreview({file,remember}:{file:File;remember:boolea
   if (data.kind==='cover') return <Cover jpeg={data.jpeg}/>
   if (data.kind==='archive') return <div className="reading-area"><section className="text-preview" tabIndex={0}><article>
     <h1>{file.name}</h1><p>{data.entries.length === 1 ? tr("1 Datei") : tr("{0} Dateien", data.entries.length)}</p>
-    {data.entries.map(({name,size},i)=><p key={i} className="zip-entry"><bdi>{name}</bdi><small>{size.toLocaleString(language(), {style:'unit',unit:'byte',notation:'compact'})}</small></p>)}
+    {data.entries.length>1&&<input type="search" className="archive-filter" value={query} onChange={e=>setQuery(e.target.value)}
+      placeholder={tr("Dateien filtern")} aria-label={tr("Dateien filtern")}/>}
+    {data.entries.filter(e=>e.name.toLowerCase().includes(query.toLowerCase())).map(({name,size},i)=><p key={i} className="zip-entry"><bdi>{name}</bdi><small>{size.toLocaleString(language(), {style:'unit',unit:'byte',notation:'compact'})}</small></p>)}
+    {data.excerpt&&<pre>{data.excerpt}</pre>}
   </article></section></div>
   if (data.kind==='document') return <TextReader text={data.text} markdown={false} clipped={false} remember={remember}/>
   return <div className="book-preview">

@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 
-fn tool(name: &str) -> Command {
+pub(crate) fn tool(name: &str) -> Command {
     #[cfg(target_os = "macos")]
     for dir in ["/opt/homebrew/bin", "/usr/local/bin"] {
         let path = Path::new(dir).join(name);

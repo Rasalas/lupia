@@ -2473,3 +2473,59 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .preview-settings [role=switch]:checked::before { transform:translateX(14px); }
 .preview-settings [role=switch]:disabled { opacity:.5; cursor:default; }
 .preview-settings [role=alert] { color:var(--danger); }
+
+/* Document and file inspectors */
+.rich-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.archive-filter { width: 100%; margin-bottom: 12px; }
+.font-bar, .binary-heading, .binary-actions, .map-preview nav {
+  display: flex; align-items: center; gap: 10px; font-size: 13px;
+}
+.font-bar, .binary-actions { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.font-bar strong { margin-right: auto; }
+.font-bar input { min-width: 0; max-width: 100%; }
+.font-preview textarea {
+  display: block; width: 100%; margin: 24px 0; padding: 14px; field-sizing: content;
+  min-height: 3.8em; max-height: 75vh; resize: vertical; line-height: 1.3;
+  color: inherit; background: var(--control); border: 1px solid var(--hairline);
+}
+.font-preview p { margin: .35em 0; font-size: clamp(20px, 3.4vw, 36px); }
+.binary-heading svg { flex: none; color: var(--accent-strong); }
+.binary-heading h1 { margin: 0; font-size: 21px; }
+.binary-info dl { display: grid; grid-template-columns: minmax(0, max-content) 1fr; gap: 8px 22px; font-size: 14px; margin: 24px 0; }
+.binary-info dt { color: var(--text-2); }
+.binary-info dd { margin: 0; }
+.binary-info details, .binary-actions { border-top: 1px solid var(--hairline); padding: 12px 0; }
+.binary-info summary { cursor: pointer; font-weight: 500; }
+.binary-info details > div { font-size: 14px; }
+.binary-info details img { max-width: 100%; margin-top: 12px; }
+.binary-info .button { margin: 0; }
+.binary-info pre { overflow: auto; white-space: pre; font-size: 13px; }
+.paged-book .table-tools { justify-content: center; }
+.paged-book .table-tools span { margin-right: 0; }
+.paged-book input[type=range] { max-width: 26%; }
+.page-art { flex: 1; min-height: 0; overflow: auto; }
+.page-art :is(canvas,img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+.map-preview { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--field); }
+.map-preview > div { flex: 1; min-height: 0; position: relative; }
+.map-preview canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.map-preview canvas:active { cursor: grabbing; }
+.map-preview nav {
+  position: absolute; bottom: 14px; right: 14px; background: var(--surface); gap: 4px;
+  padding: 4px; border: 1px solid var(--hairline); border-radius: 8px; box-shadow: 0 2px 6px #0001;
+}
+.map-preview nav strong { padding: 0 8px; }
+.map-preview footer { padding: 10px 16px; border-top: 1px solid var(--hairline); font-size: 13px; font-variant-numeric: tabular-nums; }
+.map-preview footer strong { float: right; }
+.map-preview footer svg { display: block; width: 100%; height: clamp(52px, 13vh, 130px); margin-top: 12px; cursor: crosshair; }
+
+.package-check { display: grid; justify-items: start; gap: .5rem; }
+.package-check small { display: block; color: var(--text-2); line-height: 1.45; }
+.rich-document { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.rich-document .mail-files { padding: 0 16px 10px; max-height: 25%; overflow: auto; border-bottom: 1px solid var(--hairline); }
+.rich-text img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; margin-block: .6em; }
+.button.drawing-layers { position:absolute; bottom:12px; right:12px; z-index:3; background:var(--chrome-solid); box-shadow:var(--menu-shadow); font-size:12px; max-width:80%; }
+.drawing-layers span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drawing-dialog section { display:grid; overflow:auto; max-height:50vh; }
+.drawing-dialog label { display:flex; align-items:center; gap:9px; padding:7px; overflow-wrap:anywhere; }
+.drawing-dialog label:hover { background:var(--control-hover); }
+@media print { .drawing-layers { display:none } }

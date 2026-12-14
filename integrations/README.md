@@ -2,7 +2,7 @@
 
 Open **Settings → Quick preview** in the desktop app. Turn on Space for the current session or select **Start at login** to run the helper automatically. The switches take effect immediately. Stopping the helper leaves your next login preference intact. Turn both off to disable the integration completely. File associations stay unchanged.
 
-Select one supported local file and press Space. Press Space or Esc to close the preview. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
+Select one local file and press Space. Unknown formats open in the file inspector. Press Space or Esc to close the preview. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
 
 Logs open at the end. Use **Older lines** and **Newer lines** to page through up to 500 lines or 128 KiB at a time. Scroll horizontally or turn on **Wrap lines**. Printing reads the full log up to 2 MiB.
 
@@ -12,7 +12,7 @@ Press Space on a folder to see up to six names and a count of the items directly
 
 Pinch over the visible preview to zoom while Finder keeps keyboard focus. While this preview is open, it also listens for magnification gestures routed to Finder. It uses them only when Finder is active and the pointer is over the frontmost preview window.
 
-Allow **Lupia im Finder** under **System Settings → Privacy & Security → Accessibility**. This grants broad access. The helper attaches a keyboard event tap only to Finder while Finder is active. It checks the selection on plain Space and leaves Quick Look in charge when it cannot identify a single supported file. You can revoke the permission in System Settings. Start at login requires macOS 13 or later.
+Allow **Lupia im Finder** under **System Settings → Privacy & Security → Accessibility**. This grants broad access. The helper attaches a keyboard event tap only to Finder while Finder is active. It checks the selection on plain Space and leaves Quick Look in charge when it cannot identify a single eligible selection. You can revoke the permission in System Settings. Start at login requires macOS 13 or later.
 
 The preview opens on the display containing the selection. If Finder omits its bounds, Lupia uses the focused Finder window, then the pointer. Move the pointer near the top edge to reveal the filename, close and full-screen controls. Choose **Open in Lupia** to edit the file or switch to source view. On narrow windows this button shows an arrow leaving a square. Drag the filename to move the preview.
 
@@ -22,7 +22,7 @@ The eye menu lets you pause the integration, return to Quick Look or quit the he
 
 The signed Mac package includes the helper under `Contents/Library/LoginItems`. Run `python3 integrations/macos/benchmark.py /Applications/Lupia.app 2 --follow` to test the installed viewer with sample files. The benchmark excludes Finder selection time. The eye menu includes selection lookup, window display and the first rendered PDF or image frame.
 
-For development, `bash integrations/macos/build.sh "$HOME/Applications"` builds a separate session-only helper. It uses the file types of Lupia installed in Applications. Quit it before enabling the integrated helper.
+For development, `bash integrations/macos/build.sh "$HOME/Applications"` builds a separate session-only helper. It sends selections to the copy of Lupia installed in Applications. Quit it before enabling the integrated helper.
 
 ## File Explorer on Windows
 

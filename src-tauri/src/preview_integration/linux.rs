@@ -226,11 +226,9 @@ impl Preview {
             .filter(|(_, host)| matches!(host.as_deref(), None | Some("localhost")))
             .map(|(path, _)| path)
             .filter(|p| {
+                // Regular files without a registered decoder use the byte inspector.
                 p.is_absolute()
-                    && p.is_file()
-                    && p.extension()
-                        .and_then(|x| x.to_str())
-                        .is_some_and(|x| crate::extensions().any(|e| x.eq_ignore_ascii_case(e)))
+                    && (p.symlink_metadata().is_ok_and(|m| m.is_file()) || crate::formats::rtfd(p))
             })
         else {
             self.close();

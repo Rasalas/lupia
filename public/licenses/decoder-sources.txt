@@ -1,0 +1,18 @@
+Lupia uses two optional, locally bundled WebAssembly programs. The workers
+load them only when needed. The npm packages are used without modification.
+
+FFmpeg via @ffmpeg/core 0.12.10 (GPL-2.0-or-later)
+License: ffmpeg/COPYING.txt
+Build scripts and dependency versions:
+https://github.com/ffmpegwasm/ffmpeg.wasm/tree/71aa99d37c02a7b4c435275ca9ef50e612f6efa1
+See the Dockerfile and Makefile for the single-threaded FFmpeg build.
+
+7-Zip via 7z-wasm 1.2.0 (GNU LGPL with unRAR restriction)
+License: 7z-wasm/License.txt and 7z-wasm/unRarLicense.txt
+Build scripts and patches:
+https://github.com/use-strict/7z-wasm/tree/521d2cf93f5964f4e77b01049e19f1b29305c454
+Run ./build with Docker as described in the project's README.
+
+To substitute a modified build, run npm ci in the Lupia source tree.
+Replace the matching JavaScript and WASM files in node_modules/@ffmpeg/core/dist/esm/
+or node_modules/7z-wasm/ and run npm run build or npm run build:desktop.

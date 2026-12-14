@@ -10,13 +10,6 @@ private let lupiaURL = embedded ? parentApp : URL(fileURLWithPath: "/Application
 private let german = Locale.preferredLanguages.first?.hasPrefix("de") == true
 private func tr(_ de: String, _ en: String) -> String { german ? de : en }
 
-private let extensions: Set<String> = {
-  guard let bundle = Bundle(url: lupiaURL), bundle.bundleIdentifier == "de.tbuck.pdfpreview",
-    let types = bundle.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]]
-  else { return [] }
-  return Set(types.flatMap { $0["CFBundleTypeExtensions"] as? [String] ?? [] })
-}()
-
 private func supports(_ url: URL) -> Bool {
   guard url.isFileURL,
     let values = try? url.resourceValues(forKeys: [
@@ -24,9 +17,9 @@ private func supports(_ url: URL) -> Bool {
     ]), values.isAliasFile != true, values.isSymbolicLink != true
   else { return false }
   if values.isDirectory == true {
-    return values.isPackage != true && values.isHidden != true && !url.lastPathComponent.hasPrefix(".")
+    return (values.isPackage != true || url.pathExtension.lowercased() == "rtfd") && values.isHidden != true && !url.lastPathComponent.hasPrefix(".")
   }
-  return values.isRegularFile == true && extensions.contains(url.pathExtension.lowercased())
+  return values.isRegularFile == true && values.isHidden != true
 }
 
 private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {

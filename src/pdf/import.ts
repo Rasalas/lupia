@@ -1,5 +1,5 @@
 import { tr } from '../locale'
-import { designTypes, fileType, isDesign, rawTypes } from '../model/folder'
+import { designTypes, extraImages, fileType, isDesign, rawTypes } from '../model/folder'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
 import { PasswordError, UnsupportedEncryptionError, decryptPdf } from './decrypt'
@@ -22,7 +22,7 @@ export interface ImportOptions {
   notify?: (text: string) => void
 }
 
-export const ACCEPT = 'application/pdf,.pdf,image/*,.avif,.webp,.heic,.heif,.tif,.tiff,.svg,.jfif,.jpe,' + Object.keys({...rawTypes, ...designTypes}).map(ext=>'.'+ext).join(',')
+export const ACCEPT = 'application/pdf,.pdf,image/*,.avif,.webp,.heic,.heif,.tif,.tiff,.svg,.jfif,.jpe,' + Object.keys({...rawTypes, ...designTypes, ...extraImages}).map(ext=>'.'+ext).join(',')
 
 /** Most files make one source, a TIFF one per page, and a skipped password-protected PDF none. */
 export async function importFile(file: File, options: ImportOptions = {}): Promise<Source[]> {
@@ -37,6 +37,7 @@ export async function importFile(file: File, options: ImportOptions = {}): Promi
     }
   }
   const byName = fileType(file.name)
+  if (Object.hasOwn(extraImages,file.name.split('.').at(-1)!.toLowerCase())) return importImage(file, byName)
   if (isDesign(file.name)) {
     if (file.size > 160*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
     if (/\.ait?$/i.test(file.name) && await file.slice(0,5).text() === '%PDF-') {

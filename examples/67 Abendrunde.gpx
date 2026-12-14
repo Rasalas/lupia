@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Lupia" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Abendrunde · Fiktive Beispieldaten</name></metadata>
+  <trk><name>Abendrunde</name><trkseg>
+    <trkpt lat="47.851" lon="13.351"><ele>484</ele></trkpt>
+    <trkpt lat="47.853" lon="13.357"><ele>491</ele></trkpt>
+    <trkpt lat="47.857" lon="13.363"><ele>519</ele></trkpt>
+    <trkpt lat="47.858" lon="13.367"><ele>534</ele></trkpt>
+    <trkpt lat="47.856" lon="13.370"><ele>531</ele></trkpt>
+    <trkpt lat="47.853" lon="13.372"><ele>509</ele></trkpt>
+    <trkpt lat="47.850" lon="13.369"><ele>492</ele></trkpt>
+    <trkpt lat="47.849" lon="13.365"><ele>485</ele></trkpt>
+    <trkpt lat="47.847" lon="13.361"><ele>484</ele></trkpt>
+    <trkpt lat="47.848" lon="13.357"><ele>488</ele></trkpt>
+  </trkseg></trk>
+</gpx>

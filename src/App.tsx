@@ -1,3 +1,4 @@
+import {DrawingLayers} from './components/DrawingLayers'
 import { tr, translateLabel, useLanguage } from './locale'
 import { ArrowLeft, ChevronDown, ExternalLink, Maximize2, Play, Save, X } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
@@ -56,7 +57,7 @@ import { hasEdits, loadSessions, saveSessions, snapshot, type Session } from './
 import { FileSidebar } from './components/FileSidebar'
 import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
-import { fileType, makeFolder, previewType, previewTypes, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
+import { extraImages, fileType, makeFolder, previewType, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
 import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
@@ -414,14 +415,16 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       let doc = drafts.current.get(next.current)
       let media: File | undefined
       let failure = ''
+      let drawing: File | undefined
       if (!doc) {
         try {
           const entry = reloading && next.current.path ? entryForPath(next.current.path) : next.current
           const file = loaded ?? await entry.load()
-          if (previewType(file.name) && !/\.(pptx|odp|ppt|key)$/i.test(file.name)) {
+          if ((!fileType(file.name) || previewType(file.name)) && !/\.(pptx|odp|ppt|key)$/i.test(file.name)) {
             media = file
             doc = initialState
           } else {
+            if (Object.hasOwn(extraImages, file.name.split('.').at(-1)!.toLowerCase())) drawing = file
             const sources = await readDocument(file)
             if (disposed.current) {
               for (const source of sources) releaseSource(source.id)
@@ -437,11 +440,17 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             }
           }
         } catch (e) {
-          if (reloading || next.entries.length < 2) throw e
-          // Keep the folder controls available even if a sibling is corrupt or has disappeared.
-          failure = e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht geöffnet werden.", next.current.name)
-          media = new File([], next.current.name)
-          doc = initialState
+          if (drawing && !reloading) {
+            // Unsupported drawing versions still have useful metadata and sometimes a thumbnail.
+            media = drawing
+            doc = initialState
+          } else {
+            if (reloading || next.entries.length < 2) throw e
+            // Keep the folder controls available even if a sibling is corrupt or has disappeared.
+            failure = e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht geöffnet werden.", next.current.name)
+            media = new File([], next.current.name)
+            doc = initialState
+          }
         }
       }
       if (reloading && changed(latest.current)) {
@@ -541,7 +550,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const queued = useRef(0)
   const importFiles = (files: File[], at: number, external = false) => {
     if (files.length === 0 || (quick && !external)) return
-    if (files.some((f) => previewType(f.name)) || (files.length === 1 && (external || (!pagesRef.current.length && !queued.current)) && fileType(files[0].name))) {
+    if (files.some((f) => previewType(f.name) || !fileType(f.name)) || (files.length === 1 && (external || (!pagesRef.current.length && !queued.current)) && fileType(files[0].name))) {
       void openSelection(files)
       return
     }
@@ -602,7 +611,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       return
     }
     insertAt.current = null
-    fileInput.current!.accept = [ACCEPT, ...Object.keys(previewTypes).map(ext => '.'+ext)].join(',')
+    fileInput.current!.accept = ''
     fileInput.current!.click()
   }
 
@@ -1116,7 +1125,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       const label = sheets ? tr("Tabellenblatt als PDF sichern …")
         : /\.(docx|odt|doc|pages)$/i.test(preview.name) ? tr("Text als PDF sichern …")
         : type === 'application/epub+zip' ? tr("Kapitel als PDF sichern …")
-        : /\.(zip|7z|rar)$/i.test(preview.name) ? tr("Dateiliste als PDF sichern …")
+        : /\.(zip|7z|rar|tar|t?gz|t?xz|bz2|tbz2)$/i.test(preview.name) ? tr("Dateiliste als PDF sichern …")
+        : /\.(cbz|cbr|djvu?)$/i.test(preview.name) ? tr("Aktuelle Seite als PDF sichern …")
         : type.startsWith('video/') ? tr("Aktuelles Bild als PDF sichern …")
         : type.startsWith('model/') ? tr("Ansicht als PDF sichern …")
         : tr("Als PDF sichern …")
@@ -1761,7 +1771,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             closeDocument(true)
           }} />}
         {!focus && !searchOpen && folder?.parentMail && <>
-          <button className="tool" aria-label={tr("Zurück zur E-Mail")} title={tr("Zurück zu ")+folder.parentMail.file.name}
+          <button className="tool" aria-label={/\.rtfd$/i.test(folder.parentMail.file.name)?tr("Zurück zu ")+folder.parentMail.file.name:tr("Zurück zur E-Mail")} title={tr("Zurück zu ")+folder.parentMail.file.name}
             disabled={!!task || !!cropping} onClick={()=>closeDocument()}><ArrowLeft size={18}/></button>
           {!previewOnly && <ToolButton icon="print" label={tr("Anhang drucken …")} onClick={print} />}
         </>}
@@ -1985,6 +1995,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
                 <div className="sidebar-resize" onPointerDown={startResize} role="separator" aria-orientation="vertical" aria-label={tr("Seitenleistenbreite")} />
               </aside>
             ) : null}
+            {source?.drawing && !quick && !focus && <DrawingLayers key={currentPage.id+source.id} drawing={source.drawing}
+              name={source.name} apply={next=>dispatch({type:'adjustImage',pageId:currentPage.id,source:next})}/>}
             {source?.designPreview && <span className="design-preview-label">
               {source.designPreview === 'pdf' ? tr("Eingebettetes PDF") :
                 source.designPreview === 'merged' ? tr("Gesamtbild ohne Ebenen") : tr("Eingebettete Vorschau")}
@@ -2058,7 +2070,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       <input
         ref={fileInput}
         type="file"
-        accept={empty ? [ACCEPT, ...Object.keys(previewTypes).map((ext) => '.' + ext)].join(',') : ACCEPT}
+        accept={empty ? undefined : ACCEPT}
         multiple
         hidden
         onChange={(e) => {

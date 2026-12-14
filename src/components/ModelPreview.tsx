@@ -6,7 +6,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { SVGRenderer } from 'three/addons/renderers/SVGRenderer.js'
 
-async function load(file: File) {
+async function load(file: File, signal: AbortSignal) {
   const format = file.name.split('.').at(-1)!.toLowerCase()
   const manager = new THREE.LoadingManager()
   manager.setURLModifier(url => {
@@ -14,6 +14,21 @@ async function load(file: File) {
     return url
   })
   const bytes = await file.arrayBuffer()
+  if (format==='step'||format==='stp') {
+    const {decode}=await import('../model/decoder')
+    const meshes=await decode<import('occt-import-js').StepMesh[]>(new Worker(new URL('../model/step.worker.ts',import.meta.url),{type:'module'}),bytes,signal)
+    const model=new THREE.Group()
+    for (const mesh of meshes) {
+      const geometry=new THREE.BufferGeometry()
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(mesh.attributes.position.array,3))
+      geometry.setIndex(mesh.index.array)
+      if (mesh.attributes.normal) geometry.setAttribute('normal',new THREE.Float32BufferAttribute(mesh.attributes.normal.array,3))
+      else geometry.computeVertexNormals()
+      const color=mesh.color ? new THREE.Color(...mesh.color) : new THREE.Color(0x82acd9)
+      model.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.65,side:THREE.DoubleSide})))
+    }
+    return model
+  }
   if (format === 'glb') {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js')
     return (await new GLTFLoader(manager).parseAsync(bytes, '')).scene
@@ -182,7 +197,8 @@ export default function ModelPreview({ file }: { file: File }) {
     if (file.size > 96 * 1024 * 1024) return setError(tr("Das Modell ist größer als 96 MiB."))
     let active = true
     let close: (() => void) | undefined
-    void load(file).then(model => {
+    const controller = new AbortController()
+    void load(file, controller.signal).then(model => {
       if (!active) return release(model)
       close = () => release(model)
       if (/\.(3mf|stl)$/i.test(file.name)) model.rotateX(-Math.PI / 2)
@@ -192,7 +208,7 @@ export default function ModelPreview({ file }: { file: File }) {
     }).catch(e => {
       if (active) setError(/^(Dieses Modell|Die entpackten|Das Modell)/.test(e.message) ? e.message : tr("Das Modell konnte nicht dargestellt werden."))
     })
-    return () => { active = false; close?.() }
+    return () => { active = false; controller.abort(); close?.() }
   }, [file])
   return <section className="model-preview" aria-label={tr("3D-Modell")}>
     <div ref={host} className="model-stage" />

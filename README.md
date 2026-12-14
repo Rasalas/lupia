@@ -30,9 +30,11 @@ The [examples](examples) follow a fictional trip to a lake. [Start here](example
 - **Photos and images** — Straighten a horizon, crop a photo, copy a region or print a label at its original size. Inspect QR codes and barcodes before opening a link.
 - **Design files** — View the saved composite in PSD, PSB and PSDT files, or read the embedded PDF in compatible Illustrator AI and AIT files. Lupia labels embedded previews from Affinity (AF, AFFINITY, AFPHOTO, AFDESIGN, AFPUB), CorelDRAW (CDR, CDT), InDesign (INDD, INDT, IDML), EPS, XD, Krita and OpenRaster. Previews depend on what the author saved and can be smaller or omit pages. Edits export as copies. Design files are limited to 160 MiB.
 - **Color palettes** — Browse Adobe ASE and ACO swatches and copy screen colors as hex values. Print colors are approximated without a press profile.
-- **Books, documents and slides** — Read EPUB, Markdown, DOCX and ODT. Present PDF, PPTX and ODP files. Office previews simplify the original layout.
-- **Data and code** — Browse spreadsheets, inspect SQL relationships and switch between rendered content and source code for Markdown or HTML.
-- **Media and 3D models** — Bookmark a recording, step through a video frame by frame or rotate a 3MF model.
+- **Books, documents and slides** — Read EPUB, Markdown, DOCX, ODT, RTF, RTFD with attachments, DjVu and CBZ/CBR comics. Present PDF, PPTX and ODP files. Office previews simplify the original layout.
+- **Data and code** — Browse spreadsheets, inspect SQL and SQLite relationships and switch between rendered content and source code for Markdown or HTML.
+- **Media and 3D models** — Bookmark a recording, step through a video frame by frame or rotate a 3MF or STEP model.
+- **Maps and drawings** — Follow GPX, KML and GeoJSON routes offline, inspect an elevation profile or explore layers and layouts in DWG and DXF drawings.
+- **File inspection** — Try out fonts, browse archive listings, check package signatures on desktop and inspect file headers, embedded images or raw bytes for unfamiliar files.
 
 [User guide and shortcuts](docs/guide.md) · [Screenshots](docs/screenshots.md) · [File manager integrations](integrations/README.md)
 

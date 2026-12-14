@@ -86,10 +86,19 @@ Each push to main publishes to [GitHub Pages](https://rasalas.github.io/lupia/).
 
 Set `VITE_HOST_NAME`, `VITE_PRIVACY_URL` and `VITE_IMPRINT_URL` for the host. `VITE_FUNDING` controls support links.
 
+Run `node scripts/test-extended-formats.mjs` after a production build to exercise the additional document, font, CAD, map, database, comic and binary previews in Chromium and WebKit. To test the optional local playback conversion, run `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib formats::tests::preview_media_containers -- --ignored` with FFmpeg on the path.
+
 ## Third-party software
+
+STEP decoding runs in a worker using occt-import-js. The build emits its WebAssembly module separately as `assets/occt-import-js-*.wasm`. To use a modified build, replace the module and its matching loader in `node_modules/occt-import-js/dist/` before rebuilding. See `licenses/occt-import-js/` for the OCCT and wrapper licenses. Additional notices for the document, font, drawing, database and archive decoders are in `licenses/`. The offline map uses Natural Earth data from world-atlas and topojson-client. XZ decoding uses xz-decompress by Tim Perry (MIT).
 
 Lupia uses [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT), [PDFium](https://pdfium.googlesource.com/pdfium/) via [@embedpdf/pdfium](https://github.com/embedpdf/embed-pdf-viewer) (BSD and MIT), [ag-psd](https://github.com/Agamnentzar/ag-psd) (MIT), [UTIF.js](https://github.com/photopea/UTIF.js) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT) and [qpdf](https://qpdf.sourceforge.io/) (Apache 2.0) via [qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC). PDF output uses [DejaVu Sans](../public/DejaVu-LICENSE.txt) for additional characters.
 
 For browsers without native HEIC support, [libheif](https://github.com/strukturag/libheif) with libde265 (LGPL-3.0, packaged by [libheif-js](https://github.com/catdad-experiments/libheif-js)) loads on demand. The unmodified, replaceable file and license are in the app’s `heif/` directory.
 
 OCR uses [Tesseract.js](https://github.com/naptha/tesseract.js), [Tesseract](https://github.com/tesseract-ocr/tesseract) via tesseract.js-core and [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (Apache 2.0). The core includes Leptonica (BSD), libpng, libjpeg, libtiff, giflib and zlib under permissive licenses. Unmodified engine files, language data and licenses are in `ocr/`.
+
+The media and package workers use the single-threaded FFmpeg core and 7z-wasm.
+See [decoder sources and rebuild instructions](../public/licenses/decoder-sources.txt) for pinned revisions. Include matching source distributions and notices when redistributing the decoders.
+
+After a production build, run `node scripts/test-decoder-fallbacks.mjs` to test the bundled workers in Chromium and WebKit. It uses FFmpeg to generate short input files. Passing sample paths instead skips fixture generation. For native package checks, set `LUPIA_FIXTURES` to a directory containing signed and modified copies named `signed.<ext>` and `modified.<ext>`. Set `LUPIA_EXTENSIONS` to the comma-separated extensions supported by the installed checkers, then run `cargo test --locked --manifest-path src-tauri/Cargo.toml --lib check_signed_and_modified -- --ignored`.

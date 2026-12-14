@@ -1,6 +1,6 @@
 import { tr } from '../locale'
 import { useEffect, useRef, useState, type ReactNode, type PointerEvent } from 'react'
-import { BookOpen, Box, Mail, FileText, Film, Image, Music2, Table2 } from 'lucide-react'
+import { BookOpen, Box, Mail, FileText, Film, Image, Music2, Table2, MapPinned, Database, Package, FileArchive, FileQuestion, Type } from 'lucide-react'
 import { thumbnailFile } from '../desktop'
 import { fileType, type Folder, type FolderEntry } from '../model/folder'
 import { importImage } from '../pdf/image-import'
@@ -47,7 +47,11 @@ function Thumbnail({ entry }: { entry: FolderEntry }) {
   const [data, setData] = useState<File | string>()
   const type = fileType(entry.name)
   const media = /^(video|audio)\//.test(type)
-  const Icon = type.startsWith('model/') ? Box : /\.(eml|msg)$/i.test(entry.name) ? Mail
+  const Icon = !type ? FileQuestion : type === 'application/octet-stream' ? Package
+    : type.startsWith('font/') ? Type : /\.(gpx|kml|geojson)$/i.test(entry.name) ? MapPinned
+    : /\.(db|sqlite3?)$/i.test(entry.name) ? Database : /\.(cbz|cbr|djvu?)$/i.test(entry.name) ? BookOpen
+    : /\.(zip|7z|rar|tar|t?gz|t?xz|bz2|tbz2)$/i.test(entry.name) ? FileArchive
+    : type.startsWith('model/') ? Box : /\.(eml|msg)$/i.test(entry.name) ? Mail
     : type === 'application/epub+zip' ? BookOpen : type.startsWith('image/') ? Image : type.startsWith('video/') ? Film
     : type.startsWith('audio/') ? Music2 : /\.(csv|tsv)$/i.test(entry.name) ? Table2 : FileText
   useEffect(() => {

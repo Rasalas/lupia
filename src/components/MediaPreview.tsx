@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from
 import { Film } from 'lucide-react'
 import type { Clip } from './useABLoop'
 import { VideoEditor } from './VideoEditor'
-import { mediaSource, pathOf } from '../desktop'
+import {decode} from '../model/decoder'
+import { decoderFile, mediaSource, pathOf } from '../desktop'
 import { previewType } from '../model/folder'
 import { RecordGroove } from './RecordGroove'
 import type { Tracking } from './useVideoTracking'
@@ -25,6 +26,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
   const [url, setUrl] = useState('')
   const [info, setInfo] = useState<{ cover?: string; title?: string; artist?: string }>({})
   const [error, setError] = useState(false)
+  const [convert,setConvert] = useState(false)
   const [remux, setRemux] = useState(false)
   const path = pathOf(file)
   const [editing, setEditing] = useState<Clip|'all'>()
@@ -38,9 +40,29 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
     let src = ''
     let cover: string | undefined
     const source = video || paused || path ? mediaSource(file) : Promise.resolve({ url: '', size: file.size })
-    void source.then(({ url, size }) => {
+    void source.then(async ({ url, size }) => {
       if (signal.aborted) {
         if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        return
+      }
+      if (convert) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        const webm=video && !document.createElement('video').canPlayType('video/mp4; codecs="avc1.42E01E"')
+        let blob:Blob|undefined
+        if(path && !webm){
+          const {invoke}=await import('@tauri-apps/api/core')
+          const bytes=await invoke<ArrayBuffer>('media_fallback',{path}).catch(()=>undefined)
+          if(bytes)blob=new Blob([bytes],{type:video?'video/mp4':'audio/mp4'})
+        }
+        if(!blob){
+          signal.throwIfAborted()
+          const input=await decoderFile(file,64,signal)
+          blob=await decode<Blob>(new Worker(new URL('../model/transcode.worker.ts',import.meta.url),{type:'module'}),{file:input,webm},signal,90000)
+        }
+        if (!signal.aborted) {
+          src=URL.createObjectURL(blob)
+          setUrl(src)
+        }
         return
       }
       if (remux) {
@@ -67,7 +89,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (src.startsWith('blob:')) URL.revokeObjectURL(src)
       if (cover) URL.revokeObjectURL(cover)
     }
-  }, [file, video, paused, path, remux])
+  }, [file, video, paused, path, remux, convert])
 
   useEffect(() => {
     const el = player.current
@@ -89,7 +111,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
     }} onError={() => setError(true)} />
   }
   if (error) return <p className="preview-message" role="alert">{tr("Wiedergabe nicht möglich. Die Datei ist beschädigt oder der benötigte Codec fehlt auf diesem Gerät.")}</p>
-  if (!url) return <p className="preview-message">{tr("Wird geladen …")}</p>
+  if (!url) return <p className="preview-message" role="status">{convert?tr("Medienvorschau wird vorbereitet …"):tr("Wird geladen …")}</p>
   const props = {
     src: url, controls: false, preload: 'auto',
     onPlay: () => { paused.current = false },
@@ -100,13 +122,16 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
     },
     onError: () => {
       change('off')
-      if (!remux && /\.mkv$/i.test(file.name)) {
+      if (!convert && /\.(avi|wmv|opus|aac|aiff?)$/i.test(file.name)) {
+        setUrl('')
+        setConvert(true)
+      } else if (!remux && /\.mkv$/i.test(file.name)) {
         setUrl('')
         setRemux(true)
       } else setError(true)
     },
   }
-  const edit = video && path && !remux ? (clip?:Clip)=>{
+  const edit = video && path && !remux && !convert ? (clip?:Clip)=>{
     change('off')
     editingPause.current = !!player.current && !player.current.paused
     player.current?.pause()

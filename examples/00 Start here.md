@@ -27,6 +27,12 @@ Open the **examples** folder in Lupia and use **←** and **→** to browse the 
 | 60 and 61 · Documents | Read the night hike itinerary in Word and OpenDocument formats. |
 | 62 and 63 · Spreadsheets | Switch from the “Am Steg” sheet to “Im Wald”. |
 | 64 to 66 · Other files | Browse a ZIP archive, a calendar event and a contact card. |
+| 67 · GPX | Move along the elevation profile to follow a fictional route on the map. |
+| 68 · RTF | Highlight a measurement and add a comment. |
+| 69 · SQLite | Follow the links between tables and compare the measurements with file 16. |
+| 70 · Compressed archive | Filter the list by “Feldnotizen”. |
+| 71 · CBZ | Flip through the three pictures and zoom in. |
+| 72 · RTFD | Open the travel plan, view the inline QR image, then open Plan.pdf and return to the document. |
 
 > [!TIP]
 > To copy an image region from a photo or PDF, drag a rectangle from a blank area and press ⌘C or Ctrl+C. Hold Option or Alt to start on text. Press Esc to clear the selection.

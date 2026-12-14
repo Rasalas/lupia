@@ -172,7 +172,13 @@ export function renderPage(
     ctx.fillStyle = '#fff'
     ctx.fillRect(0, 0, w, h)
     if (source.kind === 'image') {
-      const bitmap = await openImage(source)
+      const edge=Math.min(Math.max(w,h),5600)
+      let bitmap:ImageBitmap | HTMLCanvasElement
+      if(source.drawing && edge>2480){
+        const {rasterizeSvg}=await import('./svg')
+        const {drawingSvg}=await import('./cad')
+        bitmap=(await rasterizeSvg(drawingSvg(source.drawing,edge),edge)).canvas
+      }else bitmap=await openImage(source)
       if (signal.aborted) return
       ctx.translate(w / 2, h / 2)
       ctx.rotate((rotation * Math.PI) / 180)

@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import Papa from 'papaparse'
 
 export type Sheet={name:string;text:string}
-export type DocumentView={kind:'cover';jpeg:Uint8Array}|{kind:'document';text:string}|{kind:'sheets';sheets:Sheet[]}|{kind:'archive';entries:{name:string;size:number}[]}
+export type DocumentView={kind:'cover';jpeg:Uint8Array}|{kind:'document';text:string}|{kind:'sheets';sheets:Sheet[]}|{kind:'archive';excerpt?:string;entries:{name:string;size:number}[]}
 const limit=()=>{throw new Error(tr("Die Datei ist für die Vorschau zu groß."))}
 const elements=(parent:Element|Document,tag:string)=>Array.from(parent.getElementsByTagNameNS('*',tag))
 function xml(bytes:Uint8Array) {
@@ -26,7 +26,16 @@ export async function inspectDocument(file:File, signal?:AbortSignal):Promise<Do
   if (file.size>64*1024*1024) limit()
   const entries:{name:string;size:number}[]=[]
   const ext=file.name.split('.').at(-1)!.toLowerCase()
-  if (ext==='rar'||ext==='7z') {
+  if (/^(gz|tgz|xz|txz|bz2|tbz2)$/.test(ext)) {
+    const {decode}=await import('./decoder')
+    const bytes=await decode<Uint8Array>(new Worker(new URL('./compressed.worker.ts',import.meta.url),{type:'module'}),file,signal)
+    const name=file.name.replace(/\.t(gz|xz|bz2)$/i,'.tar.$1').replace(/\.[^.]+$/,'')
+    if(/\.tar$/i.test(name)||String.fromCharCode(...bytes.slice(257,262))==='ustar')
+      return inspectDocument(new File([bytes as BlobPart],'contents.tar'),signal)
+    const text=new TextDecoder().decode(bytes.subarray(0,256*1024))
+    return {kind:'archive',entries:[{name,size:bytes.length}],excerpt:/[\0\uFFFD]/.test(text)?undefined:text}
+  }
+  if (ext==='rar'||ext==='7z'||ext==='tar') {
     const entries=await (await import('./archive')).listArchive(file,signal)
     return {kind:'archive',entries}
   }

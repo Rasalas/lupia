@@ -103,7 +103,9 @@ fn read_selection(pipe: &mut impl BufRead) -> Option<Selection> {
         if !path.is_absolute() {
             return None;
         }
-        if path.is_dir() && !path.is_symlink() {
+        if crate::formats::rtfd(path) {
+            message.path = message.path.trim_end_matches('/').to_owned();
+        } else if path.is_dir() && !path.is_symlink() {
             // A trailing separator identifies a folder in the selection channel.
             if !message.path.ends_with('/') {
                 message.path.push('/');

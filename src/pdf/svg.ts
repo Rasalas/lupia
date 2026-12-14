@@ -29,14 +29,14 @@ export function svgSize(width: string | null, height: string | null, viewBox: st
 }
 
 /** Draws the SVG at 2480 px on its long edge. `size` is its intrinsic size in CSS px, for the page. */
-export async function rasterizeSvg(text: string): Promise<{ canvas: HTMLCanvasElement; size: { width: number; height: number } }> {
+export async function rasterizeSvg(text: string, edge = RASTER_EDGE): Promise<{ canvas: HTMLCanvasElement; size: { width: number; height: number } }> {
   const withNamespace = /xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2000\/svg["']/.test(text) ? text : text.replace(/<svg\b/i, `<svg xmlns="${SVG_NS}"`)
   const doc = new DOMParser().parseFromString(withNamespace, 'image/svg+xml')
   const root = doc.documentElement
   if (root.localName !== 'svg' || doc.querySelector('parsererror')) throw new Error('not an SVG')
 
   const size = svgSize(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'))
-  const scale = RASTER_EDGE / Math.max(size.width, size.height)
+  const scale = edge / Math.max(size.width, size.height)
   const width = Math.max(1, Math.round(size.width * scale))
   const height = Math.max(1, Math.round(size.height * scale))
   // Explicit pixel dimensions: Firefox needs them, and WebKit would otherwise draw at the intrinsic size and scale up.

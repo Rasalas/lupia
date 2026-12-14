@@ -16,7 +16,6 @@ sealed class ExplorerPreview : NativeWindow, IDisposable {
     const string BusyName = @"Local\Lupia.ExplorerPreview.Busy";
     static readonly string Viewer = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "lupia.exe");
     static readonly string Command = "\"" + Application.ExecutablePath + "\"";
-    static readonly string[] Formats = "__EXTENSIONS__".Split(',');
 
     [STAThread]
     static int Main(string[] args) {
@@ -125,7 +124,9 @@ sealed class ExplorerPreview : NativeWindow, IDisposable {
             dynamic item = files.Item(0);
             string file = item.Path;
             if (item.IsFolder || !item.IsFileSystem || file != view.FocusedItem.Path) return null;
-            if (!Array.Exists(Formats, ext => String.Equals("." + ext, Path.GetExtension(file), StringComparison.OrdinalIgnoreCase))) return null;
+            // Unknown file types have a byte inspector. Don't follow shell shortcuts or reparse points.
+            if (item.IsLink || !Path.IsPathRooted(file)) return null;
+            if ((File.GetAttributes(file) & (FileAttributes.Directory | FileAttributes.ReparsePoint | FileAttributes.Hidden)) != 0) return null;
             return file;
         }
         return null;

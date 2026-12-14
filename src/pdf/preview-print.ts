@@ -122,10 +122,36 @@ async function printContent(file: File): Promise<Content[]> {
     return [{text:await log.full()}]
   }
   if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail(tr("Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt."))
+  const sample=workspace.querySelector<HTMLTextAreaElement>('.font-preview textarea')
+  if(sample){
+    const c=document.createElement('canvas')
+    c.width=1500
+    const ctx=c.getContext('2d')!
+    const style=getComputedStyle(sample)
+    const font=Math.min(100,parseFloat(style.fontSize))*1.6
+    const lines=['']
+    ctx.font=font+'px '+style.fontFamily
+    for(const ch of sample.value){
+      if(ch==='\n'||ctx.measureText(lines.at(-1)+ch).width>1460)lines.push('')
+      if(ch!=='\n')lines[lines.length-1]+=ch
+    }
+    const count=Math.floor(1840/(font*1.35))
+    const result:Content[]=[{text:file.name,bold:true}]
+    for(let i=0;i<lines.length;i+=count){
+      const section=lines.slice(i,i+count)
+      c.height=Math.ceil(section.length*font*1.35+40)
+      ctx.font=font+'px '+style.fontFamily
+      section.forEach((line,j)=>ctx.fillText(line,20,(1+j*1.35)*font))
+      result.push(await picture(c))
+    }
+    return result
+  }
   const media = workspace.querySelector<HTMLVideoElement | HTMLCanvasElement | SVGSVGElement | HTMLImageElement>(
-    '.office-cover img, .video-surface > video, .media-preview > img, .model-stage canvas, .model-stage svg')
+    '.page-art img, .page-art canvas, .map-preview canvas, .office-cover img, .video-surface > video, .media-preview > img, .model-stage canvas, .model-stage svg')
   if (media) return [{ text: file.name, bold: true, fontSize: 15 }, await picture(media)]
   if (type.startsWith('audio/')) return [{ text: workspace.querySelector('.track-info')?.textContent || file.name, fontSize: 16 }]
+  const db=workspace.querySelector<HTMLTableElement>('.sql-grid table')
+  if(db)return table(Array.from(db.rows,row=>Array.from(row.cells,cell=>cell.innerText)),true)
   const grid = workspace.querySelector<HTMLTableElement>('.table-preview table')
   if (grid) {
     const data = printTables.get(grid)!

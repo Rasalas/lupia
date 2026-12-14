@@ -18,7 +18,7 @@ function highlightedLog(text:string) {
   return <pre>{content}{text.slice(pos)}</pre>
 }
 
-export default function TextReader({ text, markdown, remember, clipped, identity, logStart }: { identity?:string; text:string; markdown:boolean; remember:boolean; clipped:boolean; logStart?:'top'|'bottom' }) {
+export default function TextReader({ children, text, markdown, remember, clipped, identity, logStart }: { children?:React.ReactNode; identity?:string; text:string; markdown:boolean; remember:boolean; clipped:boolean; logStart?:'top'|'bottom' }) {
   const [raw,setRaw] = useState(false)
   const [up,setUp] = useState(false)
   const scroll = useRef<HTMLElement>(null)
@@ -26,7 +26,7 @@ export default function TextReader({ text, markdown, remember, clipped, identity
   useMagnify(scroll,k => setSize(v => Math.min(42,Math.max(11,v*k))))
   const article = useRef<HTMLElement>(null)
   const rich = markdown && text.length <= 256 * 1024
-  const content = useMemo(() => logStart ? highlightedLog(text) : rich && !raw ? <Markdown text={text} /> : <pre>{text}</pre>,[text,rich,raw,logStart])
+  const content = useMemo(() => children ?? (logStart ? highlightedLog(text) : rich && !raw ? <Markdown text={text} /> : <pre>{text}</pre>),[children,text,rich,raw,logStart])
   const id = useNoteKey(remember,identity ? 'mail' : rich ? 'md' : 'txt',identity ? identity+text : text)
   const notes = useReaderMarks({article,scroll,content,storageKey:remember ? id : undefined,disabled:raw})
   useLayoutEffect(()=>{

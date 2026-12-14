@@ -54,8 +54,9 @@ pub fn remember_recent(app: AppHandle, path: PathBuf) -> Result<(), String> {
         return Err("Keine Freigabe".into());
     }
     let path = path.canonicalize().map_err(|e| e.to_string())?;
-    let directory = path.is_dir();
-    if !directory && !path.is_file() {
+    let package = crate::formats::rtfd(&path);
+    let directory = path.is_dir() && !package;
+    if !directory && !path.is_file() && !package {
         return Err(ui("Keine Datei", "Not a file").into());
     }
     let file = history(&app)?;
@@ -108,7 +109,7 @@ fn available(items: &Entries, path: &Path, directory: bool) -> bool {
         && if directory {
             path.is_dir()
         } else {
-            path.is_file()
+            path.is_file() || crate::formats::rtfd(path)
         }
 }
 

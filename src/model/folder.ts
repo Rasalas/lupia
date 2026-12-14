@@ -1,3 +1,4 @@
+import {webDocuments} from './rtfd.ts'
 export const rawTypes: Record<string, string> = {
   dng: 'image/x-adobe-dng',
   cr2: 'image/x-canon-cr2',
@@ -29,8 +30,18 @@ export function isDesign(name: string) {
   return name.includes('.') && Object.hasOwn(designTypes, name.split('.').at(-1)!.toLowerCase())
 }
 
+export const extraImages: Record<string,string> = {
+  jxl: 'image/jxl',
+  ico: 'image/vnd.microsoft.icon',
+  icns: 'image/icns',
+  tga: 'image/x-tga',
+  exr: 'image/x-exr',
+  dxf: 'image/vnd.dxf',
+  dwg: 'image/vnd.dwg',
+}
+
 export const imageTypes: Record<string, string> = {
-  ...rawTypes, ...designTypes,
+  ...rawTypes, ...designTypes, ...extraImages,
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', jpe: 'image/jpeg',
   webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif',
   heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml',
@@ -47,6 +58,29 @@ export const codeLanguages: Record<string, string> = {
 }
 
 export const previewTypes: Record<string, string> = {
+  rtf: 'application/rtf',
+  rtfd: 'application/rtfd',
+  djvu: 'application/vnd.djvu', djv: 'application/vnd.djvu',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  gpx: 'application/gpx+xml',
+  kml: 'application/vnd.google-earth.kml+xml',
+  geojson: 'application/geo+json',
+  tar: 'application/x-tar',
+  gz: 'application/gzip', tgz: 'application/gzip',
+  xz: 'application/x-xz', txz: 'application/x-xz',
+  bz2: 'application/x-bzip2', tbz2: 'application/x-bzip2',
+  db: 'application/vnd.sqlite3', sqlite: 'application/vnd.sqlite3', sqlite3: 'application/vnd.sqlite3',
+  avi: 'video/x-msvideo',
+  wmv: 'video/x-ms-wmv',
+  opus: 'audio/opus',
+  aac: 'audio/aac',
+  aiff: 'audio/aiff', aif: 'audio/aiff',
+  cbz: 'application/vnd.comicbook+zip',
+  cbr: 'application/vnd.comicbook-rar',
+  step: 'model/step', stp: 'model/step',
   ase: 'application/x-adobe-ase', aco: 'application/x-adobe-aco',
   'doc': 'application/msword',
   'xls': 'application/vnd.ms-excel',
@@ -82,6 +116,7 @@ export const previewTypes: Record<string, string> = {
 
 export function previewType(name: string) {
   const ext = name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : ''
+  if (['dmg','exe','apk'].includes(ext)) return 'application/octet-stream'
   return Object.hasOwn(previewTypes, ext) ? previewTypes[ext] : ''
 }
 
@@ -108,16 +143,16 @@ export interface Folder {
 const order = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
 
 export function makeFolder(name: string, files: FolderEntry[], selected?: string): Folder | undefined {
-  const entries = files.filter((f) => (!f.name.startsWith('.') || f.name === '.env') && fileType(f.name))
+  const entries = files.filter((f) => f.name === selected || (!f.name.startsWith('.') || f.name === '.env'))
     .sort((a, b) => order.compare(a.name, b.name) || a.name.localeCompare(b.name))
-  const current = selected ? entries.find((file) => file.name === selected) : entries[0]
+  const current = selected ? entries.find((file) => file.name === selected) : entries.find(file => fileType(file.name)) ?? entries[0]
   if (!current) return
   return { name, entries, current, imagesOnly: !!selected && fileType(current.name).startsWith('image/') }
 }
 
 export function webFolder(files: File[]) {
   // A directory input includes its entire subtree. Only show immediate children.
-  const entries = files.filter((file) => file.webkitRelativePath.split('/').length === 2)
+  const entries = webDocuments(files)
   return makeFolder(files[0]?.webkitRelativePath.split('/')[0] ?? '', entries.map((file) => ({ name: file.name, load: async () => file })))
 }
 

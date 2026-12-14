@@ -21,7 +21,8 @@ export default defineConfig(async ({ mode }) => {
     // Relative paths, so the same build works on GitHub Pages, GitLab Pages and in the desktop app.
     base: './',
     resolve: { alias: { buffer: 'buffer/', string_decoder: 'string_decoder/' } },
-    worker: { format: 'es' as const },
+    // acad-ts resolves DXF group codes using each entity's constructor name.
+    worker: { format: 'es' as const, rolldownOptions: { output: { keepNames: true } } },
     define: { __APP_VERSION__: JSON.stringify(version), 'import.meta.env.VITE_FINDER_PREVIEW': JSON.stringify(sample) },
   }
 })
@@ -117,6 +118,10 @@ function ocrAssets(): Plugin {
 function decoderNotices(): Plugin {
   const files = ['comlink/LICENSE', 'mediabunny/LICENSE', 'libarchive.js/LICENSE',
     'libraw-wasm-nothread/LICENSE', '@christophervr/ole2/LICENSE', '@christophervr/ole2/NOTICE',
+    '@node-projects/acad-ts/LICENSE', '@jsquash/jxl/LICENSE', '@tmcw/togeojson/LICENSE',
+    'sql.js/LICENSE', 'file-type/license', 'world-atlas/LICENSE', 'topojson-client/LICENSE',
+    '7z-wasm/License.txt', '7z-wasm/unRarLicense.txt', 'seek-bzip/LICENSE', 'djvu-rs/LICENSE', 'djvu-rs/THIRD_PARTY_NOTICES',
+    'occt-import-js/LICENSE.md', 'occt-import-js/dist/license.occt.txt', 'occt-import-js/dist/license.occt-import-js.txt',
     'cupertino-files/LICENSE', 'cupertino-files/THIRD-PARTY-NOTICES.md',
     ...readdirSync(new URL('./node_modules/cupertino-files/LICENSES/',import.meta.url)).map(n=>'cupertino-files/LICENSES/'+n)]
   return {name:'decoder-notices',generateBundle(){
