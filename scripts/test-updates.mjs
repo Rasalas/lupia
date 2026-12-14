@@ -17,6 +17,25 @@ for(const engine of [chromium,webkit]) {
       window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
         if(cmd==='quick_preview')return location.search==='?finder'?'finder':location.search==='?preview'
         if(location.search==='?finder') {
+          if(location.hash==='#folder') {
+            if(cmd==='take_opened_files')return ['/test/Examples/']
+            if(cmd==='finder_folder')return {count:37,limited:false,entries:[['Photos',true],['Report.txt',false]]}
+          }
+          if(location.hash==='#log') {
+            const data=new TextEncoder().encode(window.rotated ?? (Array.from({length:800},(_,i)=>
+              '2026-12-14 08:04:23 INFO entry '+i+' '+ 'x'.repeat(175)).join('\n')+'\nERROR last line'+(window.extra??'')))
+            if(cmd==='take_opened_files')return ['/test/App.LOG']
+            if(cmd==='plugin:fs|stat')return {size:data.length}
+            if(cmd==='read_text_preview') {
+              if(args.length>131072 || args.length===undefined) throw new Error('Unbounded log read')
+              return data.slice(args.offset,args.offset+args.length).buffer
+            }
+          }
+          if(location.hash==='#text') {
+            if(cmd==='take_opened_files')return ['/test/Example.txt']
+            if(cmd==='plugin:fs|stat')return {size:window.extra?.length??3}
+            if(cmd==='read_text_preview')return new TextEncoder().encode(window.extra??'Old').buffer
+          }
           if(location.hash==='#mail') {
             if(cmd==='take_opened_files')return ['/test/Invite.eml']
             if(cmd==='plugin:fs|read_file')return Uint8Array.from(atob(mail),c=>c.charCodeAt(0)).buffer
@@ -208,6 +227,46 @@ for(const engine of [chromium,webkit]) {
     assert.equal(width,520)
     assert.equal(x,28)
     assert.equal(await page.locator('.mail-preview > header').evaluate(el=>getComputedStyle(el).paddingLeft),'28px')
+    await page.setViewportSize({width:500,height:360})
+    await page.goto('http://localhost/?finder#folder')
+    await page.reload()
+    await page.getByText('37 sichtbare Einträge').waitFor()
+    assert.equal(await page.locator('.folder-preview h1').textContent(),'Examples')
+    assert.equal(await page.locator('.folder-preview li').count(),2)
+    assert.equal(await page.locator('.finder-open').count(),0)
+    await page.goto('http://localhost/?finder#log')
+    await page.reload()
+    await page.locator('.log-error').waitFor()
+    const log=page.locator('.log-preview .text-preview')
+    assert.equal(await log.locator('.log-info').count(),499)
+    assert.ok(await log.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<2 && el.scrollWidth>el.clientWidth))
+    await page.getByRole('button',{name:'Zeilenumbruch'}).click()
+    await page.waitForFunction(()=>{const el=document.querySelector('.log-preview .text-preview');return el.scrollWidth===el.clientWidth})
+    await page.getByText('Ältere Zeilen').click()
+    await page.getByText('Abschnitt 2 vom Ende').waitFor()
+    assert.match(await log.locator('pre').textContent(),/entry 0 /)
+    await page.getByRole('button',{name:'Zum Dateiende'}).click()
+    await log.locator('.log-error').waitFor()
+    assert.equal(await log.locator('.log-error').textContent(),'ERROR')
+    await page.evaluate(()=>{window.extra='\nWARN new entry'})
+    await log.locator('.log-warn').waitFor()
+    assert.ok(await log.evaluate(el=>el.scrollHeight-el.scrollTop-el.clientHeight<2))
+    await log.evaluate(el=>{el.scrollTop=111;window.extra+='\nWARN second entry'})
+    await page.getByText('Änderungen anzeigen').waitFor()
+    assert.equal(await log.locator('.log-warn').count(),1)
+    assert.equal(await log.evaluate(el=>el.scrollTop),111)
+    await page.getByText('Änderungen anzeigen').click()
+    await log.locator('.log-warn').nth(1).waitFor()
+    await page.evaluate(()=>{window.rotated='INFO after rotation'})
+    await page.waitForFunction(()=>document.querySelector('.log-preview pre')?.textContent==='INFO after rotation')
+    await page.goto('http://localhost/?finder#text')
+    await page.reload()
+    await page.getByText('Old',{exact:true}).waitFor()
+    await page.evaluate(()=>{window.extra='Updated'})
+    await page.getByText('Neu laden',{exact:true}).waitFor()
+    assert.equal(await page.locator('.text-preview pre').textContent(),'Old')
+    await page.getByText('Neu laden',{exact:true}).click()
+    await page.getByText('Updated',{exact:true}).waitFor()
     console.log(engine.name(),'automatic download, consent, cancellation, beta channel, manual check and quick preview passed')
   }finally{await browser.close()}
 }

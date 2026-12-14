@@ -18,12 +18,15 @@ private let extensions: Set<String> = {
 }()
 
 private func supports(_ url: URL) -> Bool {
-  guard url.isFileURL, extensions.contains(url.pathExtension.lowercased()),
+  guard url.isFileURL,
     let values = try? url.resourceValues(forKeys: [
-      .isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey,
-    ])
+      .isRegularFileKey, .isSymbolicLinkKey, .isAliasFileKey, .isDirectoryKey, .isPackageKey, .isHiddenKey,
+    ]), values.isAliasFile != true, values.isSymbolicLink != true
   else { return false }
-  return values.isRegularFile == true && values.isAliasFile != true && values.isSymbolicLink != true
+  if values.isDirectory == true {
+    return values.isPackage != true && values.isHidden != true && !url.lastPathComponent.hasPrefix(".")
+  }
+  return values.isRegularFile == true && extensions.contains(url.pathExtension.lowercased())
 }
 
 private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
@@ -49,7 +52,7 @@ private enum FinderSelection {
     case .empty: return tr("Keine Auswahl", "No selection")
     case .multiple: return tr("Mehrfachauswahl", "Multiple selection")
     case .missingURL: return tr("Dateipfad fehlt", "File path unavailable")
-    case .unsupported: return tr("Ordner oder unbekanntes Format", "Folder or unsupported file")
+    case .unsupported: return tr("Nicht unterstütztes Format", "Unsupported format")
     case .quickLook: return tr("Quick Look ist geöffnet", "Quick Look is open")
     case .selected: return ""
     }
@@ -109,8 +112,10 @@ private struct SelectionReader {
   // Finder exposes icons directly, but a list row may carry its URL on a child.
   func fileURL(_ item: AXUIElement, depth: Int = 0) -> URL? {
     let value = attribute(item, kAXURLAttribute)
-    if let url = value as? URL, url.isFileURL { return url }
-    if let text = value as? String, let url = URL(string: text), url.isFileURL { return url }
+    if let url = (value as? URL) ?? (value as? String).flatMap({ URL(string: $0) }), url.isFileURL {
+      // Finder can expose a file reference (/.file/id=…) without its extension.
+      return (url as NSURL).isFileReferenceURL() ? (url as NSURL).filePathURL : url
+    }
     guard depth < 3, let children = attribute(item, kAXChildrenAttribute) as? [AXUIElement] else {
       return nil
     }
@@ -150,6 +155,7 @@ private struct SelectionReader {
       // A group inside a Finder column can expose an empty selection even
       // though its enclosing list has a selected child. Rows and children
       // can also coexist, with only one populated.
+      var missingURL = false
       for key in [kAXSelectedRowsAttribute, kAXSelectedChildrenAttribute] {
         guard let items = attribute(current, key) as? [AXUIElement] else { continue }
         if items.isEmpty {
@@ -158,9 +164,12 @@ private struct SelectionReader {
         }
         // Never replace a real multiple selection with one of its ancestors.
         guard items.count == 1 else { return .multiple }
-        guard let url = fileURL(items[0]) else { return .missingURL }
+        // A selected row may still be loading while the list already exposes
+        // the selected file as a child. Only try the other view of this list.
+        guard let url = fileURL(items[0]) else { missingURL = true; continue }
         return supports(url) ? .selected(url, items[0]) : .unsupported
       }
+      if missingURL { return .missingURL }
       guard let next = element(current, kAXParentAttribute) else { break }
       current = next
     }
@@ -714,6 +723,12 @@ private func testSelection() {
   precondition(selected() == url, "Empty child selection hid the list selection")
   tree[list]?[kAXSelectedRowsAttribute] = [] as NSArray
   precondition(selected() == url, "Empty rows hid the selected item")
+  let text = URL(fileURLWithPath: "examples/11 Leseposition.txt")
+  tree[list]?[kAXSelectedRowsAttribute] = [AXUIElementCreateApplication(80005)] as NSArray
+  tree[row]?[kAXURLAttribute] = text.absoluteString as NSString
+  precondition(selected()?.path == text.path, "A pending row hid the selected text file")
+  tree[list]?[kAXSelectedRowsAttribute] = [] as NSArray
+  tree[row]?[kAXURLAttribute] = url as NSURL
   tree[focus]?[kAXRoleAttribute] = "AXTextField" as NSString
   precondition(mock.selection(in: app) == nil)
   precondition(mock.selection(in: app, focusOnly: true) == nil)
@@ -794,7 +809,8 @@ if CommandLine.arguments.contains("--self-test") {
   precondition(!unmodified(.maskCommand) && !unmodified(.maskShift))
   precondition(!unmodified(.maskAlternate))
   precondition(supports(URL(fileURLWithPath: "examples/01 Mondsee Querformat.pdf")))
-  precondition(!supports(URL(fileURLWithPath: "examples", isDirectory: true)))
+  precondition(supports(URL(fileURLWithPath: "examples", isDirectory: true)))
+  precondition(supports(URL(fileURLWithPath: "examples/11 Leseposition.txt")))
   precondition(!supports(URL(fileURLWithPath: "examples/missing.pdf")))
   var keys = KeyPresses()
   for _ in 0..<3 {

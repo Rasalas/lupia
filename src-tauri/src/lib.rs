@@ -76,6 +76,10 @@ fn take_opened_files(
     };
     let scope = app.fs_scope();
     for path in &paths {
+        #[cfg(target_os = "macos")]
+        if finder_preview::standby() && path.ends_with('/') {
+            continue; // Folder summaries need no filesystem grant in the WebView.
+        }
         allow_selection(&scope, Path::new(path), false)?;
     }
     Ok(paths)
@@ -153,16 +157,38 @@ async fn list_folder(app: AppHandle, path: PathBuf) -> Result<Vec<String>, Strin
 
 /// Read one extra byte so the frontend can tell when a preview was clipped.
 #[tauri::command]
-async fn read_text_preview(path: PathBuf) -> Result<tauri::ipc::Response, String> {
+async fn read_text_preview(
+    app: AppHandle,
+    path: PathBuf,
+    offset: Option<u64>,
+    length: Option<u64>,
+) -> Result<tauri::ipc::Response, String> {
+    if !app.fs_scope().is_allowed(&path) {
+        return Err("File access not granted".into());
+    }
     tauri::async_runtime::spawn_blocking(move || {
-        use std::io::Read;
+        use std::io::{Read, Seek, SeekFrom};
         let mut bytes = Vec::new();
         let sql = path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("sql"));
         let limit = if sql { 16 } else { 2 };
-        let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
-        file.take(limit * 1024 * 1024 + 1)
+        let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let count = match (offset, length) {
+            (None, None) => limit * 1024 * 1024 + 1,
+            (Some(start), Some(count))
+                if count <= 2 * 1024 * 1024
+                    && path
+                        .extension()
+                        .is_some_and(|ext| ext.eq_ignore_ascii_case("log")) =>
+            {
+                file.seek(SeekFrom::Start(start))
+                    .map_err(|e| e.to_string())?;
+                count
+            }
+            _ => return Err("Invalid log range".into()),
+        };
+        file.take(count)
             .read_to_end(&mut bytes)
             .map_err(|e| e.to_string())?;
         Ok(tauri::ipc::Response::new(bytes))
@@ -449,6 +475,8 @@ pub fn run() {
             picker::pick_items,
             #[cfg(target_os = "macos")]
             finder_preview::open_in_lupia,
+            #[cfg(target_os = "macos")]
+            finder_preview::finder_folder,
             #[cfg(target_os = "macos")]
             copy_png,
             #[cfg(target_os = "macos")]

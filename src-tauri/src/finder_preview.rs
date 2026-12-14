@@ -103,11 +103,63 @@ fn read_selection(pipe: &mut impl BufRead) -> Option<Selection> {
         if !path.is_absolute() {
             return None;
         }
-        if !path.is_file() {
+        if path.is_dir() && !path.is_symlink() {
+            // A trailing separator identifies a folder in the selection channel.
+            if !message.path.ends_with('/') {
+                message.path.push('/');
+            }
+            message.image = Some([500., 360.]);
+        } else if !path.is_file() {
             message.path.clear();
         }
     }
     Some(message)
+}
+
+#[derive(serde::Serialize)]
+pub struct FolderSummary {
+    count: usize,
+    limited: bool,
+    entries: Vec<(String, bool)>,
+}
+
+fn summarize(path: &Path) -> std::io::Result<FolderSummary> {
+    // Never descend into children, follow links or read file contents.
+    let mut entries = Vec::new();
+    let mut limited = false;
+    for (index, item) in std::fs::read_dir(path)?.enumerate() {
+        if index == 10_000 {
+            limited = true;
+            break;
+        }
+        let item = item?;
+        let name = item.file_name().to_string_lossy().into_owned();
+        if !name.starts_with('.') {
+            entries.push((name, item.file_type().is_ok_and(|t| t.is_dir())));
+        }
+    }
+    let count = entries.len();
+    entries.sort_by_cached_key(|(name, directory)| (!directory, name.to_lowercase()));
+    entries.truncate(6);
+    Ok(FolderSummary {
+        count,
+        limited,
+        entries,
+    })
+}
+
+#[tauri::command]
+pub async fn finder_folder(app: AppHandle, path: String) -> Result<FolderSummary, ()> {
+    if !standby()
+        || !path.ends_with('/')
+        || app.state::<super::OpenedFiles>().0.lock().unwrap().first() != Some(&path)
+    {
+        return Err(());
+    }
+    tauri::async_runtime::spawn_blocking(move || summarize(Path::new(&path)))
+        .await
+        .map_err(|_| ())?
+        .map_err(|_| ())
 }
 
 // Save only geometry. Offsets from the visible top left survive rearranging
@@ -655,6 +707,7 @@ pub fn wait_for_file(app: AppHandle) {
     });
     std::thread::spawn(move || {
         let mut input = std::io::stdin().lock();
+        let mut first = true;
         while let Some(Selection {
             path,
             screen,
@@ -666,6 +719,7 @@ pub fn wait_for_file(app: AppHandle) {
                 break;
             };
             let column = reading_width(&path);
+            let start_gestures = std::mem::take(&mut first);
             // Replace pending work during fast keyboard navigation. Multiple
             // selections must never turn into a combined document.
             *app.state::<super::OpenedFiles>().0.lock().unwrap() =
@@ -677,6 +731,9 @@ pub fn wait_for_file(app: AppHandle) {
                     // SAFETY: the live Tauri window owns this NSWindow, accessed
                     // only on AppKit's main thread. Keep Finder as key application.
                     let native = unsafe { &*raw.cast::<objc2_app_kit::NSWindow>() };
+                    if start_gestures {
+                        crate::magnify::watch_finder(window.clone(), native);
+                    }
                     MEDIA_RATIO.set(None);
                     show(native, screen, image, origin, column);
                     let _ = writeln!(std::io::stdout(), "shown");
@@ -697,6 +754,27 @@ pub fn wait_for_file(app: AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn compact_folder_preview_lists_only_immediate_visible_items() {
+        let dir = tempfile::tempdir().unwrap();
+        let sub = dir.path().join("Sub");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("nested.txt"), "").unwrap();
+        std::fs::write(dir.path().join(".DS_Store"), "").unwrap();
+        for i in 0..8 {
+            std::fs::write(dir.path().join(format!("{i}.txt")), "").unwrap();
+        }
+        let input = format!("{}\n", serde_json::json!({"path":dir.path()}));
+        let folder = read_selection(&mut input.as_bytes()).unwrap();
+        assert!(folder.path.ends_with('/'));
+        assert_eq!(folder.image, Some([500., 360.]));
+        let summary = summarize(Path::new(&folder.path)).unwrap();
+        assert_eq!(summary.count, 9);
+        assert!(!summary.limited);
+        assert_eq!(summary.entries.len(), 6);
+        assert_eq!(summary.entries[0], ("Sub".to_string(), true));
+        assert_eq!(summary.entries[1], ("0.txt".to_string(), false));
+    }
     #[test]
     fn zooms_both_ways_about_cursor_on_left_display() {
         let area = [-1920., -180., 1920., 1050.];

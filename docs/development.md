@@ -26,6 +26,7 @@ Additional tests in [scripts](../scripts) run individually with Node. Install Po
 | Test scripts | Coverage |
 | --- | --- |
 | `test-interface.mjs`, `test-preview.mjs`, `test-beta.mjs` | Settings, browsing, media, Office documents, commands and recovery |
+| `test-design.mjs` | Design file previews, color palettes and missing thumbnails in WebKit and Chromium |
 | `test-zoom.mjs` | Photo and video zoom, dragging and subject tracking across a cut in WebKit and Chromium with FFmpeg |
 | `test-clips.mjs` | Audio and video loops, full-resolution frame capture and compact player controls in WebKit and Chromium |
 | `test-scrub.mjs` | Video scrubbing, trackpad direction, precision dragging and playback state in WebKit and Chromium with H.264 playback |
@@ -87,7 +88,7 @@ Set `VITE_HOST_NAME`, `VITE_PRIVACY_URL` and `VITE_IMPRINT_URL` for the host. `V
 
 ## Third-party software
 
-Lupia uses [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT), [PDFium](https://pdfium.googlesource.com/pdfium/) via [@embedpdf/pdfium](https://github.com/embedpdf/embed-pdf-viewer) (BSD and MIT), [UTIF.js](https://github.com/photopea/UTIF.js) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT) and [qpdf](https://qpdf.sourceforge.io/) (Apache 2.0) via [qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC). PDF output uses [DejaVu Sans](../public/DejaVu-LICENSE.txt) for additional characters.
+Lupia uses [PDF.js](https://mozilla.github.io/pdf.js/) (Apache 2.0), [pdf-lib](https://pdf-lib.js.org/) (MIT), [PDFium](https://pdfium.googlesource.com/pdfium/) via [@embedpdf/pdfium](https://github.com/embedpdf/embed-pdf-viewer) (BSD and MIT), [ag-psd](https://github.com/Agamnentzar/ag-psd) (MIT), [UTIF.js](https://github.com/photopea/UTIF.js) (MIT), [fflate](https://github.com/101arrowz/fflate) (MIT) and [qpdf](https://qpdf.sourceforge.io/) (Apache 2.0) via [qpdf-wasm](https://github.com/neslinesli93/qpdf-wasm) (ISC). PDF output uses [DejaVu Sans](../public/DejaVu-LICENSE.txt) for additional characters.
 
 For browsers without native HEIC support, [libheif](https://github.com/strukturag/libheif) with libde265 (LGPL-3.0, packaged by [libheif-js](https://github.com/catdad-experiments/libheif-js)) loads on demand. The unmodified, replaceable file and license are in the app’s `heif/` directory.
 

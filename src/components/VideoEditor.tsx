@@ -4,7 +4,7 @@ import type { Clip } from './useABLoop'
 import { useVideoScrub } from './useVideoScrub'
 import { Filmstrip } from './Filmstrip'
 import { Narration } from './Narration'
-import { mediaKey, usePlayback } from './Playback'
+import { mediaKey, restoreVideoSound, usePlayback } from './Playback'
 import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
 import type { Point } from '../model/types'
 
@@ -31,7 +31,10 @@ export function VideoEditor({ url, path, clip, close }: { url: string; path: str
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const preview = useRef(false)
-  useEffect(() => { dialog.current?.showModal() }, [])
+  useEffect(() => {
+    if (player.current) restoreVideoSound(player.current)
+    dialog.current?.showModal()
+  }, [])
   const segments: Segment[] = []
   let cursor = from
   for (const [left, right] of [...cuts].sort((a,b) => a[0]-b[0])) {

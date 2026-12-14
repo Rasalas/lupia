@@ -2,6 +2,8 @@ import { tr, translateLabel, useLanguage } from './locale'
 import { ArrowLeft, ChevronDown, ExternalLink, Maximize2, Play, Save, X } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
 import { CompareDialog } from './components/CompareDialog'
+import { FolderPreview } from './components/FolderPreview'
+import { FileChanges } from './components/FileChanges'
 import { CommandPalette } from './components/CommandPalette'
 import { CorrectionDialog } from './components/CorrectionDialog'
 import { Presentation } from './components/Presentation'
@@ -404,6 +406,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const switching = useRef(false)
   const showEntry = async (next: Folder, loaded?: File, closing = false) => {
     if (switching.current || task || cropping) return
+    const reloading = next === folder && !loaded && !closing
+    if (reloading && changed(latest.current)) return
     switching.current = true
     setTask({ label: tr("„{0}“ wird geladen", next.current.name), progress: null })
     try {
@@ -412,7 +416,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       let failure = ''
       if (!doc) {
         try {
-          const file = loaded ?? await next.current.load()
+          const entry = reloading && next.current.path ? entryForPath(next.current.path) : next.current
+          const file = loaded ?? await entry.load()
           if (previewType(file.name) && !/\.(pptx|odp|ppt|key)$/i.test(file.name)) {
             media = file
             doc = initialState
@@ -432,12 +437,16 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             }
           }
         } catch (e) {
-          if (next.entries.length < 2) throw e
+          if (reloading || next.entries.length < 2) throw e
           // Keep the folder controls available even if a sibling is corrupt or has disappeared.
           failure = e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht geöffnet werden.", next.current.name)
           media = new File([], next.current.name)
           doc = initialState
         }
+      }
+      if (reloading && changed(latest.current)) {
+        for (const id of Object.keys(doc.sources)) releaseSource(id)
+        return
       }
       // Only switch after a successful read. Cancelled password prompts leave the old document intact.
       if (!closing && folder && folder.entries === next.entries && pagesOf(latest.current).length && changed(latest.current)) {
@@ -636,6 +645,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       // Refresh this thumbnail and future reads without disturbing other folder drafts.
       if (folder) {
         const updated = entryForPath(disk.path)
+        setPreviewId(id => id + 1)
         setFolder({...folder, current:updated, entries:folder.entries.map(e => e === folder.current ? updated : e)})
       }
     } catch (error) {
@@ -1447,7 +1457,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     }
     const files = finderPath === undefined ? onFilesOpened(take) : undefined
     if (files) void files.then(take)
-    else if (finderPath) void take()
+    else if (finderPath && !finderPath.endsWith('/')) void take()
     const commands = import('@tauri-apps/api/event').then(({ listen }) =>
       listen<string>('document-command', ({ payload }) => nativeCommand.current(payload)),
     )
@@ -1687,7 +1697,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       </button>
     </div>
   )
-  const finderName = finderPath !== undefined ? preview?.name ?? folder?.current.name ?? (finderPath.split('/').at(-1) || tr("Schnellansicht")) : ''
+  const finderFolder = finderPath?.endsWith('/')
+  const finderName = finderPath !== undefined ? preview?.name ?? folder?.current.name ?? (finderPath.split('/').at(finderFolder ? -2 : -1) || tr("Schnellansicht")) : ''
   const finderSuffix = /\.[a-z0-9]{1,10}$/i.exec(finderName)?.[0] ?? ''
   const inlineInvoice = (browsing || preview) && invoice && invoice.kind === 'invoice'
 
@@ -1722,7 +1733,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
           </strong>
           <div className="finder-actions">
             {pages.length > 1 && <span data-tauri-drag-region>{currentIndex + 1} / {pages.length}</span>}
-            {finderPath && <button className="finder-open" aria-label={tr("In Lupia öffnen")} title={tr("In Lupia öffnen")}
+            {finderPath && !finderFolder && <button className="finder-open" aria-label={tr("In Lupia öffnen")} title={tr("In Lupia öffnen")}
               onClick={async e => {
                 const button = e.currentTarget
                 button.disabled = true
@@ -1854,6 +1865,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
 
       <CodeHints.Provider value={codeHints}>
       <main className={`workspace${dropping ? ' is-dropping' : ''}`} {...(quick || focus ? {} : dropHandlers)}>
+        {isDesktop && folder?.current.path && !/\.log$/i.test(folder.current.name) &&
+          <FileChanges key={previewId} path={folder.current.path} dirty={recoverable}
+            reload={()=>void showEntry(folder)}/>}
         {filesOpen && (
           <FileSidebar folder={folder} files={files} edited={edited} disabled={!!task || !!cropping}
             width={sidebarWidth} compact={compact} onResize={startResize}
@@ -1865,7 +1879,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             {sideTabs}
           </FileSidebar>
         )}
-        {preview ? (
+        {finderFolder && finderPath ? <FolderPreview path={finderPath} name={finderName}/> : preview ? (
           previewError ? <p className="preview-message" role="alert">{previewError}</p> :
           <InvoicePreview remember={recovery && !quick} key={previewId} data={xmlInvoice?.kind === 'invoice' ? xmlInvoice.data : undefined}>
             <FilePreview onAttachment={openAttachment} file={preview} paused={paused} remember={recovery && !quick} />
@@ -1971,6 +1985,10 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
                 <div className="sidebar-resize" onPointerDown={startResize} role="separator" aria-orientation="vertical" aria-label={tr("Seitenleistenbreite")} />
               </aside>
             ) : null}
+            {source?.designPreview && <span className="design-preview-label">
+              {source.designPreview === 'pdf' ? tr("Eingebettetes PDF") :
+                source.designPreview === 'merged' ? tr("Gesamtbild ohne Ebenen") : tr("Eingebettete Vorschau")}
+            </span>}
             <Viewer
               remember={!quick && recovery}
               copyArea={{ pageId: areaPage, activate: setAreaPage,

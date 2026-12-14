@@ -8,6 +8,7 @@ export type SaveFormat = ImageFormat | 'pdf' | 'split'
 
 let supportsWebp: boolean | undefined
 export function originalFormat(source: Source): SaveFormat | undefined {
+  if (source.designPreview) return
   if (source.kind === 'pdf' && !source.slideFormat) return 'pdf'
   if (source.kind !== 'image') return
   // The working copy is usually PNG, even if the user opened a JPEG.

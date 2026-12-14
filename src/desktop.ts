@@ -1,6 +1,7 @@
 import { ImportError } from './pdf/errors'
 import { tr } from './locale'
-import { type FolderEntry, fileType, imageTypes, makeFolder, previewTypes, rawTypes } from './model/folder'
+import { logReader } from './model/log'
+import { type FolderEntry, fileType, imageTypes, isDesign, makeFolder, previewTypes, rawTypes } from './model/folder'
 
 // Native integration for the Tauri desktop app. The Tauri packages load on demand, so the web build stays lean.
 
@@ -43,19 +44,34 @@ async function readPath(path: string) {
   const name = basename(path)
   const type = fileType(name)
   // Check before IPC copies a potentially huge archive into the WebView.
-  const limit = Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
+  const limit = /\.(ase|aco)$/i.test(name) ? 4 : isDesign(name) || Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
     : /\.(doc|xls|ppt|pages|numbers|key|7z|rar|zip)$/i.test(name) ? 64 : 0
   if (limit && (await stat(path)).size > limit*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
-  // Large videos stay on disk. mediaSource grants the player access to just this file.
-  const stream = /^(video|audio)\//.test(type)
+  // Media and logs stay on disk until the player or log reader requests a range.
+  const stream = /^(video|audio)\//.test(type) || /\.log$/i.test(name)
   const parts: BlobPart[] = []
-  if (type.startsWith('text/')) {
+  if (!stream && type.startsWith('text/')) {
     const { invoke } = await import('@tauri-apps/api/core')
     parts.push(await invoke<ArrayBuffer>('read_text_preview', { path }))
   } else if (type && !stream) parts.push(await readFile(path))
   const file = new File(parts, name, { type })
   pathsByFile.set(file, path)
   return file
+}
+
+export async function openLog(file: File) {
+  const path = pathOf(file)
+  if (!path) return logReader({
+    size:file.size, read:async (start,end)=>new Uint8Array(await file.slice(start,end).arrayBuffer()),
+  })
+  const { stat } = await import('@tauri-apps/plugin-fs')
+  const { invoke } = await import('@tauri-apps/api/core')
+  return logReader({
+    size:(await stat(path)).size,
+    read:async (offset,end)=>new Uint8Array(await invoke<ArrayBuffer>('read_text_preview', {
+      path, offset, length:end-offset,
+    })),
+  })
 }
 
 function readFiles(paths: string[]) {

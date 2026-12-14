@@ -11,7 +11,7 @@ async function thumbnail(file: File, type: string) {
   if (file.size > 24 * 1024 * 1024) return
   const canvas = document.createElement('canvas')
   const scale = (w: number, h: number) => Math.min(1, 112 / Math.max(w, h))
-  if (type === 'application/pdf') {
+  if (type === 'application/pdf' || (/\.ait?$/i.test(file.name) && await file.slice(0,5).text() === '%PDF-')) {
     const doc = await loadPdfBytes(new Uint8Array(await file.arrayBuffer()))
     try {
       const page = await doc.getPage(1)

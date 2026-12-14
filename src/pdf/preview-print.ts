@@ -111,6 +111,16 @@ async function blocks(root: ParentNode): Promise<Content[]> {
 async function printContent(file: File): Promise<Content[]> {
   const workspace = document.querySelector('main.workspace')!
   const type = previewType(file.name)
+  if (/\.(ase|aco)$/i.test(file.name)) {
+    const colors = await (await import('../model/swatches')).readSwatches(file)
+    return [{table:{widths:[80,'*',60,80],dontBreakRows:true,body:colors.map(({name,model,hex})=>
+      [{text:' ',fillColor:hex},name,model,hex])},layout:'lightHorizontalLines'}]
+  }
+  if (/\.log$/i.test(file.name)) {
+    const log = await (await import('../desktop')).openLog(file)
+    if (log.size > 2 * 1024 * 1024) fail(tr("Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt."))
+    return [{text:await log.full()}]
+  }
   if (type.startsWith('text/') && file.size > 2 * 1024 * 1024) fail(tr("Der Text ist länger als die Vorschau. Damit nichts fehlt, ist der Druck auf 2 MiB begrenzt."))
   const media = workspace.querySelector<HTMLVideoElement | HTMLCanvasElement | SVGSVGElement | HTMLImageElement>(
     '.office-cover img, .video-surface > video, .media-preview > img, .model-stage canvas, .model-stage svg')

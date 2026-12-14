@@ -13,8 +13,24 @@ export const rawTypes: Record<string, string> = {
   raw: 'image/x-camera-raw',
 }
 
+export const designTypes: Record<string, string> = {
+  psd: 'image/vnd.adobe.photoshop', psb: 'image/vnd.adobe.photoshop', psdt: 'image/vnd.adobe.photoshop',
+  ai: 'image/x-illustrator', ait: 'image/x-illustrator',
+  eps: 'image/x-eps', epsf: 'image/x-eps',
+  indd: 'image/x-indesign', indt: 'image/x-indesign', idml: 'image/x-indesign',
+  xd: 'image/x-adobe-xd',
+  af: 'image/x-affinity', affinity: 'image/x-affinity', afphoto: 'image/x-affinity', afdesign: 'image/x-affinity', afpub: 'image/x-affinity',
+  cdr: 'image/x-coreldraw', cdt: 'image/x-coreldraw',
+  kra: 'image/x-krita',
+  ora: 'image/openraster',
+}
+
+export function isDesign(name: string) {
+  return name.includes('.') && Object.hasOwn(designTypes, name.split('.').at(-1)!.toLowerCase())
+}
+
 export const imageTypes: Record<string, string> = {
-  ...rawTypes,
+  ...rawTypes, ...designTypes,
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', jpe: 'image/jpeg',
   webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif',
   heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml',
@@ -31,6 +47,7 @@ export const codeLanguages: Record<string, string> = {
 }
 
 export const previewTypes: Record<string, string> = {
+  ase: 'application/x-adobe-ase', aco: 'application/x-adobe-aco',
   'doc': 'application/msword',
   'xls': 'application/vnd.ms-excel',
   'ppt': 'application/vnd.ms-powerpoint',

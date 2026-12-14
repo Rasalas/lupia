@@ -1,4 +1,4 @@
-import { rawTypes } from '../model/folder'
+import { isDesign, rawTypes } from '../model/folder'
 import { tr } from '../locale'
 import { physicalSize } from './density'
 import { newId } from '../model/ids'
@@ -85,6 +85,30 @@ export function fitPage(width: number, height: number): PageSize {
 
 /** Imports one image file. TIFFs yield one source per page. */
 export async function importImage(file: File, declaredType: string): Promise<Source[]> {
+  if (isDesign(file.name)) {
+    if (file.size > 160*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
+    try {
+      const { decodeDesign } = await import('./design')
+      const { previews, kind } = await decodeDesign(file)
+      const pages: Source[] = []
+      let remaining = 32 * 1024 * 1024
+      for (const bytes of previews) {
+        const format = sniffImage(bytes)
+        if (format === 'png' || format === 'bmp') {
+          const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+          const pixels = format === 'png' ? v.getUint32(16) * v.getUint32(20)
+            : v.getUint32(18,true) * Math.abs(v.getInt32(22,true))
+          if (!pixels || pixels > remaining) throw Error()
+          remaining -= pixels
+        }
+        if (format === 'tiff') pages.push(...await importTiff(file.name, bytes))
+        else if (format === 'png' || format === 'jpeg' || format === 'bmp') pages.push(await importRaster(file.name, bytes, format))
+        else throw Error()
+      }
+      if (pages.length) return pages.map(page => ({ ...page, copyOnly:true, designPreview:kind }))
+    } catch { /* Missing or damaged embedded preview. */ }
+    throw new ImportError(tr("„{0}“ enthält keine lesbare Vorschau. Bitte als PDF oder PNG exportieren.", file.name))
+  }
   if (Object.hasOwn(rawTypes, file.name.split('.').at(-1)!.toLowerCase())) {
     if (file.size > 160*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
     try {

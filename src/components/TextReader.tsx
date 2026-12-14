@@ -6,8 +6,19 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { lastPosition, rememberPosition } from '../model/reading'
 import Markdown from './Markdown'
+import { logTokens } from '../model/log'
 
-export default function TextReader({ text, markdown, remember, clipped, identity }: { identity?:string; text:string; markdown:boolean; remember:boolean; clipped:boolean }) {
+function highlightedLog(text:string) {
+  let pos = 0
+  const content = []
+  for (const {start,end,kind} of logTokens(text)) {
+    content.push(text.slice(pos,start), <span key={start} className={'log-'+kind}>{text.slice(start,end)}</span>)
+    pos=end
+  }
+  return <pre>{content}{text.slice(pos)}</pre>
+}
+
+export default function TextReader({ text, markdown, remember, clipped, identity, logStart }: { identity?:string; text:string; markdown:boolean; remember:boolean; clipped:boolean; logStart?:'top'|'bottom' }) {
   const [raw,setRaw] = useState(false)
   const [up,setUp] = useState(false)
   const scroll = useRef<HTMLElement>(null)
@@ -15,11 +26,14 @@ export default function TextReader({ text, markdown, remember, clipped, identity
   useMagnify(scroll,k => setSize(v => Math.min(42,Math.max(11,v*k))))
   const article = useRef<HTMLElement>(null)
   const rich = markdown && text.length <= 256 * 1024
-  const content = useMemo(() => rich && !raw ? <Markdown text={text} /> : <pre>{text}</pre>,[text,rich,raw])
+  const content = useMemo(() => logStart ? highlightedLog(text) : rich && !raw ? <Markdown text={text} /> : <pre>{text}</pre>,[text,rich,raw,logStart])
   const id = useNoteKey(remember,identity ? 'mail' : rich ? 'md' : 'txt',identity ? identity+text : text)
   const notes = useReaderMarks({article,scroll,content,storageKey:remember ? id : undefined,disabled:raw})
+  useLayoutEffect(()=>{
+    if (logStart === 'bottom') scroll.current!.scrollTop = scroll.current!.scrollHeight
+  },[logStart,text])
   useLayoutEffect(() => {
-    if (!id || !remember) return
+    if (logStart || !id || !remember) return
     const el = scroll.current!
     const key = id + (raw ? '-raw' : '')
     const position = lastPosition(key)
@@ -27,7 +41,7 @@ export default function TextReader({ text, markdown, remember, clipped, identity
     const save = () => rememberPosition(key,{ index: 0, top: el.scrollTop/Math.max(1,el.scrollHeight-el.clientHeight) })
     window.addEventListener('pagehide',save)
     return () => { save(); window.removeEventListener('pagehide',save) }
-  },[id,remember,raw])
+  },[id,remember,raw,logStart])
   return <div className="reading-area">
     <section className="text-preview" ref={scroll} aria-label={tr("Textvorschau")} tabIndex={0} onScroll={e => setUp(e.currentTarget.scrollTop > 280)}>
       <div className="reading-tools">

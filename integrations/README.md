@@ -4,7 +4,13 @@ Open **Settings → Quick preview** in the desktop app. Turn on Space for the cu
 
 Select one supported local file and press Space. Press Space or Esc to close the preview. Quick preview skips session restoration, draft saving, automatic text recognition and automatic updates.
 
+Logs open at the end. Use **Older lines** and **Newer lines** to page through up to 500 lines or 128 KiB at a time. Scroll horizontally or turn on **Wrap lines**. Printing reads the full log up to 2 MiB.
+
 ## Finder on macOS
+
+Press Space on a folder to see up to six names and a count of the items directly inside it. Lupia skips dotfiles and stops counting after 10,000 directory entries. It does not open the listed files or scan subfolders.
+
+Pinch over the visible preview to zoom while Finder keeps keyboard focus. While this preview is open, it also listens for magnification gestures routed to Finder. It uses them only when Finder is active and the pointer is over the frontmost preview window.
 
 Allow **Lupia im Finder** under **System Settings → Privacy & Security → Accessibility**. This grants broad access. The helper attaches a keyboard event tap only to Finder while Finder is active. It checks the selection on plain Space and leaves Quick Look in charge when it cannot identify a single supported file. You can revoke the permission in System Settings. Start at login requires macOS 13 or later.
 

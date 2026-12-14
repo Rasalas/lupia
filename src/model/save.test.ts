@@ -11,6 +11,8 @@ describe('saving a copy', () => {
     expect(originalFormat(image)).toBe('jpeg')
     expect(originalFormat({...image,name:'Scan.PNG'})).toBe('png')
     expect(originalFormat({...image,name:'Foto.HEIC'})).toBeUndefined()
+    expect(originalFormat({...image,kind:'pdf',name:'Art.ai',designPreview:'pdf'})).toBeUndefined()
+    expect(originalFormat({...image,name:'Photo.psd',designPreview:'merged'})).toBeUndefined()
     expect(originalFormat({...image,kind:'pdf',slideFormat:'odp'})).toBeUndefined()
   })
   it('distinguishes a copy from its source without stacking suffixes', () => {

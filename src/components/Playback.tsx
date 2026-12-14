@@ -1,5 +1,5 @@
 import { tr } from '../locale'
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { useVideoScrub } from './useVideoScrub'
 import type { Tracker } from './useVideoTracking'
 import { FrameCapture } from './FrameCapture'
@@ -7,6 +7,28 @@ import { useABLoop, type Clip } from './useABLoop'
 import { usePointNotes } from './usePointNotes'
 import { PlaybackSettings } from './PlaybackSettings'
 import { BookmarkPlus, Crosshair, Repeat, Scissors, X, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
+
+const volumeKey = 'lupia-video-volume'
+let videoSound: {volume:number; muted:boolean} | undefined
+
+// Only player controls change the preference. Muted thumbnails and the
+// editor's "Remove original audio" option must never affect other videos.
+function rememberVolume(el:HTMLMediaElement) {
+  videoSound = {volume:el.volume,muted:el.muted}
+  try { localStorage.setItem(volumeKey,JSON.stringify(videoSound)) } catch { /* session only */ }
+}
+
+export function restoreVideoSound(el:HTMLMediaElement) {
+  let sound = videoSound
+  try {
+    const saved = localStorage.getItem(volumeKey)
+    if (saved) sound = JSON.parse(saved)
+  } catch { /* keep the session value */ }
+  if (!sound || typeof sound.muted !== 'boolean' || !Number.isFinite(sound.volume) ||
+      sound.volume < 0 || sound.volume > 1) return
+  el.volume = sound.volume
+  el.muted = sound.muted
+}
 
 const frameTimes = new WeakMap<HTMLMediaElement,number>()
 export function timestamp(seconds: number, precision = false) {
@@ -166,6 +188,9 @@ export function Playback({player,video,identity,remember,url,name,editVideo,trac
   const loopLabel=clip ? tr("Abschnitt wiederholen") : selection ? labelB : labelA
   const [playing,setPlaying] = useState(false)
   const [volume,setVolume] = useState(1)
+  useLayoutEffect(()=>{
+    if (video && player.current) restoreVideoSound(player.current)
+  },[player,video,url])
   useEffect(()=>{
     const el = player.current!
     const update = () => {
@@ -211,9 +236,13 @@ export function Playback({player,video,identity,remember,url,name,editVideo,trac
       <div>{action(volume?tr("Stummschalten"):tr("Ton einschalten"),volume?<Volume2/>:<VolumeX/>,el=>{
         el.muted=!!volume
         if(!el.volume) el.volume=1
+        if(video) rememberVolume(el)
       })}
       <input type="range" aria-label={tr("Lautstärke")} min="0" max="1" step=".01" value={volume} onChange={e=>{
-        player.current!.muted=false;player.current!.volume=Number(e.target.value)
+        const el=player.current!
+        el.volume=Number(e.target.value)
+        el.muted=false
+        if(video) rememberVolume(el)
       }}/>
         <button className="tool loop-toggle" disabled={!duration} title={loopLabel} aria-label={loopLabel}
           aria-pressed={clip ? selection?.repeat : undefined}
