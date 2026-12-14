@@ -65,6 +65,10 @@ Press F5 to present from the beginning of a PDF, PPT, PPTX, Keynote or ODP file,
 
 Media support depends on installed codecs. If the player cannot open MKV directly, Lupia can repackage compatible tracks such as H.264 and AAC into MP4 locally for playback. This leaves the original unchanged. Large files require streaming support. Playback starts where permitted. After you pause, browsing to another file keeps it paused until you press Play. Space toggles playback. Shift+←/→ skips five seconds and Alt+←/→ skips ten. Swipe horizontally over a video to scrub. Move slowly for fine adjustments or swipe faster to cover more time. Hold Shift for extra precision. When dragging the timeline, move the pointer farther above or below the track to slow down. Playback resumes on release if the video was playing. Comma and period step by a frame, approximately for variable frame rates. Bookmark and annotate a timestamp or pause a video to copy recognized text.
 
+Press **A** at the start of a passage and **B** at the end, or click the **A–B** control twice. Video and audio repeat the selection during playback. Use the repeat button to stop looping without losing the selection. Click either timestamp to move that boundary to the playhead, or **×** to clear both. Selections last until you switch files.
+
+For a local video in the desktop app, click the scissors to open the selection in the video editor. Adjust the cut if needed and save an MP4 copy. To capture a single frame, click the camera, then copy the image or save a PNG. The camera freezes the frame at the video's own resolution without the player controls, even if playback continues.
+
 Playback speed ranges from 0.5× to 2×. Load local SRT or WebVTT subtitles up to 5 MiB. Additional tracks depend on the player. Desktop video editing requires FFmpeg and FFprobe with H.264 encoding. Cuts produce a new MP4. Masks stay fixed throughout the video. Keep the audio, mute it or replace it with a microphone recording up to 16 MiB.
 
 ## Print or create a PDF

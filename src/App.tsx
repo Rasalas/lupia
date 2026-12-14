@@ -55,7 +55,7 @@ import { FileSidebar } from './components/FileSidebar'
 import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
 import { fileType, makeFolder, previewType, previewTypes, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
-import { CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
+import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
 import type { Annotation } from './model/types'
@@ -1023,13 +1023,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   ]
   const copyImage = async (page: Page, area?: Rect) => {
     try {
-      const png = pagePng(page, state.sources, state.fields, area)
-      if (isDesktop && navigator.platform.startsWith('Mac')) {
-        const { invoke } = await import('@tauri-apps/api/core')
-        await invoke('copy_png', new Uint8Array(await (await png).arrayBuffer()))
-      } else {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
-      }
+      await copyPng(pagePng(page, state.sources, state.fields, area))
       setAreaPage(undefined)
       toast(area ? tr("Bereich kopiert.") : tr("Bild kopiert."), true)
     } catch { toast(tr("Das Bild konnte nicht in die Zwischenablage kopiert werden.")) }

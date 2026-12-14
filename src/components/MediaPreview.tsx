@@ -3,6 +3,7 @@ import { consumeScrubPause } from './useVideoScrub'
 import { Playback, toggle, usePlayback } from './Playback'
 import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 import { Film } from 'lucide-react'
+import type { Clip } from './useABLoop'
 import { VideoEditor } from './VideoEditor'
 import { mediaSource, pathOf } from '../desktop'
 import { previewType } from '../model/folder'
@@ -24,7 +25,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
   const [error, setError] = useState(false)
   const [remux, setRemux] = useState(false)
   const path = pathOf(file)
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState<Clip|'all'>()
   const editingPause = useRef(false)
   const player = useRef<HTMLMediaElement>(null)
   useEffect(() => {
@@ -100,13 +101,13 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       } else setError(true)
     },
   }
+  const edit = video && path && !remux ? (clip?:Clip)=>{
+    editingPause.current = !!player.current && !player.current.paused
+    player.current?.pause()
+    setEditing(clip ?? 'all')
+  } : undefined
   return <div className="media-preview">
-    {video && path && !remux && <button className="button edit-video" onClick={() => {
-      editingPause.current = !!player.current && !player.current.paused
-      player.current?.pause()
-      setEditing(true)
-    }}>{tr("Video bearbeiten")}</button>}
-    {editing && path && <VideoEditor url={url} path={path} close={() => setEditing(false)} />}
+    {editing && path && <VideoEditor url={url} path={path} clip={editing==='all'?undefined:editing} close={() => setEditing(undefined)} />}
     {video ? <>
       <video crossOrigin="anonymous" playsInline tabIndex={0} onClick={e=>toggle(e.currentTarget)} ref={(el) => { player.current = el }} {...props} />
       {!editing && <VideoText player={player} key={url} />}
@@ -115,6 +116,6 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       <div className="track-info"><strong>{info.title || file.name}</strong>{info.artist && <span>{info.artist}</span>}</div>
       <audio tabIndex={-1} ref={(el) => { player.current = el }} {...props} />
     </>}
-    <Playback url={url} identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
+    <Playback key={url} url={url} name={file.name} editVideo={edit} identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
   </div>
 }

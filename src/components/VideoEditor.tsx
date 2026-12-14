@@ -1,16 +1,17 @@
 import { tr } from '../locale'
 import { FileVideo } from 'lucide-react'
+import type { Clip } from './useABLoop'
 import { useVideoScrub } from './useVideoScrub'
 import { Filmstrip } from './Filmstrip'
 import { Narration } from './Narration'
 import { mediaKey, usePlayback } from './Playback'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
 import type { Point } from '../model/types'
 
 type Box = [number, number, number, number]
 type Segment = [number, number]
 
-export function VideoEditor({ url, path, close }: { url: string; path: string; close: () => void }) {
+export function VideoEditor({ url, path, clip, close }: { url: string; path: string; clip?:Clip; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const player = useRef<HTMLVideoElement>(null)
   usePlayback(player,url,path)
@@ -20,8 +21,8 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   const [recording,setRecording] = useState(false)
   const [voice,setVoice] = useState('')
   const [duration, setDuration] = useState(0)
-  const [from, setFrom] = useState(0)
-  const [to, setTo] = useState(0)
+  const [from, setFrom] = useState(clip?.[0] ?? 0)
+  const [to, setTo] = useState(clip?.[1] ?? 0)
   const [cuts, setCuts] = useState<Segment[]>([])
   const [drawing, setDrawing] = useState(false)
   const [boxes, setBoxes] = useState<Box[]>([])
@@ -31,17 +32,6 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   const [message, setMessage] = useState('')
   const preview = useRef(false)
   useEffect(() => { dialog.current?.showModal() }, [])
-  useEffect(() => {
-    const video = player.current!
-    let frame = 0
-    const tick = () => {
-      setNow(video.currentTime)
-      if (!video.paused) frame = requestAnimationFrame(tick)
-    }
-    const play = () => { cancelAnimationFrame(frame); tick() }
-    video.addEventListener('playing',play)
-    return () => { video.removeEventListener('playing',play); cancelAnimationFrame(frame) }
-  },[])
   const segments: Segment[] = []
   let cursor = from
   for (const [left, right] of [...cuts].sort((a,b) => a[0]-b[0])) {
@@ -51,13 +41,38 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   if (cursor < to) segments.push([cursor, to])
   const valid = from >= 0 && to <= duration && to > from && cuts.every(([a,b]) => a >= 0 && a < b && b <= duration) && segments.length > 0
   const seconds = segments.reduce((n,[a,b]) => n+b-a, 0)
+  // Check cuts on animation frames too. Native timeupdate can run several frames late.
+  const updatePreview = useEffectEvent((el:HTMLVideoElement) => {
+    setNow(el.currentTime)
+    if (!preview.current || el.paused || el.seeking) return
+    const next = segments.find(([,b]) => b > el.currentTime)
+    if (!next) { preview.current = false; el.pause() }
+    else if (el.currentTime < next[0]-.001) el.currentTime = next[0]
+  })
+  useEffect(() => {
+    const video = player.current!
+    let frame = 0
+    const tick = () => {
+      updatePreview(video)
+      if (!video.paused) frame = requestAnimationFrame(tick)
+    }
+    const play = () => { cancelAnimationFrame(frame); tick() }
+    const update = () => updatePreview(video)
+    video.addEventListener('timeupdate',update)
+    video.addEventListener('playing',play)
+    return () => {
+      video.removeEventListener('timeupdate',update)
+      video.removeEventListener('playing',play)
+      cancelAnimationFrame(frame)
+    }
+  },[])
   const play = () => {
     preview.current = true
     player.current!.currentTime = segments[0][0]
     void player.current!.play().catch(() => setMessage(tr("Die Wiedergabe konnte nicht gestartet werden.")))
   }
   const time = (label: string, value: number, set: (n: number) => void) => <label>{label}
-    <input type="number" step="0.01" min="0" max={duration} value={value}
+    <input type="number" step="0.001" min="0" max={duration} value={value}
       onChange={(e) => {
         const n = Number(e.target.value)
         preview.current = false
@@ -77,13 +92,10 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
     <h2>{tr("Video bearbeiten")}</h2>
     <div className="video-stage">
       <video playsInline muted={muted||recording||!!voice} controls={!drawing} onSeeked={e=>setNow(e.currentTarget.currentTime)} src={url} ref={player}
-        onLoadedMetadata={({ currentTarget: el }) => { setDuration(el.duration); setTo(el.duration) }}
-        onTimeUpdate={({ currentTarget: el }) => {
-          setNow(el.currentTime)
-          if (!preview.current || el.paused) return
-          const next = segments.find(([,b]) => b > el.currentTime)
-          if (!next) { preview.current = false; el.pause() }
-          else if (el.currentTime < next[0]) el.currentTime = next[0]
+        onLoadedMetadata={({ currentTarget: el }) => {
+          setDuration(el.duration)
+          setTo(Math.min(clip?.[1] ?? el.duration,el.duration))
+          if (clip) el.currentTime=clip[0]
         }} />
       <div className={drawing ? 'masks drawing' : 'masks'} onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)

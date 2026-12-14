@@ -1,9 +1,11 @@
 import { tr } from '../locale'
 import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { useVideoScrub } from './useVideoScrub'
+import { FrameCapture } from './FrameCapture'
+import { useABLoop, type Clip } from './useABLoop'
 import { usePointNotes } from './usePointNotes'
 import { PlaybackSettings } from './PlaybackSettings'
-import { BookmarkPlus, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
+import { BookmarkPlus, Repeat, Scissors, X, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
 
 const frameTimes = new WeakMap<HTMLMediaElement,number>()
 export function timestamp(seconds: number, precision = false) {
@@ -120,8 +122,8 @@ function Timeline({player,video,url,duration,children}:{
       <div className="time-rail">
       {scrub.position!==undefined && <span className="scrub-time" aria-hidden="true"
         style={{left:`clamp(38px, ${percent}%, 100% - 38px)`}}>{timestamp(shown,true)}</span>}
-      <input type="range" className={video?'video-seek':undefined} min={0} step="any" value={shown}
-        style={video?{backgroundSize:percent+'% 4px, 100% 4px'}:undefined}
+      <input type="range" className="media-seek" min={0} step="any" value={shown}
+        style={{backgroundSize:percent+'% 4px, 100% 4px'}}
         onPointerDown={start} onPointerMove={move}
         onLostPointerCapture={()=>{pointer.current=null;scrub.drag.current?.end()}}
         max={duration || 1} aria-label={tr("Wiedergabeposition")}
@@ -136,7 +138,17 @@ function Timeline({player,video,url,duration,children}:{
   </>
 }
 
-export function Playback({player,video,identity,remember,url}:{url:string;identity:string;remember:boolean;player:RefObject<HTMLMediaElement|null>;video:boolean}) {
+interface PlaybackProps {
+  player:RefObject<HTMLMediaElement|null>
+  video:boolean
+  url:string
+  identity:string
+  name:string
+  remember:boolean
+  editVideo?:(clip?:Clip)=>void
+}
+
+export function Playback({player,video,identity,remember,url,name,editVideo}:PlaybackProps) {
   const notes = usePointNotes('time',identity,remember)
   const edit = (ms:string,el:HTMLElement)=>{
     const media = player.current!
@@ -145,6 +157,10 @@ export function Playback({player,video,identity,remember,url}:{url:string;identi
     notes.edit(ms,el,tr("Zeitmarke · ")+timestamp(Number(ms)/1000,true))
   }
   const [duration,setDuration] = useState(0)
+  const {selection,clip,mark,toggle:toggleRepeat,clear}=useABLoop(player,duration)
+  const labelA=tr("Schleifenanfang setzen (A)")
+  const labelB=tr("Schleifenende setzen (B)")
+  const loopLabel=clip ? tr("Abschnitt wiederholen") : selection ? labelB : labelA
   const [playing,setPlaying] = useState(false)
   const [volume,setVolume] = useState(1)
   useEffect(()=>{
@@ -161,9 +177,21 @@ export function Playback({player,video,identity,remember,url}:{url:string;identi
   },[player])
   const action = (label:string, icon:React.ReactNode, run:(el:HTMLMediaElement)=>void) =>
     <button className="tool" aria-label={label} title={label} onClick={e=>{run(player.current!);e.currentTarget.blur()}}>{icon}</button>
-  return <div className="playback" role="group" aria-label={tr("Wiedergabe")}>
+  return <>
+    {editVideo && !clip && <button className="button edit-video" onClick={()=>editVideo()}>{tr("Video bearbeiten")}</button>}
+    <div className="playback" role="group" aria-label={tr("Wiedergabe")}>
+    {selection && <div className="loop-bar">
+      <button title={labelA} aria-label={labelA} onClick={()=>mark('a')}><b>A</b>{timestamp(selection.a,true)}</button>
+      <button title={labelB} aria-label={labelB} onClick={()=>mark('b')}><b>B</b>{clip ? timestamp(clip[1],true) : '–:––.–––'}</button>
+      {clip && editVideo && <button className="export-clip" title={tr("Ausschnitt exportieren …")} aria-label={tr("Ausschnitt exportieren …")}
+        onClick={()=>editVideo(clip)}><Scissors size={15}/><span>{tr("Ausschnitt exportieren …")}</span></button>}
+      <button title={tr("Auswahl aufheben")} aria-label={tr("Auswahl aufheben")} onClick={clear}><X size={15}/></button>
+    </div>}
     <div className="playback-track">
       <Timeline player={player} video={video} url={url} duration={duration}>
+      {selection && duration>0 && <span className="loop-range" data-active={selection.repeat} style={{
+        left:selection.a/duration*100+'%',width:clip ? (clip[1]-clip[0])/duration*100+'%' : 0
+      }}/>}
       {duration>0 && [...notes.values].map(([ms,note])=>{
         const label = timestamp(+ms/1000,true)+(note ? ' · '+note : '')
         return <button className="time-mark" key={ms} title={label} aria-label={tr("Zeitmarke ")+label}
@@ -179,7 +207,13 @@ export function Playback({player,video,identity,remember,url}:{url:string;identi
       })}
       <input type="range" aria-label={tr("Lautstärke")} min="0" max="1" step=".01" value={volume} onChange={e=>{
         player.current!.muted=false;player.current!.volume=Number(e.target.value)
-      }}/></div>
+      }}/>
+        <button className="tool loop-toggle" disabled={!duration} title={loopLabel} aria-label={loopLabel}
+          aria-pressed={clip ? selection?.repeat : undefined}
+          onClick={e=>{if(clip) toggleRepeat(); else mark(selection?'b':'a');e.currentTarget.blur()}}>
+          {clip ? <Repeat/> : selection ? 'B' : 'A–B'}
+        </button>
+      </div>
       <div>
         {action(tr("10 s zurück (J)"),<RotateCcw/>,el=>seek(el,-10))}
         {video && action(tr("Einzelbild zurück (,)"),<StepBack/>,el=>frame(el,-1))}
@@ -188,6 +222,7 @@ export function Playback({player,video,identity,remember,url}:{url:string;identi
         {action(tr("10 s vor (L)"),<RotateCw/>,el=>seek(el,10))}
       </div>
       <div>
+        {video && <FrameCapture player={player} name={name} format={seconds=>timestamp(seconds,true)}/>}
         <button className="tool" title={tr("Zeitmarke setzen")} aria-label={tr("Zeitmarke setzen")} disabled={!duration}
           onClick={e=>edit(String(Math.round(player.current!.currentTime*1000)),e.currentTarget)}><BookmarkPlus/></button>
         {video && action(tr("Vollbild"),<Maximize/>,el=>{
@@ -196,5 +231,6 @@ export function Playback({player,video,identity,remember,url}:{url:string;identi
       })}</div>
     </div>
     {notes.dialog}
-  </div>
+    </div>
+  </>
 }

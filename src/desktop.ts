@@ -169,6 +169,15 @@ export async function dismissPreview() {
   await invoke('dismiss_preview')
 }
 
+export async function copyPng(png:Promise<Blob>) {
+  if (isDesktop && navigator.platform.startsWith('Mac')) {
+    const { invoke } = await import('@tauri-apps/api/core')
+    await invoke('copy_png',new Uint8Array(await (await png).arrayBuffer()))
+  } else {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png':png })])
+  }
+}
+
 export async function download(bytes: Uint8Array, name: string, type = 'application/pdf', newFile = false) {
   if (isDesktop) {
     return saveWithDialog(bytes, name, newFile)
