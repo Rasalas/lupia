@@ -13,8 +13,20 @@ for(const engine of [chromium,webkit]) {
       window.calls=[]
       window.integration = {mode:'mac',state:'off',login:'off'}
       window.actions=[]
-      window.__TAURI_INTERNALS__={transformCallback:()=>1,invoke:async(cmd,args)=>{
-        if(cmd==='quick_preview')return location.search==='?preview'
+      window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:()=>1,invoke:async(cmd,args)=>{
+        if(cmd==='quick_preview')return location.search==='?finder'?'finder':location.search==='?preview'
+        if(location.search==='?finder') {
+          if(cmd==='take_opened_files')return ['/test/portrait.png']
+          if(cmd==='plugin:fs|read_file') {
+            const canvas=document.createElement('canvas')
+            canvas.width=300
+            canvas.height=500
+            return Uint8Array.from(atob(canvas.toDataURL().split(',')[1]),c=>c.charCodeAt(0)).buffer
+          }
+          if(cmd==='dismiss_preview')window.closedPreview=true
+          if(cmd==='plugin:window|set_fullscreen')window.full=args.value
+          if(cmd==='plugin:window|is_fullscreen')return !!window.full
+        }
         if(cmd==='preview_integration'){
           const {action}=args
           if(action!=='status') window.actions.push(action)
@@ -107,6 +119,27 @@ for(const engine of [chromium,webkit]) {
     assert.equal((await calls()).at(-1).version,'99.1.0-beta.2')
     await page.goto('http://localhost/?preview')
     await page.waitForFunction(()=>document.querySelector('.quick'))
+    assert.deepEqual(await calls(),[])
+    await page.setViewportSize({width:420,height:700})
+    await page.mouse.move(150,300)
+    await page.goto('http://localhost/?finder')
+    const photo=page.locator('.viewer-pages.is-photo .viewer-page')
+    await photo.waitFor()
+    const frame={x:0,y:0,width:420,height:700}
+    await page.waitForFunction(()=>document.querySelector('.viewer-page')?.clientWidth===420)
+    assert.deepEqual(await photo.boundingBox(),frame)
+    const hidden=()=>page.waitForFunction(()=>getComputedStyle(document.querySelector('.finder-title')).opacity==='0')
+    await hidden()
+    await page.mouse.move(200,14)
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.finder-title')).opacity==='1')
+    assert.deepEqual(await photo.boundingBox(),frame)
+    await page.getByRole('button',{name:'Vollbild',exact:true}).click()
+    await page.waitForFunction(()=>window.full)
+    await page.mouse.move(200,350)
+    await hidden()
+    await page.mouse.move(10,4)
+    await page.getByRole('button',{name:'Schließen',exact:true}).click()
+    await page.waitForFunction(()=>window.closedPreview)
     assert.deepEqual(await calls(),[])
     console.log(engine.name(),'automatic download, consent, cancellation, beta channel, manual check and quick preview passed')
   }finally{await browser.close()}

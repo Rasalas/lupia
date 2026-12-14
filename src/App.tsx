@@ -1,5 +1,5 @@
 import { tr, translateLabel, useLanguage } from './locale'
-import { ArrowLeft, ChevronDown, Play, Save } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Maximize2, Play, Save, X } from 'lucide-react'
 import { mediaKey as handleMediaKey } from './components/Playback'
 import { CompareDialog } from './components/CompareDialog'
 import { CommandPalette } from './components/CommandPalette'
@@ -1512,6 +1512,33 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const currentIndex = pages.findIndex((p) => p.id === state.current)
 
   const source = state.sources[pages[currentIndex]?.sourceId]
+  // ImageIO provides an initial frame before the first paint. The decoded
+  // document is authoritative for rotation, PDFs, slides and video tracks.
+  const first = pages[0]
+  const firstSource = first && state.sources[first.sourceId]
+  useEffect(() => {
+    if (!finderPath) return
+    let live = true
+    const fit = (width: number, height: number) => {
+      if (!(width > 0 && height > 0)) return
+      void import('@tauri-apps/api/event').then(({ emit }) => {
+        if (live) return emit('finder-aspect', [finderPath, width / height])
+      })
+    }
+    const video = document.querySelector<HTMLVideoElement>('.media-preview > video')
+    const measure = (event: Event) => {
+      const element = event.target
+      if (element instanceof HTMLVideoElement && element.matches('.media-preview > video')) {
+        fit(element.videoWidth, element.videoHeight)
+      }
+    }
+    if (firstSource) {
+      const size = displayedSize(firstSource.pages[first.index], first)
+      fit(size.width, size.height)
+    } else if (video) fit(video.videoWidth, video.videoHeight)
+    document.addEventListener('loadedmetadata', measure, true)
+    return () => { live = false; document.removeEventListener('loadedmetadata', measure, true) }
+  }, [finderPath, firstSource, first])
   const signatureCheck = useSignatureCheck(source?.signed ? source.bytes ?? undefined : undefined)
   const currentPage=pages[currentIndex]
   const readText=currentPage && (currentPage.correctedText ?? state.ocr[currentPage.sourceId]?.[currentPage.index])
@@ -1677,6 +1704,17 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
       {finderPath !== undefined ? (
         <header className="finder-title" data-tauri-drag-region="deep">
+          <div className="finder-buttons">
+            <button type="button" aria-label={tr("Schließen")} title={tr("Schließen")} onClick={() => void dismissPreview()}>
+              <X size={14} strokeWidth={2.5} />
+            </button>
+            <button type="button" aria-label={tr("Vollbild")} title={tr("Vollbild")} onClick={async () => {
+              const win = (await import('@tauri-apps/api/window')).getCurrentWindow()
+              await win.setFullscreen(!await win.isFullscreen())
+            }}>
+              <Maximize2 size={12} strokeWidth={2.5} />
+            </button>
+          </div>
           <strong data-tauri-drag-region="deep" title={finderName}>
             <bdi data-tauri-drag-region>{finderName.slice(0, finderName.length - finderSuffix.length)}</bdi>{finderSuffix}
           </strong>
@@ -1932,7 +1970,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
               markup={markup}
               forms={{ values: state.fields, onChange: (sourceId, name, value) => dispatch({ type: 'field', sourceId, name, value }) }}
               ocr={state.ocr}
-              padding={compact ? 8 : 24}
+              padding={finderPath !== undefined ? (pages.length === 1 ? 0 : 6) : compact ? 8 : 24}
+              fillPreview={finderPath !== undefined}
               fitEach={compact}
               crop={cropping}
               onCrop={applyCrop}

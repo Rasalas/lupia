@@ -1,10 +1,14 @@
 //! One window per Space session. The inherited pipe is the only selection
 //! channel. JSON lines preserve newlines in Finder filenames.
-use objc2::MainThreadMarker;
-use objc2_app_kit::{NSScreen, NSWindow, NSWindowStyleMask};
+use objc2::{MainThreadMarker, Message};
+use objc2_app_kit::{NSScreen, NSWindow, NSWindowButton, NSWindowStyleMask, NSWorkspace};
 use objc2_foundation::{NSNumber, NSString, NSUserDefaults, ns_string};
+use objc2_foundation::{NSRect, NSTimer};
+use std::cell::RefCell;
 use std::io::{BufRead, Read, Write};
 use std::path::Path;
+use std::time::{Duration, Instant};
+use tauri::window::{Effect, EffectState, EffectsBuilder};
 use tauri::{AppHandle, Context, Emitter, Listener, Manager, Runtime};
 
 pub fn standby() -> bool {
@@ -16,8 +20,17 @@ pub fn prepare<R: Runtime>(mut context: Context<R>) -> Context<R> {
         for window in &mut context.config_mut().app.windows {
             window.visible = false;
             window.focus = false;
-            window.min_width = Some(380.);
-            window.min_height = Some(280.);
+            window.min_width = Some(180.);
+            window.min_height = Some(120.);
+            if !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency() {
+                window.transparent = true;
+                window.window_effects = Some(
+                    EffectsBuilder::new()
+                        .effect(Effect::Popover)
+                        .state(EffectState::Active)
+                        .build(),
+                );
+            }
             if let Some(position) = &mut window.traffic_light_position {
                 position.x = 12.0;
                 position.y = 14.0;
@@ -32,6 +45,8 @@ struct Selection {
     path: String,
     // AppKit visible frame in global points, supplied only on first open.
     screen: Option<[f64; 4]>,
+    origin: Option<[f64; 2]>,
+    image: Option<[f64; 2]>,
 }
 
 fn read_selection(pipe: &mut impl BufRead) -> Option<Selection> {
@@ -85,12 +100,12 @@ fn remember(app: &AppHandle) {
         return;
     };
     let bounds = screen.visibleFrame();
-    let frame = native.frame();
+    let [x, y, w, h] = preferred_frame(native);
     let offsets = [
-        frame.origin.x - bounds.origin.x,
-        bounds.origin.y + bounds.size.height - frame.origin.y - frame.size.height,
-        frame.size.width,
-        frame.size.height,
+        x - bounds.origin.x,
+        bounds.origin.y + bounds.size.height - y - h,
+        w,
+        h,
     ];
     if let Ok(value) = serde_json::to_string(&offsets) {
         // SAFETY: NSString is a property-list value accepted by NSUserDefaults.
@@ -122,12 +137,9 @@ fn placement([x, y, w, h]: [f64; 4], saved: Option<[f64; 4]>) -> [f64; 4] {
     ]
 }
 
-fn place_window(native: &NSWindow, area: [f64; 4]) {
-    if area[2] <= 0. || area[3] <= 0. {
-        return;
-    }
+fn preferred_on_display(area: [f64; 4]) -> [f64; 4] {
     let Some(mtm) = MainThreadMarker::new() else {
-        return;
+        return placement(area, None);
     };
     // Finder and the accessory app can reserve different amounts of space
     // for the menu bar. Use the center to identify the physical display.
@@ -150,18 +162,180 @@ fn place_window(native: &NSWindow, area: [f64; 4]) {
         .and_then(|screen| display_key(&screen))
         .and_then(|key| NSUserDefaults::standardUserDefaults().stringForKey(&key))
         .and_then(|value| serde_json::from_str(&value.to_string()).ok());
-    let mut frame = native.frame();
-    [
+    placement(area, saved)
+}
+
+// A photo is inscribed in the user's preferred frame. Never feed an
+// automatic fit back into the next photo or the window shrinks on each turn.
+struct AutoFit {
+    preferred: [f64; 4],
+    target: [f64; 4],
+    settling: Instant,
+}
+thread_local! {
+    static TRANSITION: RefCell<Option<objc2::rc::Retained<NSTimer>>> = const { RefCell::new(None) };
+    static LAST_FIT: RefCell<Option<AutoFit>> = const { RefCell::new(None) };
+}
+
+fn preferred_frame(native: &NSWindow) -> [f64; 4] {
+    let frame = native.frame();
+    let actual = [
         frame.origin.x,
         frame.origin.y,
         frame.size.width,
         frame.size.height,
-    ] = placement(area, saved);
-    native.setFrame_display(frame, false);
+    ];
+    LAST_FIT.with_borrow(|last| {
+        let Some(last) = last else { return actual };
+        if Instant::now() < last.settling {
+            return last.preferred;
+        }
+        let [x, y, w, h] = last.target;
+        if (w - actual[2]).abs() > 1. || (h - actual[3]).abs() > 1. {
+            return actual; // Manual resize.
+        }
+        let [left, bottom, width, height] = last.preferred;
+        [left + actual[0] - x, bottom + actual[1] - y, width, height]
+    })
+}
+
+fn fit_photo([x, y, w, h]: [f64; 4], image: Option<[f64; 2]>) -> [f64; 4] {
+    let Some([iw, ih]) = image.filter(|p| p.iter().all(|v| (1.0..=1_000_000.).contains(v))) else {
+        return [x, y, w, h];
+    };
+    let scale = (w / iw).min(h / ih).min(1.).max((180. / iw).max(120. / ih));
+    let width = (iw * scale).round().min(w);
+    let height = (ih * scale).round().min(h);
+    [
+        (x + (w - width) / 2.).round(),
+        (y + (h - height) / 2.).round(),
+        width,
+        height,
+    ]
+}
+
+// Animate from the current frame. Fast arrow-key navigation can cancel
+// an in-flight transition and continue smoothly from that exact position.
+fn transition(native: &NSWindow, end: NSRect, duration: f64) {
+    let win = native.retain();
+    let start = win.frame();
+    let alpha = win.alphaValue();
+    let began = Instant::now();
+    let tick = block2::RcBlock::new(move |timer: std::ptr::NonNull<NSTimer>| {
+        let t = (began.elapsed().as_secs_f64() / duration).min(1.);
+        let progress = 1. - (1. - t).powi(3);
+        let mix = |a: f64, b: f64| a + (b - a) * progress;
+        let mut frame = end;
+        frame.origin.x = mix(start.origin.x, end.origin.x);
+        frame.origin.y = mix(start.origin.y, end.origin.y);
+        frame.size.width = mix(start.size.width, end.size.width);
+        frame.size.height = mix(start.size.height, end.size.height);
+        let interrupted =
+            win.inLiveResize() || win.styleMask().contains(NSWindowStyleMask::FullScreen);
+        if !interrupted {
+            win.setFrame_display(frame, false);
+        }
+        win.setAlphaValue(if interrupted { 1. } else { mix(alpha, 1.) });
+        if t >= 1. || interrupted {
+            // SAFETY: this is the timer firing on its owning main run loop.
+            unsafe { timer.as_ref() }.invalidate();
+            TRANSITION.take();
+        }
+    });
+    // SAFETY: scheduled on the main thread. The timer owns its callback
+    // and is invalidated on completion or before the next selection.
+    let timer =
+        unsafe { NSTimer::scheduledTimerWithTimeInterval_repeats_block(1. / 120., true, &tick) };
+    TRANSITION.set(Some(timer));
+}
+
+fn show(
+    native: &NSWindow,
+    screen: Option<[f64; 4]>,
+    image: Option<[f64; 2]>,
+    origin: Option<[f64; 2]>,
+) {
+    if native.styleMask().contains(NSWindowStyleMask::FullScreen) || native.inLiveResize() {
+        return;
+    }
+    let first = !native.isVisible();
+    let preferred = if let Some(area) = screen.filter(|a| a[2] > 0. && a[3] > 0.) {
+        preferred_on_display(area)
+    } else {
+        let mut frame = preferred_frame(native);
+        if let Some(display) = native.screen() {
+            let r = display.visibleFrame();
+            for (i, min, extent) in [
+                (0, r.origin.x, r.size.width),
+                (1, r.origin.y, r.size.height),
+            ] {
+                frame[i + 2] = frame[i + 2].min(extent);
+                frame[i] = frame[i].clamp(min, (min + extent - frame[i + 2]).max(min));
+            }
+        }
+        frame
+    };
+    let target = fit_photo(preferred, image);
+    let mut end = native.frame();
+    [end.origin.x, end.origin.y, end.size.width, end.size.height] = target;
+    if let Some(timer) = TRANSITION.take() {
+        timer.invalidate();
+    }
+    let motion = !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion();
+    let start = origin.filter(|_| first && motion);
+    if first {
+        // The default AppKit open transition would compete with our zoom.
+        native.setAnimationBehavior(objc2_app_kit::NSWindowAnimationBehavior::None);
+        for kind in [
+            NSWindowButton::CloseButton,
+            NSWindowButton::MiniaturizeButton,
+            NSWindowButton::ZoomButton,
+        ] {
+            if let Some(button) = native.standardWindowButton(kind) {
+                button.setHidden(true);
+            }
+        }
+    }
+    if let Some([x, y]) = start {
+        let mut frame = end;
+        frame.size.width = (end.size.width * 0.28).max(180.);
+        frame.size.height = (end.size.height * 0.28).max(120.);
+        frame.origin.x = x - frame.size.width / 2.;
+        frame.origin.y = y - frame.size.height / 2.;
+        native.setAlphaValue(0.04);
+        native.setFrame_display(frame, false);
+        native.orderFrontRegardless();
+    }
+    let animate = start.is_some() || (!first && motion && end != native.frame());
+    let duration = if first { 0.18 } else { 0.12 };
+    if animate {
+        transition(native, end, duration);
+    } else {
+        native.setFrame_display(end, false);
+        native.setAlphaValue(1.);
+        if first {
+            native.orderFrontRegardless();
+        }
+    }
+    LAST_FIT.set(Some(AutoFit {
+        preferred,
+        target,
+        settling: Instant::now() + Duration::from_secs_f64(if animate { duration } else { 0. }),
+    }));
 }
 
 pub fn wait_for_file(app: AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        if let Ok(raw) = window.ns_window() {
+            use objc2_app_kit::{NSAccessibility, NSAccessibilityFloatingWindowSubrole};
+            // SAFETY: setup runs on AppKit's main thread with a live window.
+            // Assistive tools and tiling managers should treat the transient
+            // viewer as a floating window, not a second document editor.
+            unsafe {
+                let native = &*raw.cast::<NSWindow>();
+                native.setAccessibilitySubrole(Some(NSAccessibilityFloatingWindowSubrole));
+            }
+        }
         let handle = app.clone();
         window.on_window_event(move |event| {
             if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
@@ -169,12 +343,56 @@ pub fn wait_for_file(app: AppHandle) {
             }
         });
     }
+    let handle = app.clone();
+    app.listen("finder-aspect", move |event| {
+        let Ok((path, ratio)) = serde_json::from_str::<(String, f64)>(event.payload()) else {
+            return;
+        };
+        if !(0.01..=100.).contains(&ratio) {
+            return;
+        }
+        let current = handle.clone();
+        let _ = handle.run_on_main_thread(move || {
+            // A late decode must never resize a newer Finder selection.
+            if current
+                .state::<super::OpenedFiles>()
+                .0
+                .lock()
+                .unwrap()
+                .first()
+                != Some(&path)
+            {
+                return;
+            }
+            if LAST_FIT.with_borrow(|fit| {
+                fit.as_ref()
+                    .is_some_and(|f| (f.target[2] - ratio * f.target[3]).abs() <= ratio.max(1.))
+            }) {
+                return;
+            }
+            let Some(window) = current.get_webview_window("main") else {
+                return;
+            };
+            let Ok(raw) = window.ns_window() else { return };
+            // SAFETY: this live window is accessed only on AppKit's main thread.
+            let native = unsafe { &*raw.cast::<NSWindow>() };
+            if native.isVisible() {
+                show(native, None, Some([ratio * 10_000., 10_000.]), None);
+            }
+        });
+    });
     app.listen("preview-painted", |_| {
         let _ = writeln!(std::io::stdout(), "painted");
     });
     std::thread::spawn(move || {
         let mut input = std::io::stdin().lock();
-        while let Some(Selection { path, screen }) = read_selection(&mut input) {
+        while let Some(Selection {
+            path,
+            screen,
+            origin,
+            image,
+        }) = read_selection(&mut input)
+        {
             let Some(window) = app.get_webview_window("main") else {
                 break;
             };
@@ -189,10 +407,7 @@ pub fn wait_for_file(app: AppHandle) {
                     // SAFETY: the live Tauri window owns this NSWindow, accessed
                     // only on AppKit's main thread. Keep Finder as key application.
                     let native = unsafe { &*raw.cast::<objc2_app_kit::NSWindow>() };
-                    if let Some(screen) = screen {
-                        place_window(native, screen);
-                    }
-                    native.orderFrontRegardless();
+                    show(native, screen, image, origin);
                     let _ = writeln!(std::io::stdout(), "shown");
                 })
                 .is_err()
@@ -229,6 +444,25 @@ mod tests {
     }
 
     #[test]
+    fn fits_photos_without_changing_the_preferred_document_frame() {
+        let base = [-1280., 100., 1200., 900.];
+        assert_eq!(
+            fit_photo(base, Some([1600., 2400.])),
+            [-980., 100., 600., 900.]
+        );
+        assert_eq!(
+            fit_photo(base, Some([2400., 1600.])),
+            [-1280., 150., 1200., 800.]
+        );
+        assert_eq!(
+            fit_photo(base, Some([320., 240.])),
+            [-840., 430., 320., 240.]
+        );
+        assert_eq!(fit_photo(base, None), base);
+        assert_eq!(fit_photo(base, Some([0., 20.])), base);
+    }
+
+    #[test]
     fn streams_paths_and_clears_selection_until_eof() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("A\nB – 1.pdf");
@@ -243,21 +477,27 @@ mod tests {
             read_selection(&mut pipe),
             Some(Selection {
                 path: path.into(),
-                screen: Some([-1920., -180., 1920., 1050.])
+                screen: Some([-1920., -180., 1920., 1050.]),
+                image: None,
+                origin: None
             })
         );
         assert_eq!(
             read_selection(&mut pipe),
             Some(Selection {
                 path: String::new(),
-                screen: None
+                screen: None,
+                image: None,
+                origin: None
             })
         );
         assert_eq!(
             read_selection(&mut pipe),
             Some(Selection {
                 path: path.into(),
-                screen: None
+                screen: None,
+                image: None,
+                origin: None
             })
         );
         assert_eq!(read_selection(&mut pipe), None);

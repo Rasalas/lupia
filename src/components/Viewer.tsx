@@ -62,6 +62,7 @@ interface Props {
   ocr: OcrResults
   /** Space around pages; small on phones so pages use the width. */
   padding?: number
+  fillPreview?: boolean
   /** In fit mode, size every page to the width instead of the widest page (phones). */
   fitEach?: boolean
   crop?: CropRequest | null
@@ -103,7 +104,7 @@ export interface Markup {
   onRemove: (pageId: string, id: string) => void
 }
 
-export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, current, scrollRequest, onScrolledTo, onScale, query, activeHit, markup, forms, ocr, padding = 24, fitEach = false, crop = null, onCrop, onCancelCrop, onPlace, onZoom }: Props) {
+export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, current, scrollRequest, onScrolledTo, onScale, query, activeHit, markup, forms, ocr, padding = 24, fillPreview = false, fitEach = false, crop = null, onCrop, onCancelCrop, onPlace, onZoom }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const elements = useRef(new Map<string, HTMLDivElement>())
   const [width, setWidth] = useState(0)
@@ -129,8 +130,8 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
 
   const sizes = pages.map((p) => displayedSize(sources[p.sourceId].pages[p.index], p))
   const widest = Math.max(1, ...sizes.map((s) => s.width))
-  // Like Preview, fitting never enlarges beyond actual size.
-  const fitWidth = Math.max(0.1, Math.min(1, (width - 2 * padding) / (widest * PX_PER_PT)))
+  // Finder fits the whole preview window. The editor caps automatic zoom at actual size.
+  const fitWidth = Math.max(0.1, Math.min(fillPreview ? Infinity : 1, (width - 2 * padding) / (widest * PX_PER_PT)))
   const scale = typeof zoom === 'number' ? zoom : zoom === 'fit' ? fitWidth
     : Math.max(0.01, Math.min(fitWidth, (height - 2 * padding) / (Math.max(1, ...sizes.map((s) => s.height)) * PX_PER_PT)))
   // With per-page fitting, zoom steps should start from the page being read.
