@@ -42,6 +42,10 @@ fn explorer_helper() {
     println!("cargo:rerun-if-changed={source}");
     let out = std::path::Path::new("target/windows-helper");
     std::fs::create_dir_all(out).unwrap();
+    // Framework csc misinterprets the parent-relative source path on Windows.
+    // Compile from the same directory as the generated executable.
+    let input = out.join("ExplorerPreview.cs");
+    std::fs::copy(source, &input).expect("stage Explorer helper source");
     let compiler = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap())
         .join(r"Microsoft.NET\Framework64\v4.0.30319\csc.exe");
     let status = std::process::Command::new(compiler)
@@ -51,7 +55,7 @@ fn explorer_helper() {
             "/optimize+",
             "/out:target/windows-helper/LupiaExplorer.exe",
         ])
-        .arg(source)
+        .arg(input)
         .status()
         .expect("Windows C# compiler");
     assert!(status.success(), "Explorer helper did not compile");
