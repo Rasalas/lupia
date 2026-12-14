@@ -1,4 +1,5 @@
 import { tr } from '../locale'
+import { consumeScrubPause } from './useVideoScrub'
 import { Playback, toggle, usePlayback } from './Playback'
 import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from 'react'
 import { Film } from 'lucide-react'
@@ -88,6 +89,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
     src: url, controls: false, preload: 'auto',
     onPlay: () => { paused.current = false },
     onPause: ({ currentTarget: el }: SyntheticEvent<HTMLMediaElement>) => {
+      if (consumeScrubPause(el)) return
       if (editingPause.current) { editingPause.current = false; return }
       if (el.isConnected && !el.ended && !el.error) paused.current = true
     },
@@ -113,6 +115,6 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       <div className="track-info"><strong>{info.title || file.name}</strong>{info.artist && <span>{info.artist}</span>}</div>
       <audio tabIndex={-1} ref={(el) => { player.current = el }} {...props} />
     </>}
-    <Playback identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
+    <Playback url={url} identity={JSON.stringify([path ?? file.name,bytes])} remember={remember} player={player} video={video}/>
   </div>
 }

@@ -1,5 +1,6 @@
 import { tr } from '../locale'
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useVideoScrub } from './useVideoScrub'
 import { usePointNotes } from './usePointNotes'
 import { PlaybackSettings } from './PlaybackSettings'
 import { BookmarkPlus, Maximize, Pause, Play, RotateCcw, RotateCw, StepBack, StepForward, Volume2, VolumeX } from 'lucide-react'
@@ -45,8 +46,8 @@ export function usePlayback(player: RefObject<HTMLMediaElement|null>, url:string
     }).catch(()=>{})
     const sample: VideoFrameRequestCallback = (_,info) => {
       const dt = info.mediaTime-previous
-      if (previous>=0 && dt>1/480 && dt<.12 && !el.seeking) frameTimes.set(el,dt)
-      previous=info.mediaTime
+      if (!rateKnown && !el.paused && previous>=0 && dt>1/480 && dt<.12 && !el.seeking) frameTimes.set(el,dt)
+      previous=el.paused || el.seeking ? -1 : info.mediaTime
       if (!rateKnown) id=video!.requestVideoFrameCallback(sample)
     }
     if (video && typeof video.requestVideoFrameCallback==='function') id=video.requestVideoFrameCallback(sample)
@@ -55,12 +56,87 @@ export function usePlayback(player: RefObject<HTMLMediaElement|null>, url:string
       e.preventDefault()
       seek(el, e.deltaX*(e.deltaMode===1 ? .35 : .035))
     }
-    parent.addEventListener('wheel',wheel,{passive:false})
+    if (!video) parent.addEventListener('wheel',wheel,{passive:false})
     return () => { parent.removeEventListener('wheel',wheel); if(id) video?.cancelVideoFrameCallback(id) }
   },[player,path,url])
 }
 
-export function Playback({player,video,identity,remember}:{identity:string;remember:boolean;player:RefObject<HTMLMediaElement|null>;video:boolean}) {
+// Only the timeline needs to repaint at display frequency.
+function Timeline({player,video,url,duration,children}:{
+  player:RefObject<HTMLMediaElement|null>;video:boolean;url:string;duration:number;children:React.ReactNode
+}) {
+  const [time,setTime] = useState(0)
+  const scrub = useVideoScrub(player,url,setTime)
+  const shown = scrub.position ?? time
+  const pointer = useRef<{id:number;x:number;y:number;time:number;width:number}|null>(null)
+  const radius=7 // Half the CSS thumb width. Both ends of the rail must be reachable.
+  const start = (e:PointerEvent<HTMLInputElement>)=>{
+    if (!video || !duration || !e.isPrimary || e.button!==0) return
+    e.preventDefault()
+    const rail=e.currentTarget
+    rail.setPointerCapture(e.pointerId)
+    const box=rail.getBoundingClientRect()
+    const width=Math.max(1,box.width-2*radius)
+    const x=e.clientX-box.left-radius
+    const onThumb=Math.abs(x-width*shown/duration)<=radius
+    const at=onThumb ? shown : Math.min(duration,Math.max(0,duration*x/width))
+    pointer.current={id:e.pointerId,x:e.clientX,y:e.clientY,time:at,width}
+    scrub.drag.current?.begin()
+    scrub.drag.current?.move(at)
+  }
+  const move = (e:PointerEvent<HTMLInputElement>)=>{
+    const p=pointer.current
+    if (!p || e.pointerId!==p.id || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+    const distance=Math.abs(e.clientY-p.y)
+    const gain=e.shiftKey ? .1 : 36/Math.max(36,distance)
+    p.time=Math.min(duration,Math.max(0,p.time+(e.clientX-p.x)*duration/p.width*gain))
+    p.x=e.clientX
+    scrub.drag.current?.move(p.time)
+  }
+  useEffect(()=>{
+    const el=player.current!
+    const update=()=>setTime(el.currentTime)
+    update()
+    let animation=0
+    const tick=()=>{
+      if (!el.paused && !el.ended) {
+        setTime(el.currentTime)
+        animation=requestAnimationFrame(tick)
+      }
+    }
+    const play=()=>{ cancelAnimationFrame(animation); tick() }
+    if (video) { el.addEventListener('playing',play); play() }
+    const events=['loadedmetadata','pause','timeupdate','seeked']
+    events.forEach(type=>el.addEventListener(type,update))
+    return ()=>{
+      events.forEach(type=>el.removeEventListener(type,update))
+      el.removeEventListener('playing',play)
+      cancelAnimationFrame(animation)
+    }
+  },[player,video,url])
+  const percent=duration ? shown/duration*100 : 0
+  return <>
+      <time style={{minWidth:Math.max(4,timestamp(duration).length)+'ch'}}>{timestamp(shown)}</time>
+      <div className="time-rail">
+      {scrub.position!==undefined && <span className="scrub-time" aria-hidden="true"
+        style={{left:`clamp(38px, ${percent}%, 100% - 38px)`}}>{timestamp(shown,true)}</span>}
+      <input type="range" className={video?'video-seek':undefined} min={0} step="any" value={shown}
+        style={video?{backgroundSize:percent+'% 4px, 100% 4px'}:undefined}
+        onPointerDown={start} onPointerMove={move}
+        onLostPointerCapture={()=>{pointer.current=null;scrub.drag.current?.end()}}
+        max={duration || 1} aria-label={tr("Wiedergabeposition")}
+        onChange={e=>{
+          if (pointer.current) return
+          player.current!.currentTime=Number(e.target.value)
+          setTime(Number(e.target.value))
+        }}/>
+      {children}
+      </div>
+      <time>{timestamp(duration)}</time>
+  </>
+}
+
+export function Playback({player,video,identity,remember,url}:{url:string;identity:string;remember:boolean;player:RefObject<HTMLMediaElement|null>;video:boolean}) {
   const notes = usePointNotes('time',identity,remember)
   const edit = (ms:string,el:HTMLElement)=>{
     const media = player.current!
@@ -68,7 +144,6 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
     media.currentTime = Number(ms)/1000
     notes.edit(ms,el,tr("Zeitmarke · ")+timestamp(Number(ms)/1000,true))
   }
-  const [time,setTime] = useState(0)
   const [duration,setDuration] = useState(0)
   const [playing,setPlaying] = useState(false)
   const [volume,setVolume] = useState(1)
@@ -76,11 +151,11 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
     const el = player.current!
     const update = () => {
       const length = Number.isFinite(el.duration) ? el.duration : 0
-      setTime(el.currentTime); setDuration(length); setPlaying(!el.paused); setVolume(el.muted?0:el.volume)
+      setDuration(length); setPlaying(!el.paused); setVolume(el.muted?0:el.volume)
       el.parentElement?.classList.toggle('is-playing',!el.paused)
     }
     update()
-    const events = ['loadedmetadata','durationchange','play','pause','timeupdate','volumechange','seeked']
+    const events = ['loadedmetadata','durationchange','play','pause','volumechange']
     events.forEach(type=>el.addEventListener(type,update))
     return ()=>events.forEach(type=>el.removeEventListener(type,update))
   },[player])
@@ -88,17 +163,13 @@ export function Playback({player,video,identity,remember}:{identity:string;remem
     <button className="tool" aria-label={label} title={label} onClick={e=>{run(player.current!);e.currentTarget.blur()}}>{icon}</button>
   return <div className="playback" role="group" aria-label={tr("Wiedergabe")}>
     <div className="playback-track">
-      <time>{timestamp(time)}</time>
-      <div className="time-rail">
-      <input type="range" min={0} step="any" value={time} max={duration || 1} aria-label={tr("Wiedergabeposition")}
-        onChange={e=>{player.current!.currentTime=Number(e.target.value);setTime(Number(e.target.value))}}/>
+      <Timeline player={player} video={video} url={url} duration={duration}>
       {duration>0 && [...notes.values].map(([ms,note])=>{
         const label = timestamp(+ms/1000,true)+(note ? ' · '+note : '')
         return <button className="time-mark" key={ms} title={label} aria-label={tr("Zeitmarke ")+label}
           style={{left:Math.min(100,+ms/(duration*10))+'%'}} onClick={e=>edit(ms,e.currentTarget)}/>
       })}
-      </div>
-      <time>{timestamp(duration)}</time>
+      </Timeline>
       <PlaybackSettings player={player} video={video}/>
     </div>
     <div className="transport">

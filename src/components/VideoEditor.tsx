@@ -1,5 +1,6 @@
 import { tr } from '../locale'
 import { FileVideo } from 'lucide-react'
+import { useVideoScrub } from './useVideoScrub'
 import { Filmstrip } from './Filmstrip'
 import { Narration } from './Narration'
 import { mediaKey, usePlayback } from './Playback'
@@ -14,6 +15,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
   const player = useRef<HTMLVideoElement>(null)
   usePlayback(player,url,path)
   const [now,setNow] = useState(0)
+  const scrub = useVideoScrub(player,url,setNow,true)
   const [muted,setMuted] = useState(false)
   const [recording,setRecording] = useState(false)
   const [voice,setVoice] = useState('')
@@ -78,7 +80,7 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
         onLoadedMetadata={({ currentTarget: el }) => { setDuration(el.duration); setTo(el.duration) }}
         onTimeUpdate={({ currentTarget: el }) => {
           setNow(el.currentTime)
-          if (!preview.current) return
+          if (!preview.current || el.paused) return
           const next = segments.find(([,b]) => b > el.currentTime)
           if (!next) { preview.current = false; el.pause() }
           else if (el.currentTime < next[0]) el.currentTime = next[0]
@@ -101,7 +103,9 @@ export function VideoEditor({ url, path, close }: { url: string; path: string; c
           <span key={i} style={{ left: x*100+'%', top: y*100+'%', width: w*100+'%', height: h*100+'%' }} />)}
       </div>
     </div>
-    <Filmstrip url={url} now={now} duration={duration} from={from} to={to} cuts={cuts} setFrom={setFrom} setTo={setTo}
+    <Filmstrip url={url} now={scrub.position ?? now} duration={duration} from={from} to={to} cuts={cuts} setFrom={setFrom} setTo={setTo}
+      startDrag={()=>{preview.current=false;scrub.drag.current?.begin()}}
+      dragTo={n=>scrub.drag.current?.move(n)}
       seek={n=>{preview.current=false;player.current!.pause();player.current!.currentTime=n;setNow(n)}}/>
     <div>{time(tr("Anfang (s)"),from,setFrom)}{time(tr("Ende (s)"),to,setTo)}</div>
     {cuts.map(([a,b],i) => {

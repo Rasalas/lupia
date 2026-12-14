@@ -1,6 +1,6 @@
 [package]
 name = "lupia"
-version = "0.5.13"
+version = "0.5.14-beta.1"
 description = "Dateien ansehen, Ordner durchblättern und PDFs bearbeiten"
 authors = ["Torben Buck"]
 license = "MIT"

@@ -1,6 +1,6 @@
 use block2::RcBlock;
 use objc2::MainThreadMarker;
-use objc2_app_kit::{NSEvent, NSEventMask};
+use objc2_app_kit::{NSEvent, NSEventMask, NSEventPhase, NSEventType};
 use std::ptr::{self, NonNull};
 use tauri::WebviewWindow;
 
@@ -18,6 +18,19 @@ pub fn install(view: WebviewWindow) {
             return ptr.as_ptr();
         };
         if !ptr::eq(&*window as *const _ as *const std::ffi::c_void, raw) {
+            return ptr.as_ptr();
+        }
+        // WebKit exposes the deltas but not the moment fingers leave the pad.
+        // Leave scrolling to the view and forward just the gesture boundaries.
+        if event.r#type() == NSEventType::ScrollWheel {
+            let phase = event.phase();
+            let momentum = event.momentumPhase();
+            let ended = NSEventPhase::Ended | NSEventPhase::Cancelled;
+            if phase.contains(NSEventPhase::Began) {
+                let _ = view.eval("window.dispatchEvent(new Event('lupia-scroll-start'))");
+            } else if phase.intersects(ended) || momentum.contains(NSEventPhase::Began) {
+                let _ = view.eval("window.dispatchEvent(new Event('lupia-scroll-end'))");
+            }
             return ptr.as_ptr();
         }
         let Some(content) = window.contentView() else {
@@ -42,6 +55,9 @@ pub fn install(view: WebviewWindow) {
     });
     // SAFETY: The handler only returns the original event pointer or null.
     unsafe {
-        NSEvent::addLocalMonitorForEventsMatchingMask_handler(NSEventMask::Magnify, &handler)
+        NSEvent::addLocalMonitorForEventsMatchingMask_handler(
+            NSEventMask::Magnify | NSEventMask::ScrollWheel,
+            &handler,
+        )
     };
 }

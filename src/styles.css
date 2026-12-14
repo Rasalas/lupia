@@ -2131,6 +2131,21 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 .mark-note header span { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .time-rail { flex:1; position:relative; min-width:0; display:flex; }
 .time-rail input { width:100%; }
+.time-rail .video-seek {
+  appearance:none; -webkit-appearance:none; height:22px; touch-action:none;
+  background:linear-gradient(#abc7fc,#abc7fc) left center no-repeat, linear-gradient(#ffffff42,#ffffff42) center / 100% 4px no-repeat;
+}
+.time-rail .video-seek::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+  background:#e9f1ff; box-shadow:0 1px 3px #0006;
+}
+.time-rail .video-seek::-moz-range-thumb { width:14px; height:14px; border:none; border-radius:50%; background:#e9f1ff; }
+.scrub-time {
+  position:absolute; pointer-events:none; bottom:calc(100% + 6px); transform:translateX(-50%);
+  padding:4px 8px; border-radius:6px; background:#141a26ed; color:white; box-shadow:0 1px 4px #0004;
+  font:500 12px/1.35 ui-monospace,monospace; white-space:nowrap;
+}
+
 .time-mark { position:absolute; top:100%; transform:translateX(-50%); width:14px; height:12px; border:none; cursor:pointer; padding:0; background:none; }
 .time-mark::after { content:""; display:block; margin:auto; width:8px; height:8px; background:#ffd26e; clip-path:polygon(50% 0,100% 100%,0 100%); }
 .time-mark:hover::after { background:white; }

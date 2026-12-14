@@ -399,6 +399,7 @@ for (const engine of [chromium, webkit]) {
             case 'read_media_range':
               window.tagReads.push(args.length)
               return song.slice(args.offset, args.offset + args.length).buffer
+            case 'signed_update': return null // no pending update in the simulated desktop
             case 'quick_preview': return quick
             case 'pick_items': {
               const selection = window.testSelection
@@ -562,6 +563,15 @@ for (const engine of [chromium, webkit]) {
     await pick([['/Movie/Clip.mp4', false]])
     await page.getByText('Video bearbeiten').click()
     await page.waitForFunction(() => document.querySelector('.video-editor video')?.duration > 0)
+    const strip=await page.locator('.film-track').boundingBox()
+    await page.mouse.move(strip.x+strip.width*.35,strip.y+strip.height/2)
+    await page.mouse.down()
+    await page.mouse.move(strip.x+strip.width*.65,strip.y+strip.height/2,{steps:5})
+    await page.mouse.up()
+    await page.waitForFunction(()=>{
+      const video=document.querySelector('.video-editor video')
+      return video.paused && !video.seeking && Math.abs(video.currentTime/video.duration-.65)<.01
+    })
     await page.getByLabel('Anfang (s)').fill('0.2')
     await page.getByLabel('Ende (s)').fill('1.9')
     await page.getByText('Teil entfernen').click()
