@@ -1,4 +1,20 @@
+export const rawTypes: Record<string, string> = {
+  dng: 'image/x-adobe-dng',
+  cr2: 'image/x-canon-cr2',
+  cr3: 'image/x-canon-cr3',
+  nef: 'image/x-nikon-nef',
+  nrw: 'image/x-nikon-nrw',
+  arw: 'image/x-sony-arw',
+  raf: 'image/x-fuji-raf',
+  orf: 'image/x-olympus-orf',
+  rw2: 'image/x-panasonic-rw2',
+  pef: 'image/x-pentax-pef',
+  srw: 'image/x-samsung-srw',
+  raw: 'image/x-camera-raw',
+}
+
 export const imageTypes: Record<string, string> = {
+  ...rawTypes,
   png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', jfif: 'image/jpeg', jpe: 'image/jpeg',
   webp: 'image/webp', gif: 'image/gif', bmp: 'image/bmp', avif: 'image/avif',
   heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff', svg: 'image/svg+xml',
@@ -15,6 +31,15 @@ export const codeLanguages: Record<string, string> = {
 }
 
 export const previewTypes: Record<string, string> = {
+  'doc': 'application/msword',
+  'xls': 'application/vnd.ms-excel',
+  'ppt': 'application/vnd.ms-powerpoint',
+  'pages': 'application/vnd.apple.pages',
+  'numbers': 'application/vnd.apple.numbers',
+  'key': 'application/vnd.apple.keynote',
+  'rar': 'application/vnd.rar',
+  'mkv': 'video/x-matroska',
+  '7z': 'application/x-7z-compressed',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   odt: 'application/vnd.oasis.opendocument.text',

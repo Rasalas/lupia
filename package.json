@@ -1,7 +1,7 @@
 {
   "name": "lupia",
   "private": true,
-  "version": "0.5.10",
+  "version": "0.5.11",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +15,7 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@christophervr/ole2": "^0.15.0",
     "@dagrejs/dagre": "^3.1.5",
     "@embedpdf/pdfium": "^2.15.1",
     "@jsquash/avif": "^2.1.1",
@@ -28,13 +29,18 @@
     "@tauri-apps/plugin-opener": "^2.7.0",
     "asn1js": "^4.1.0",
     "buffer": "^6.0.3",
+    "comlink": "^4.4.2",
+    "cupertino-files": "^0.7.0",
     "dejavu-fonts-ttf": "^2.37.3",
     "fflate": "^0.8.3",
     "highlight.js": "^11.12.0",
     "ibantools": "^4.5.4",
     "jsonc-parser": "^3.3.1",
+    "libarchive.js": "^2.0.2",
     "libheif-js": "^1.23.5",
+    "libraw-wasm-nothread": "^1.6.0-nothread.1",
     "lucide-react": "^1.55.0",
+    "mediabunny": "^1.66.7",
     "music-metadata": "^13.4.0",
     "papaparse": "^5.7.1",
     "parse5": "^8.1.1",

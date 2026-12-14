@@ -28,6 +28,7 @@ function relationPath(base:string,path:string) {
 // scripts, actions, macros or embedded executable objects.
 export async function slidesPdf(file: File) {
   if (file.size>96*1024*1024) throw new ImportError(tr("Die Präsentation ist größer als 96 MiB."))
+  if (/\.(ppt|key)$/i.test(file.name)) return textSlides(file)
   let budget=180*1024*1024
   const files=unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:({name,originalSize})=>{
     if (!/\.(?:xml|rels|png|jpe?g)$/i.test(name)) return false
@@ -119,5 +120,34 @@ export async function slidesPdf(file: File) {
   pdfMake.addVirtualFileSystem(fonts)
   pdfMake.setUrlAccessPolicy(()=>false)
   const data = await pdfMake.createPdf({pageSize:{width,height},pageMargins:0,content,images}).getBuffer()
+  return new File([new Uint8Array(data)], file.name.replace(/\.[^.]+$/,'.pdf'),{type:'application/pdf'})
+}
+
+// Legacy PowerPoint and Keynote store their own text runs. Reflow them
+// into a readable deck, excluding speaker notes and executable content.
+async function textSlides(file: File) {
+  const deck = await (await import('../model/readOffice')).readOffice(file)
+  const content: Content[] = []
+  if (deck.kind === 'cover') {
+    const url = await new Promise<string>((resolve,reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = reject
+      reader.readAsDataURL(new Blob([deck.jpeg as BlobPart],{type:'image/jpeg'}))
+    })
+    content.push({image:url,fit:[864,390],alignment:'center'},
+      {text:tr("Nur das eingebettete Vorschaubild ist verfügbar."),alignment:'center',margin:[0,14,0,0]})
+  } else if (deck.kind === 'slides') {
+    for (const [i,page] of deck.slides.entries()) {
+      const [heading,...lines] = page
+      const dense = page.join(' ').length > 500 || lines.length > 8
+      content.push({text: heading || tr("Folie {0}",i+1), pageBreak:i?'before':undefined,
+        fontSize:dense?24:34, bold:true, color:'#17345e', margin:[0,0,0,22]})
+      for (const text of lines) content.push({text,fontSize:dense?15:21,lineHeight:1.13,margin:[0,0,0,10]})
+    }
+  } else throw Error()
+  pdfMake.addVirtualFileSystem(fonts)
+  pdfMake.setUrlAccessPolicy(()=>false)
+  const data = await pdfMake.createPdf({pageSize:{width:960,height:540},pageMargins:48,content}).getBuffer()
   return new File([new Uint8Array(data)], file.name.replace(/\.[^.]+$/,'.pdf'),{type:'application/pdf'})
 }

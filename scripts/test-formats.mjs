@@ -75,6 +75,14 @@ for (const engine of [chromium, webkit]) {
       await page.goto('http://localhost/')
       await page.locator('input[type=file]').first().setInputFiles({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(data) })
     }
+    // Tiny, single-file archives exercise the bundled worker and its WASM in both engines.
+    for (const [name, entry, encoded] of [
+      ['sample.7z', 'note.txt', 'N3q8ryccAAQpsuKsGgAAAAAAAABaAAAAAAAAAEhlllcBABVMdXBpYSBzYW1wbGUgZG9jdW1lbnQKAAEEBgABCRoABwsBAAEhIQEADBYACAoB3mcC3AAABQEZDAAAAAAAAAAAAAAAABETAG4AbwB0AGUALgB0AHgAdAAAABkAFAoBAIAJaxedi90BFQYBACCApIEAAA=='],
+      ['test.rar', 'sample.txt', 'UmFyIRoHAM+QcwAADQAAAAAAAABbmnQAgCoABQAAAAUAAAADi/u73QAAAAAUMAoApIEAAHNhbXBsZS50eHRMdXBpYcQ9ewBABwA='],
+    ]) {
+      await open(name, Buffer.from(encoded, 'base64'))
+      await page.locator('.zip-entry').getByText(entry, {exact:true}).waitFor()
+    }
     for (const [name, data] of [['Test.stl', stl], ['Test.ply',ply], ['Test.glb',glb], ['Test.3mf',archive], ['Test.obj',vertices.map(v => 'v '+v.join(' ')).concat(faces.map(f => 'f '+f.map(i=>i+1).join(' '))).join('\n')]]) {
       await open(name, data)
       await page.getByText('4 Dreiecke').waitFor()

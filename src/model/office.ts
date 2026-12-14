@@ -3,7 +3,7 @@ import { strFromU8, unzipSync } from 'fflate'
 import Papa from 'papaparse'
 
 export type Sheet={name:string;text:string}
-export type DocumentView={kind:'document';text:string}|{kind:'sheets';sheets:Sheet[]}|{kind:'archive';entries:{name:string;size:number}[]}
+export type DocumentView={kind:'cover';jpeg:Uint8Array}|{kind:'document';text:string}|{kind:'sheets';sheets:Sheet[]}|{kind:'archive';entries:{name:string;size:number}[]}
 const limit=()=>{throw new Error(tr("Die Datei ist für die Vorschau zu groß."))}
 const elements=(parent:Element|Document,tag:string)=>Array.from(parent.getElementsByTagNameNS('*',tag))
 function xml(bytes:Uint8Array) {
@@ -22,10 +22,19 @@ function repeats(el:Element,key:string) {
   if (!Number.isSafeInteger(count) || count<1) throw Error()
   return count
 }
-export async function inspectDocument(file:File):Promise<DocumentView> {
+export async function inspectDocument(file:File, signal?:AbortSignal):Promise<DocumentView> {
   if (file.size>64*1024*1024) limit()
   const entries:{name:string;size:number}[]=[]
   const ext=file.name.split('.').at(-1)!.toLowerCase()
+  if (ext==='rar'||ext==='7z') {
+    const entries=await (await import('./archive')).listArchive(file,signal)
+    return {kind:'archive',entries}
+  }
+  if (['pages','numbers','doc','xls'].includes(ext)) {
+    const data=await (await import('./readOffice')).readOffice(file,signal)
+    if(data.kind==='slides') throw Error()
+    return data
+  }
   if (ext==='ics'||ext==='vcf') {
     if (file.size>2*1024*1024) limit()
     const labels:Record<string,string>={SUMMARY:tr("Termin"),DTSTART:tr("Beginn"),DTEND:tr("Ende"),DESCRIPTION:tr("Beschreibung"),

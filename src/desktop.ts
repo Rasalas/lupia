@@ -1,5 +1,6 @@
+import { ImportError } from './pdf/errors'
 import { tr } from './locale'
-import { type FolderEntry, fileType, imageTypes, makeFolder, previewTypes } from './model/folder'
+import { type FolderEntry, fileType, imageTypes, makeFolder, previewTypes, rawTypes } from './model/folder'
 
 // Native integration for the Tauri desktop app. The Tauri packages load on demand, so the web build stays lean.
 
@@ -38,9 +39,13 @@ export async function chooseFiles(insert = false) {
 }
 
 async function readPath(path: string) {
-  const { readFile } = await import('@tauri-apps/plugin-fs')
+  const { readFile, stat } = await import('@tauri-apps/plugin-fs')
   const name = basename(path)
   const type = fileType(name)
+  // Check before IPC copies a potentially huge archive into the WebView.
+  const limit = Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
+    : /\.(doc|xls|ppt|pages|numbers|key|7z|rar|zip)$/i.test(name) ? 64 : 0
+  if (limit && (await stat(path)).size > limit*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
   // Large videos stay on disk. mediaSource grants the player access to just this file.
   const stream = /^(video|audio)\//.test(type)
   const parts: BlobPart[] = []

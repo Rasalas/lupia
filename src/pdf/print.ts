@@ -76,7 +76,7 @@ async function attachmentDocument(item:Attachment) {
       paper:'A4',orientation:'auto',mode:'original',perSheet:1,margins:marginPresets.narrow.values,width:10,marks:false,
     })
   }
-  if (/\.(pptx|odp)$/i.test(name)) {
+  if (/\.(pptx|odp|ppt|key)$/i.test(name)) {
     const slides=await (await import('./slides')).slidesPdf(file)
     return PDFDocument.load(await slides.arrayBuffer())
   }

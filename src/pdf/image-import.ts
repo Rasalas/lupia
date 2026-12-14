@@ -1,3 +1,4 @@
+import { rawTypes } from '../model/folder'
 import { tr } from '../locale'
 import { physicalSize } from './density'
 import { newId } from '../model/ids'
@@ -84,6 +85,21 @@ export function fitPage(width: number, height: number): PageSize {
 
 /** Imports one image file. TIFFs yield one source per page. */
 export async function importImage(file: File, declaredType: string): Promise<Source[]> {
+  if (Object.hasOwn(rawTypes, file.name.split('.').at(-1)!.toLowerCase())) {
+    if (file.size > 160*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
+    try {
+      const { decodeRaw } = await import('./raw')
+      const pixels = await decodeRaw(new Uint8Array(await file.arrayBuffer()))
+      const bitmap = await createImageBitmap(pixels)
+      try {
+        const { width, height } = bitmap
+        const photo = await encodeCanvas(drawn(bitmap, width, height), true, file.name)
+        return [{ ...imageSource(file.name, photo, fitPage(width, height)), copyOnly:true }]
+      } finally { bitmap.close() }
+    } catch {
+      throw new ImportError(tr("RAW-Foto „{0}“ konnte nicht entwickelt werden.", file.name))
+    }
+  }
   const bytes = new Uint8Array(await file.arrayBuffer())
   const kind = sniffImage(bytes) ?? kindOfType(declaredType)
   if (kind === 'tiff') return importTiff(file.name, bytes)

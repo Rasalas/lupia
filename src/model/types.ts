@@ -12,7 +12,7 @@ export interface PageSize {
 export interface Source {
   /** Local edit recipe. Only the rendered bytes leave the app on export. */
   photo?: import('./photo').PhotoEdit
-  slideFormat?: 'pptx' | 'odp'
+  slideFormat?: 'pptx' | 'odp' | 'ppt' | 'key'
   id: string
   name: string
   kind: 'pdf' | 'image' | 'blank'

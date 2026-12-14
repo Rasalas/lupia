@@ -9,6 +9,7 @@
     "dialog:allow-save",
     "dialog:allow-open",
     "fs:allow-read-file",
+    "fs:allow-stat",
     {
       "identifier": "fs:allow-write-file",
       "allow": [{ "path": "$TEMP/**" }]

@@ -413,7 +413,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       if (!doc) {
         try {
           const file = loaded ?? await next.current.load()
-          if (previewType(file.name) && !/\.(pptx|odp)$/i.test(file.name)) {
+          if (previewType(file.name) && !/\.(pptx|odp|ppt|key)$/i.test(file.name)) {
             media = file
             doc = initialState
           } else {
@@ -468,7 +468,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       setPreviewId(id => id + 1)
       setToasts((all) => all.filter((t) => !t.action))
       dispatch({ type: 'switchDocument', document: doc })
-      setZoom(fileType(next.current.name).startsWith('image/') || /\.(pptx|odp)$/i.test(next.current.name) || quick ? 'page' : 'fit')
+      setZoom(fileType(next.current.name).startsWith('image/') || /\.(pptx|odp|ppt|key)$/i.test(next.current.name) || quick ? 'page' : 'fit')
       setSideMode('files')
       setSelecting(false)
       if (compact || quick || next.entries !== folder?.entries) {
@@ -1108,11 +1108,11 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     const items: MenuItem[] = [paletteItem]
     if (preview && !previewError) {
       const type = previewType(preview.name)
-      const sheets = /\.(xlsx|ods)$/i.test(preview.name)
+      const sheets = /\.(xlsx|ods|xls|numbers)$/i.test(preview.name)
       const label = sheets ? tr("Tabellenblatt als PDF sichern …")
-        : /\.(docx|odt)$/i.test(preview.name) ? tr("Text als PDF sichern …")
+        : /\.(docx|odt|doc|pages)$/i.test(preview.name) ? tr("Text als PDF sichern …")
         : type === 'application/epub+zip' ? tr("Kapitel als PDF sichern …")
-        : type === 'application/zip' ? tr("Dateiliste als PDF sichern …")
+        : /\.(zip|7z|rar)$/i.test(preview.name) ? tr("Dateiliste als PDF sichern …")
         : type.startsWith('video/') ? tr("Aktuelles Bild als PDF sichern …")
         : type.startsWith('model/') ? tr("Ansicht als PDF sichern …")
         : tr("Als PDF sichern …")
@@ -1444,10 +1444,10 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
           setWaitingForFile(false)
           importRef.current(files, pagesRef.current.length, true)
         }
-      } catch {
+      } catch (error) {
         if (live) {
           setWaitingForFile(false)
-          toast(tr("Keine Vorschau verfügbar."), true)
+          toast(error instanceof ImportError ? error.message : tr("Keine Vorschau verfügbar."), true)
         }
       }
     }
@@ -1666,6 +1666,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       </button>
     </div>
   )
+  const finderName = finderPath !== undefined ? preview?.name ?? folder?.current.name ?? (finderPath.split('/').at(-1) || tr("Schnellansicht")) : ''
+  const finderSuffix = /\.[a-z0-9]{1,10}$/i.exec(finderName)?.[0] ?? ''
   const inlineInvoice = (browsing || preview) && invoice && invoice.kind === 'invoice'
 
   return (
@@ -1675,7 +1677,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
       {finderPath !== undefined ? (
         <header className="finder-title" data-tauri-drag-region="deep">
-          <strong data-tauri-drag-region>{preview?.name ?? folder?.current.name ?? (finderPath.split('/').at(-1) || tr("Schnellansicht"))}</strong>
+          <strong data-tauri-drag-region="deep" title={finderName}>
+            <bdi data-tauri-drag-region>{finderName.slice(0, finderName.length - finderSuffix.length)}</bdi>{finderSuffix}
+          </strong>
           {pages.length > 1 && <span data-tauri-drag-region>{currentIndex + 1} / {pages.length}</span>}
         </header>
       ) : !start && (
@@ -1811,7 +1815,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             <FilePreview onAttachment={openAttachment} file={preview} paused={paused} remember={recovery && !quick} />
           </InvoicePreview>
         ) : quick && empty ? (
-          <p className="preview-message">{task || waitingForFile ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>
+          <p className="preview-message finder-status" role="status">{task || waitingForFile ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>
         ) : empty ? (
           <EmptyState sessions={sessions} onRecent={isDesktop && recovery ? item=>{
             if (task || switching.current) return

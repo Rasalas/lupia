@@ -21,6 +21,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
   const [url, setUrl] = useState('')
   const [info, setInfo] = useState<{ cover?: string; title?: string; artist?: string }>({})
   const [error, setError] = useState(false)
+  const [remux, setRemux] = useState(false)
   const path = pathOf(file)
   const [editing, setEditing] = useState(false)
   const editingPause = useRef(false)
@@ -35,6 +36,13 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (signal.aborted) {
         if (url.startsWith('blob:')) URL.revokeObjectURL(url)
         return
+      }
+      if (remux) {
+        if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+        return import('../model/matroska').then(m=>m.playMatroska(file,size,signal,()=>player.current, value=>{
+          src=value
+          setUrl(src)
+        }))
       }
       src = url
       setBytes(size)
@@ -53,7 +61,7 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (src.startsWith('blob:')) URL.revokeObjectURL(src)
       if (cover) URL.revokeObjectURL(cover)
     }
-  }, [file, video, paused, path])
+  }, [file, video, paused, path, remux])
 
   useEffect(() => {
     const el = player.current
@@ -83,10 +91,15 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (editingPause.current) { editingPause.current = false; return }
       if (el.isConnected && !el.ended && !el.error) paused.current = true
     },
-    onError: () => setError(true),
+    onError: () => {
+      if (!remux && /\.mkv$/i.test(file.name)) {
+        setUrl('')
+        setRemux(true)
+      } else setError(true)
+    },
   }
   return <div className="media-preview">
-    {video && path && <button className="button edit-video" onClick={() => {
+    {video && path && !remux && <button className="button edit-video" onClick={() => {
       editingPause.current = !!player.current && !player.current.paused
       player.current?.pause()
       setEditing(true)

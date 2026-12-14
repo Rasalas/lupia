@@ -1,4 +1,9 @@
 {
+  "{0} Dateien": "{0} files",
+  "1 Datei": "1 file",
+  "Nur das eingebettete Vorschaubild ist verfügbar.": "Only the embedded preview image is available.",
+  "RAW-Foto „{0}“ konnte nicht entwickelt werden.": "Could not decode RAW photo “{0}”.",
+  "Folie {0}": "Slide {0}",
   "Die Schnellansicht konnte nicht eingerichtet werden. Bitte prüfe die Installation und die Systemfreigaben.": "Could not set up quick preview. Check the installation and system permissions.",
   "Status wird geprüft …": "Checking status…",
   "Leertaste im Finder": "Space in Finder",

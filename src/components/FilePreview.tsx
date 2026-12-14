@@ -13,7 +13,7 @@ const TextReader = lazy(() => import('./TextReader'))
 
 export function FilePreview({ file, paused, remember, onAttachment }: { onAttachment:(file:File)=>void; file: File; paused: RefObject<boolean>; remember: boolean }) {
   const type = previewType(file.name)
-  if (/\.(docx|xlsx|odt|ods|ics|vcf|zip)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
+  if (/\.(docx|xlsx|odt|ods|ics|vcf|zip|7z|rar|doc|xls|pages|numbers)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
   if (type.startsWith('model/')) return <Suspense fallback={tr("Modell wird geöffnet …")}><ModelPreview file={file} /></Suspense>
   if (type === 'message/rfc822' || type === 'application/vnd.ms-outlook') {
     return <Suspense fallback={tr("Nachricht wird geöffnet …")}><MailPreview file={file} remember={remember} onAttachment={onAttachment} /></Suspense>

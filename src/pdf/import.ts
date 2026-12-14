@@ -1,5 +1,5 @@
 import { tr } from '../locale'
-import { fileType } from '../model/folder'
+import { fileType, rawTypes } from '../model/folder'
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
 import { PasswordError, UnsupportedEncryptionError, decryptPdf } from './decrypt'
@@ -22,15 +22,15 @@ export interface ImportOptions {
   notify?: (text: string) => void
 }
 
-export const ACCEPT = 'application/pdf,.pdf,image/*,.avif,.webp,.heic,.heif,.tif,.tiff,.svg,.jfif,.jpe'
+export const ACCEPT = 'application/pdf,.pdf,image/*,.avif,.webp,.heic,.heif,.tif,.tiff,.svg,.jfif,.jpe,' + Object.keys(rawTypes).map(ext=>'.'+ext).join(',')
 
 /** Most files make one source, a TIFF one per page, and a skipped password-protected PDF none. */
 export async function importFile(file: File, options: ImportOptions = {}): Promise<Source[]> {
-  if (/\.(pptx|odp)$/i.test(file.name)) {
+  if (/\.(pptx|odp|ppt|key)$/i.test(file.name)) {
     try {
       const pdf = await (await import('./slides')).slidesPdf(file)
       const doc = await importPdf(pdf,options)
-      return doc ? [{...doc, slideFormat:/\.odp$/i.test(file.name)?'odp':'pptx'}] : []
+      return doc ? [{...doc, slideFormat:file.name.split('.').at(-1)!.toLowerCase() as Source['slideFormat']}] : []
     } catch (e) {
       if (e instanceof ImportError) throw e
       throw new ImportError(tr("Die Präsentation konnte nicht gelesen werden."))

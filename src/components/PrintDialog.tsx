@@ -19,7 +19,7 @@ const modes = [
   ['original','Originalgröße',Scan],['fit','Einpassen',Scaling],['fill','Füllen',Maximize],['width','Breite in cm',MoveHorizontal],
 ] as const
 const format = (n:number) => n.toLocaleString(language(),{maximumFractionDigits:2})
-const printable = (name:string) => fileType(name).startsWith('image/') || /\.(pdf|eml|msg|pptx|odp|txt|md|markdown|log|csv|tsv)$/i.test(name)
+const printable = (name:string) => fileType(name).startsWith('image/') || /\.(pdf|eml|msg|pptx|odp|ppt|key|txt|md|markdown|log|csv|tsv)$/i.test(name)
 type PDF = Awaited<ReturnType<typeof loadPdfBytes>>
 
 function useAttachments(source:PrintSource, checked:number[]):{document?:PrintSource;error?:string} {

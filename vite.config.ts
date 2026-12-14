@@ -17,7 +17,7 @@ export default defineConfig(async ({ mode }) => {
     sample = await doc.saveAsBase64()
   }
   return {
-    plugins: [react(), pdfjsAssets(), libheifAssets(), ocrAssets()],
+    plugins: [react(), decoderNotices(), pdfjsAssets(), libheifAssets(), ocrAssets()],
     // Relative paths, so the same build works on GitHub Pages, GitLab Pages and in the desktop app.
     base: './',
     resolve: { alias: { buffer: 'buffer/', string_decoder: 'string_decoder/' } },
@@ -111,4 +111,16 @@ function ocrAssets(): Plugin {
       for (const [name, file] of Object.entries(files)) this.emitFile({ type: 'asset', fileName: `ocr/${name}`, source: readFileSync(file) })
     },
   }
+}
+
+// Keep license texts alongside the lazily loaded decoders in desktop and web builds.
+function decoderNotices(): Plugin {
+  const files = ['comlink/LICENSE', 'mediabunny/LICENSE', 'libarchive.js/LICENSE',
+    'libraw-wasm-nothread/LICENSE', '@christophervr/ole2/LICENSE', '@christophervr/ole2/NOTICE',
+    'cupertino-files/LICENSE', 'cupertino-files/THIRD-PARTY-NOTICES.md',
+    ...readdirSync(new URL('./node_modules/cupertino-files/LICENSES/',import.meta.url)).map(n=>'cupertino-files/LICENSES/'+n)]
+  return {name:'decoder-notices',generateBundle(){
+    for (const file of files) this.emitFile({ type:'asset', fileName:'licenses/'+file,
+      source:readFileSync(new URL('./node_modules/'+file,import.meta.url)) })
+  }}
 }

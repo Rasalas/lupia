@@ -182,7 +182,7 @@ fn allow_media(app: AppHandle, path: PathBuf) -> Result<u64, String> {
     if !path.is_file()
         || !matches!(
             ext.to_ascii_lowercase().as_str(),
-            "mp4" | "m4v" | "mov" | "webm" | "mp3" | "wav" | "m4a" | "ogg" | "oga" | "flac"
+            "mp4" | "m4v" | "mov" | "mkv" | "webm" | "mp3" | "wav" | "m4a" | "ogg" | "oga" | "flac"
         )
     {
         return Err("Unsupported media file".into());
