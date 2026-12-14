@@ -41,29 +41,45 @@ export function VideoEditor({ url, path, clip, close }: { url: string; path: str
   if (cursor < to) segments.push([cursor, to])
   const valid = from >= 0 && to <= duration && to > from && cuts.every(([a,b]) => a >= 0 && a < b && b <= duration) && segments.length > 0
   const seconds = segments.reduce((n,[a,b]) => n+b-a, 0)
-  // Check cuts on animation frames too. Native timeupdate can run several frames late.
+  // WebKit can throttle animation frames and timeupdate. Also wake up at the
+  // next cut, but always check the media clock in case playback stalled.
   const updatePreview = useEffectEvent((el:HTMLVideoElement) => {
-    setNow(el.currentTime)
-    if (!preview.current || el.paused || el.seeking) return
-    const next = segments.find(([,b]) => b > el.currentTime)
-    if (!next) { preview.current = false; el.pause() }
-    else if (el.currentTime < next[0]-.001) el.currentTime = next[0]
+    const time = el.currentTime
+    setNow(time)
+    if (!preview.current || el.seeking || (el.paused && !el.ended)) return
+    const next = segments.find(([,b]) => b > time)
+    if (!next) {
+      preview.current = false
+      el.pause()
+      const end = segments.at(-1)?.[1]
+      if (end !== undefined && time > end) el.currentTime = end
+    } else if (time < next[0]-.001) {
+      el.currentTime = next[0]
+    } else if (el.playbackRate > 0) {
+      return (next[1]-time)*1000/el.playbackRate
+    }
   })
   useEffect(() => {
     const video = player.current!
-    let frame = 0
+    let frame = 0, timer = 0
+    const update = () => {
+      clearTimeout(timer)
+      const delay = updatePreview(video)
+      if (delay !== undefined) timer = window.setTimeout(update, Math.max(8, delay))
+    }
     const tick = () => {
       updatePreview(video)
       if (!video.paused) frame = requestAnimationFrame(tick)
     }
-    const play = () => { cancelAnimationFrame(frame); tick() }
-    const update = () => updatePreview(video)
-    video.addEventListener('timeupdate',update)
+    const play = () => { cancelAnimationFrame(frame); update(); frame = requestAnimationFrame(tick) }
+    const events = ['timeupdate','seeked','ratechange','pause','ended']
+    for (const event of events) video.addEventListener(event,update)
     video.addEventListener('playing',play)
     return () => {
-      video.removeEventListener('timeupdate',update)
+      for (const event of events) video.removeEventListener(event,update)
       video.removeEventListener('playing',play)
       cancelAnimationFrame(frame)
+      clearTimeout(timer)
     }
   },[])
   const play = () => {

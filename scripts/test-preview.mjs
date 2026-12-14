@@ -587,9 +587,10 @@ for (const engine of [chromium, webkit]) {
     await page.locator('.video-editor button').filter({hasText:'Vorschau ·'}).click()
     await page.waitForFunction(()=>{
       const video=document.querySelector('.video-editor video')
-      return video.paused && video.currentTime>=1.4
+      return video.paused && !video.seeking && video.currentTime>1.3
     })
-    assert.ok(await page.locator('.video-editor video').evaluate(el=>el.currentTime<1.6))
+    const stoppedAt = await page.locator('.video-editor video').evaluate(el=>el.currentTime)
+    assert.ok(Math.abs(stoppedAt-1.4)<.02, `Clip should stop at 1.4 s, stopped at ${stoppedAt} s`)
     await page.getByText('MP4-Kopie sichern …').click()
     await page.getByText('MP4-Kopie gesichert.').waitFor()
     assert.deepEqual(await page.evaluate(()=>window.exported.segments),[[.3,1.4]])
