@@ -75,6 +75,8 @@ export const previewTypes: Record<string, string> = {
   db: 'application/vnd.sqlite3', sqlite: 'application/vnd.sqlite3', sqlite3: 'application/vnd.sqlite3',
   avi: 'video/x-msvideo',
   wmv: 'video/x-ms-wmv',
+  '3gp': 'video/3gpp', '3gpp': 'video/3gpp', '3g2': 'video/3gpp2',
+  mpg: 'video/mpeg', mpeg: 'video/mpeg', mpe: 'video/mpeg',
   opus: 'audio/opus',
   aac: 'audio/aac',
   aiff: 'audio/aiff', aif: 'audio/aiff',

@@ -7,6 +7,7 @@ import type { Clip } from './useABLoop'
 import { VideoEditor } from './VideoEditor'
 import {decode} from '../model/decoder'
 import { decoderFile, mediaSource, pathOf } from '../desktop'
+import { mediaFallback } from '../model/mediaFallback'
 import { previewType } from '../model/folder'
 import { RecordGroove } from './RecordGroove'
 import type { Tracking } from './useVideoTracking'
@@ -112,6 +113,12 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
   }
   if (error) return <p className="preview-message" role="alert">{tr("Wiedergabe nicht möglich. Die Datei ist beschädigt oder der benötigte Codec fehlt auf diesem Gerät.")}</p>
   if (!url) return <p className="preview-message" role="status">{convert?tr("Medienvorschau wird vorbereitet …"):tr("Wird geladen …")}</p>
+  const fallback = !convert && mediaFallback(file.name)
+  function convertPreview() {
+    change('off')
+    setUrl('')
+    setConvert(true)
+  }
   const props = {
     src: url, controls: false, preload: 'auto',
     onPlay: () => { paused.current = false },
@@ -120,12 +127,14 @@ export function MediaPreview({ file, paused, remember=false }: Props) {
       if (editingPause.current) { editingPause.current = false; return }
       if (el.isConnected && !el.ended && !el.error) paused.current = true
     },
+    onLoadedMetadata: ({ currentTarget: el }: SyntheticEvent<HTMLMediaElement>) => {
+      // Some players accept the audio track of a 3GP file but silently drop H.263.
+      if (fallback && fallback.video && el instanceof HTMLVideoElement && !el.videoWidth) convertPreview()
+    },
     onError: () => {
+      if (fallback) return convertPreview()
       change('off')
-      if (!convert && /\.(avi|wmv|opus|aac|aiff?)$/i.test(file.name)) {
-        setUrl('')
-        setConvert(true)
-      } else if (!remux && /\.mkv$/i.test(file.name)) {
+      if (!remux && /\.mkv$/i.test(file.name)) {
         setUrl('')
         setRemux(true)
       } else setError(true)

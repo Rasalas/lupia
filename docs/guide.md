@@ -81,7 +81,7 @@ Press **A** at the start of a passage and **B** at the end, or click the **A–B
 
 For a local video in the desktop app, click the scissors to open the selection in the video editor. Adjust the cut if needed and save an MP4 copy. To capture a single frame, click the camera, then copy the image or save a PNG. The camera freezes the frame at the video's own resolution without the player controls, even if playback continues.
 
-AVI, WMV, Opus, AAC and AIFF use the device player where available. If playback fails, desktop Lupia can use a local FFmpeg installation for temporary previews up to 128 MiB. The web and desktop apps also include a local fallback for input files up to 64 MiB, with up to about 96 MiB of converted output. Each conversion stops after 90 seconds. Clip editing is unavailable for converted previews.
+3GP (including 3GPP and 3G2), MPEG video (MPG, MPEG and MPE), AVI, WMV, Opus, AAC and AIFF use the device player where available. If playback fails, desktop Lupia can use a local FFmpeg installation for temporary previews up to 128 MiB. The web and desktop apps also include a local fallback for input files up to 64 MiB, with up to about 96 MiB of converted output. Each conversion stops after 90 seconds. Clip editing is unavailable for converted previews.
 
 Playback speed ranges from 0.5× to 2×. Load local SRT or WebVTT subtitles up to 5 MiB. Additional tracks depend on the player. Desktop video editing requires FFmpeg and FFprobe with H.264 encoding. Cuts produce a new MP4. Masks stay fixed throughout the video. Keep the audio, mute it or replace it with a microphone recording up to 16 MiB.
 

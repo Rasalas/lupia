@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fileType, imageTypes, makeFolder, previewType, previewTypes, visibleFiles, webFolder } from './folder'
+import { mediaFallback } from './mediaFallback'
 import config from '../../src-tauri/tauri.conf.json'
 
 describe('folder preview', () => {
@@ -20,6 +21,20 @@ describe('folder preview', () => {
     expect(folder?.entries.map((f) => f.name)).toEqual(['b.mov'])
     expect(folder?.imagesOnly).toBe(false)
     expect(webFolder([])).toBeUndefined()
+  })
+
+  it('routes phone and MPEG videos to the player and a matching fallback', () => {
+    for (const [ext, mime, format] of [
+      ['3GP', 'video/3gpp', 'mov'], ['3gpp', 'video/3gpp', 'mov'], ['3g2', 'video/3gpp2', 'mov'],
+      ['MPG', 'video/mpeg', 'mpeg'], ['mpeg', 'video/mpeg', 'mpeg'], ['mpe', 'video/mpeg', 'mpeg'],
+    ]) {
+      const file = 'clip.' + ext
+      expect(fileType(file)).toBe(mime)
+      expect(mediaFallback(file)).toEqual({format, video: true})
+      expect(config.bundle.fileAssociations.find(group => group.ext.includes(ext.toLowerCase()))?.mimeType).toBe(mime)
+    }
+    expect(mediaFallback('clip.mpg.m3u8')).toBeUndefined()
+    expect(mediaFallback('clip.constructor')).toBeUndefined()
   })
 
   it('keeps the native and web lists in sync', () => {

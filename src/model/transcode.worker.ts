@@ -1,19 +1,11 @@
 import createCore from '@ffmpeg/core'
 import core from '@ffmpeg/core/wasm?url'
+import { mediaFallback } from './mediaFallback'
 
-// Isolated in-memory filesystem. Only accept the named demuxers, never playlists.
-const formats: Record<string, string> = {
-  avi: 'avi',
-  wmv: 'asf',
-  aiff: 'aiff',
-  aif: 'aiff',
-  opus: 'ogg',
-  aac: 'aac',
-}
 async function transcode(file: File, webm: boolean) {
-  const ext = file.name.split('.').at(-1)!.toLowerCase()
-  if (!Object.hasOwn(formats, ext) || file.size > 64 * 1024 * 1024) throw Error()
-  const video = ext === 'avi' || ext === 'wmv'
+  const input = mediaFallback(file.name)
+  if (!input || file.size > 64 * 1024 * 1024) throw Error()
+  const { format, video } = input
   const output = video ? (webm ? 'preview.webm' : 'preview.mp4') : 'preview.wav'
   const wasmURL = new URL(core, import.meta.url).href
   const ff = await createCore({ mainScriptUrlOrBlob: '#' + btoa(JSON.stringify({ wasmURL })) })
@@ -21,7 +13,7 @@ async function transcode(file: File, webm: boolean) {
   const args = video
     ? [
         '-map',
-        '0:v:0',
+        format === 'mov' ? '0:v:0?' : '0:v:0', // 3GP may contain just a voice recording.
         '-map',
         '0:a:0?',
         '-vf',
@@ -39,7 +31,7 @@ async function transcode(file: File, webm: boolean) {
     '-protocol_whitelist',
     'file',
     '-f',
-    formats[ext],
+    format,
     '-i',
     'input',
     '-sn',

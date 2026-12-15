@@ -5,14 +5,16 @@ import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { zipSync } from 'fflate'
 import { chromium, webkit } from 'playwright'
-import { resolve, basename } from 'node:path'
+import { resolve, basename, dirname } from 'node:path'
 
 const directory = mkdtempSync(resolve(tmpdir(), 'lupia-codecs-'))
 try {
   const samples = process.argv.slice(2)
   if (!samples.length) {
-    for (const ext of ['avi', 'wmv', 'opus', 'aac', 'aiff']) {
-      const input = ['avi', 'wmv'].includes(ext) ? ['-f', 'lavfi', '-i', 'color=blue:size=128x72'] : []
+    const codecs = { '3gp': 'h263', '3g2': 'mpeg4', mpg: 'mpeg1video', mpeg: 'mpeg2video' }
+    for (const ext of ['avi', 'wmv', ...Object.keys(codecs), 'opus', 'aac', 'aiff']) {
+      const video = ['avi', 'wmv'].includes(ext) || codecs[ext]
+      const input = video ? ['-f', 'lavfi', '-i', 'testsrc2=size=176x144:rate=25'] : []
       const path = resolve(directory, 'fixture.' + ext)
       execFileSync('ffmpeg', [
         '-nostdin',
@@ -25,6 +27,7 @@ try {
         'sine=frequency=300',
         '-t',
         '0.6',
+        ...(codecs[ext] ? ['-c:v', codecs[ext], '-c:a', ext.startsWith('3') ? 'aac' : 'mp2'] : []),
         path,
       ])
       samples.push(path)
@@ -49,6 +52,16 @@ try {
       )
       await p.goto('http://localhost/')
       for (const path of samples) {
+        // A readable audio track alone can make a video look playable.
+        // Test the actual player as well as the forced fallback for these fixtures.
+        if (dirname(path) === directory && /\.(3gp|3g2|mpg|mpeg)$/.test(path)) {
+          await p.goto('http://localhost/')
+          await p.locator('input[type=file]').first().setInputFiles(path)
+          await p.waitForFunction(() => {
+            const v = document.querySelector('.media-preview video')
+            return v?.readyState >= 2 && v.videoWidth === 176 && v.videoHeight === 144
+          }, null, { polling: 100, timeout: 30000 })
+        }
         const pkg = /\.(dmg|exe|apk)$/.test(path)
         const worker =
           '/assets/' +

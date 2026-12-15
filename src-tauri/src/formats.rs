@@ -202,12 +202,14 @@ fn transcode(path: &Path) -> Result<Vec<u8>, String> {
     let format = match ext.as_str() {
         "avi" => "avi",
         "wmv" => "asf",
+        "3gp" | "3gpp" | "3g2" => "mov",
+        "mpg" | "mpeg" | "mpe" => "mpeg",
         "aif" | "aiff" => "aiff",
         "opus" => "ogg",
         "aac" => "aac",
         _ => return Err("Unsupported container".into()),
     };
-    let video = matches!(format, "avi" | "asf");
+    let video = matches!(format, "avi" | "asf" | "mov" | "mpeg");
     let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
     let out = dir.path().join("preview.mp4");
     let mut cmd = crate::video::tool("ffmpeg");
@@ -224,7 +226,8 @@ fn transcode(path: &Path) -> Result<Vec<u8>, String> {
     .arg(path)
     .args(["-sn", "-dn", "-map_metadata", "-1", "-threads", "3"]);
     if video {
-        cmd.args(["-map","0:v:0","-map","0:a:0?","-vf",
+        let stream = if format == "mov" { "0:v:0?" } else { "0:v:0" };
+        cmd.args(["-map",stream,"-map","0:a:0?","-vf",
             "scale=w='min(iw,1600)':h='min(ih,1000)':force_original_aspect_ratio=decrease:force_divisible_by=2",
             "-c:v","libx264","-preset","veryfast","-pix_fmt","yuv420p"]);
     } else {
@@ -307,10 +310,10 @@ mod tests {
     #[ignore = "requires local FFmpeg with encoders"]
     fn preview_media_containers() {
         let dir = tempfile::tempdir().unwrap();
-        for ext in ["avi", "wmv", "opus", "aac", "aiff"] {
+        for ext in ["avi", "wmv", "3GP", "mpg", "mpeg", "opus", "aac", "aiff"] {
             let file = dir.path().join(format!("sample.{ext}"));
-            let input = if matches!(ext, "avi" | "wmv") {
-                "color=blue:size=128x72"
+            let input = if matches!(ext, "avi" | "wmv" | "3GP" | "mpg" | "mpeg") {
+                "color=blue:size=176x144"
             } else {
                 "sine=frequency=300"
             };
@@ -324,8 +327,17 @@ mod tests {
                 input,
                 "-t",
                 "0.2",
-            ])
-            .arg(&file);
+            ]);
+            let codec = match ext {
+                "3GP" => Some("h263"),
+                "mpg" => Some("mpeg1video"),
+                "mpeg" => Some("mpeg2video"),
+                _ => None,
+            };
+            if let Some(codec) = codec {
+                cmd.args(["-c:v", codec]);
+            }
+            cmd.arg(&file);
             run(cmd, 10).unwrap();
             let output = transcode(&file).unwrap_or_else(|e| panic!("{ext} failed: {e}"));
             assert_eq!(&output[4..8], b"ftyp");

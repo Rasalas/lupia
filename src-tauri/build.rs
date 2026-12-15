@@ -20,6 +20,20 @@ fn main() {
         "cargo:rustc-env=PREVIEW_EXTENSIONS={}",
         extensions.join(",")
     );
+    let media_extensions: Vec<_> = associations
+        .iter()
+        .filter(|group| {
+            group["mimeType"]
+                .as_str()
+                .is_some_and(|mime| mime.starts_with("video/") || mime.starts_with("audio/"))
+        })
+        .flat_map(|group| group["ext"].as_array().expect("media extensions"))
+        .map(|value| value.as_str().expect("extension"))
+        .collect();
+    println!(
+        "cargo:rustc-env=PREVIEW_MEDIA_EXTENSIONS={}",
+        media_extensions.join(",")
+    );
     let text_extensions: Vec<_> = associations
         .iter()
         .filter(|group| group["mimeType"] == "text/plain")

@@ -3,6 +3,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use tauri::{AppHandle, Manager};
 
+const VIDEO_INPUT: [&str; 4] = [
+    "-protocol_whitelist",
+    "file",
+    "-format_whitelist",
+    "mov,matroska,webm,mpeg",
+];
+
 pub(crate) fn tool(name: &str) -> Command {
     #[cfg(target_os = "macos")]
     for dir in ["/opt/homebrew/bin", "/usr/local/bin"] {
@@ -82,12 +89,9 @@ pub async fn video_rate(app: AppHandle, path: PathBuf) -> Result<f64, String> {
                 "stream=avg_frame_rate",
                 "-of",
                 "csv=p=0",
-                "-protocol_whitelist",
-                "file",
-                "-format_whitelist",
-                "mov,matroska,webm",
-                "-i",
             ])
+            .args(VIDEO_INPUT)
+            .arg("-i")
             .arg(path)
             .output()
             .map_err(|e| e.to_string())?;
@@ -119,12 +123,6 @@ fn encode(
         "Für den Videoschnitt werden FFmpeg und FFprobe benötigt.",
         "Video editing requires FFmpeg and FFprobe.",
     );
-    let inputs = [
-        "-protocol_whitelist",
-        "file",
-        "-format_whitelist",
-        "mov,matroska,webm",
-    ];
     let probe = tool("ffprobe")
         .args([
             "-v",
@@ -136,7 +134,7 @@ fn encode(
             "-of",
             "csv=p=0",
         ])
-        .args(inputs)
+        .args(VIDEO_INPUT)
         .arg("-i")
         .arg(path)
         .output()
@@ -153,11 +151,19 @@ fn encode(
     let mut command = tool("ffmpeg");
     command
         .args(["-nostdin", "-n", "-loglevel", "error"])
-        .args(inputs)
+        .args(VIDEO_INPUT)
         .arg("-i")
         .arg(path);
     if let Some(recording) = voice {
-        command.args(inputs).arg("-i").arg(recording);
+        command
+            .args([
+                "-protocol_whitelist",
+                "file",
+                "-format_whitelist",
+                "mov,matroska,webm",
+            ])
+            .arg("-i")
+            .arg(recording);
     }
     command.arg("-filter_complex").arg(graph).args([
         "-map", "[v]", "-c:v", "libx264", "-crf", "18", "-preset", "fast",

@@ -207,26 +207,9 @@ fn allow_media(app: AppHandle, path: PathBuf) -> Result<u64, String> {
         .and_then(|e| e.to_str())
         .unwrap_or_default();
     if !path.is_file()
-        || !matches!(
-            ext.to_ascii_lowercase().as_str(),
-            "mp4"
-                | "m4v"
-                | "mov"
-                | "mkv"
-                | "webm"
-                | "mp3"
-                | "wav"
-                | "m4a"
-                | "ogg"
-                | "oga"
-                | "flac"
-                | "avi"
-                | "wmv"
-                | "opus"
-                | "aac"
-                | "aiff"
-                | "aif"
-        )
+        || !env!("PREVIEW_MEDIA_EXTENSIONS")
+            .split(',')
+            .any(|allowed| ext.eq_ignore_ascii_case(allowed))
     {
         return Err("Unsupported media file".into());
     }
