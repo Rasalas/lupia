@@ -1,6 +1,6 @@
 [package]
 name = "lupia"
-version = "0.5.19"
+version = "0.5.20"
 description = "Dateien ansehen, Ordner durchblättern und PDFs bearbeiten"
 authors = ["Torben Buck"]
 license = "MIT"
@@ -52,7 +52,7 @@ serde = { version = "1", features = ["derive"] }
 objc2 = "0.6"
 objc2-service-management = { version = "0.3", default-features = false, features = ["std", "objc2", "objc2-foundation", "SMAppService"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSBundle", "NSError", "NSData", "NSString", "NSURL", "NSValue", "NSUserDefaults", "NSNotification", "NSOperation", "NSTimer", "block2"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["libc", "NSRunningApplication", "NSWorkspace", "NSEvent", "NSView", "NSScreen", "NSGraphics", "NSAccessibility", "NSAccessibilityProtocols", "NSAccessibilityConstants", "NSButton", "NSControl", "block2", "objc2-core-foundation", "NSOpenPanel", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSSavePanel", "NSWindow", "NSApplication", "objc2-uniform-type-identifiers"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["libc", "NSRunningApplication", "NSWorkspace", "NSEvent", "NSView", "NSScreen", "NSGraphics", "NSAccessibility", "NSAccessibilityProtocols", "NSAccessibilityConstants", "NSButton", "NSControl", "block2", "objc2-core-foundation", "NSOpenPanel", "NSPasteboard", "NSPrintInfo", "NSPrintOperation", "NSSavePanel", "NSTrackingArea", "NSWindow", "NSApplication", "objc2-uniform-type-identifiers"] }
 objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
 
 [dev-dependencies]

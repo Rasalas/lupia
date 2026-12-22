@@ -586,6 +586,24 @@ private final class Agent: NSObject, NSApplicationDelegate {
     return true
   }
 
+  // The preview had the keyboard, for example to copy text. It activates Finder
+  // first, so replay the arrow key once Finder receives input again.
+  private func forward(_ key: CGKeyCode, attempts: Int = 15) {
+    guard active?.followsFinder == true, attempts > 0 else { return }
+    let front = NSWorkspace.shared.frontmostApplication
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) { [weak self] in
+      guard let front, front.bundleIdentifier == finderID else {
+        self?.forward(key, attempts: attempts - 1)
+        return
+      }
+      for down in [true, false] {
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: down)
+        event?.flags = [.maskNumericPad, .maskSecondaryFn]
+        event?.postToPid(front.processIdentifier)
+      }
+    }
+  }
+
   // Keep the last routing decision in the menu without retaining a file name.
   private func fallback(_ reason: String) {
     let label = "Quick Look · " + reason
@@ -599,6 +617,10 @@ private final class Agent: NSObject, NSApplicationDelegate {
     let selected = ms()
     viewer.onStage = { [weak self, weak viewer] stage in
       guard let self, let viewer, self.active === viewer else { return }
+      if stage.hasPrefix("key "), let key = CGKeyCode(stage.dropFirst(4)) {
+        self.forward(key)
+        return
+      }
       if stage == "shown" {
         self.timing = "Finder \(selected) · " + tr("Fenster", "Window") + " \(ms()) ms"
       } else if stage == "painted" {

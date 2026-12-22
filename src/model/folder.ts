@@ -140,6 +140,8 @@ export interface Folder {
   entries: FolderEntry[]
   current: FolderEntry
   imagesOnly: boolean
+  /** Opened by choosing a single image, whatever is shown since. */
+  fromImage?: boolean
 }
 
 const order = new Intl.Collator('de', { numeric: true, sensitivity: 'base' })
@@ -149,7 +151,8 @@ export function makeFolder(name: string, files: FolderEntry[], selected?: string
     .sort((a, b) => order.compare(a.name, b.name) || a.name.localeCompare(b.name))
   const current = selected ? entries.find((file) => file.name === selected) : entries.find(file => fileType(file.name)) ?? entries[0]
   if (!current) return
-  return { name, entries, current, imagesOnly: !!selected && fileType(current.name).startsWith('image/') }
+  const fromImage = !!selected && fileType(current.name).startsWith('image/')
+  return { name, entries, current, imagesOnly: fromImage, fromImage }
 }
 
 export function webFolder(files: File[]) {

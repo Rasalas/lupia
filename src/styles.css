@@ -95,7 +95,8 @@ button { font: inherit; color: inherit; }
   opacity:0;
   transition:opacity .15s;
 }
-.app:has(.finder-title) .media-preview:has(> .video-viewport):is(:hover,:focus-within) .playback { opacity:1; }
+.app:has(.finder-title) .media-preview:has(> .video-viewport):is(:hover,:focus-within) .playback,
+.app[data-pointer] .media-preview:has(> .video-viewport) .playback { opacity:1; }
 .finder-title {
   position:absolute;
   inset:0 0 auto;
@@ -1418,6 +1419,8 @@ dialog.invoice-panel::backdrop { background: rgb(0 0 0 / .3); }
 
 /* The document's pages and the neighbouring files are separate navigation levels. */
 .viewer-pages.is-photo { min-height: 100%; justify-content: center; }
+.viewer-pages.is-movable { cursor: grab; }
+.viewer-pages.is-movable:active { cursor: grabbing; }
 .folder-bar { display: flex; align-items: center; flex: 1 1 0; min-width: 0; gap: 2px; }
 .folder-bar .tool { flex: none; }
 .folder-bar .title { flex: 1; margin-left: 6px; padding: 0; }

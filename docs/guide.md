@@ -6,7 +6,7 @@
 
 Drag a file into the window, press ⌘O or Ctrl+O, or paste text or an image. For pasted text, Lupia suggests a format such as Markdown, JSON, HTML, SQL or CSV. Change the format above the preview to see another rendering of the same text.
 
-On desktop, opening a photo lets you browse neighboring pictures with ← and →. Choose **All files** to include other supported formats. The **Files** sidebar lists items in the folder. The **Pages** sidebar shows the pages you can edit in the current document. Use the home button to return to the start screen. The desktop app asks before moving a file to the trash and protects files with pending edits.
+On desktop, opening a photo lets you browse neighboring pictures with ← and →. Choose **All files** to include other supported formats. The **Files** sidebar lists items in the folder. The **Pages** sidebar shows the pages you can edit in the current document. A single image opens without the sidebar. Lupia remembers whether you last showed or hid it, separately for images and documents. Use the home button to return to the start screen. The desktop app asks before moving a file to the trash and protects files with pending edits.
 
 Open Settings with the gear on the home screen or the three-dot menu in a document. In **General**, choose English, German or the system language. The system option uses English unless the system language is German. Choose light, dark or system appearance independently.
 
@@ -18,7 +18,7 @@ Lupia recognizes printed English and German on images and pages without a text l
 
 Recognized text is selectable and searchable. Duplicates share the original page’s recognition results. You cannot edit or undo recognized text. Saving a searchable PDF includes a text layer inside the crop. Some characters outside the Western European character set may become question marks.
 
-To copy an image region, drag from a blank area and press ⌘C or Ctrl+C. Hold Option or Alt as you drag to start on text. Use **More** to copy the whole image or page as PNG.
+To copy an image region from a document, drag from a blank area and press ⌘C or Ctrl+C. Hold Option or Alt as you drag to start on text or to select a region of a photo. Use **More** to copy the whole image or page as PNG.
 
 ### Highlights, notes and forms
 
@@ -72,6 +72,8 @@ By default Lupia rebuilds a searchable layer outside the marks. It removes inter
 Press F5 to present from the beginning of a PDF, PPT, PPTX, Keynote or ODP file, or Shift+F5 to start here. Move the pointer to reveal controls and try the laser pointer. Set automatic advance to 5, 10, 15 or 30 seconds. Space pauses automatic advance or advances manually. Esc returns to the last displayed page. Legacy PPT and Keynote previews reflow slide text. PPTX and ODP previews include text, simple shapes and embedded PNG and JPEG images. Fonts, colors and layout may differ. Animations, masters and complex charts are omitted.
 
 Media support depends on installed codecs. If the player cannot open MKV directly, Lupia can repackage compatible tracks such as H.264 and AAC into MP4 locally for playback. This leaves the original unchanged. Large files require streaming support. Playback starts where permitted. After you pause, browsing to another file keeps it paused until you press Play. Space toggles playback. Shift+←/→ skips five seconds and Alt+←/→ skips ten. Swipe horizontally over a video to scrub. Move slowly for fine adjustments or swipe faster to cover more time. Hold Shift for extra precision. When dragging the timeline, move the pointer farther above or below the track to slow down. Playback resumes on release if the video was playing. Comma and period step by a frame, approximately for variable frame rates. Bookmark and annotate a timestamp or pause a video to copy recognized text.
+
+Photos open fitted to the window, and small pictures keep their original size. At 100%, one image pixel equals one display point. Use − and + in the toolbar, or click the percentage for more sizes. Double-click a photo to switch between the whole picture and its actual size, and drag an enlarged photo to move it. Right-click a photo to copy all or part of it, rotate, flip, adjust, zoom, print or save it. Flipping makes existing markup part of the picture. Undo restores it.
 
 Pinch or hold ⌘/Ctrl while scrolling over a photo or video to zoom toward the pointer. Drag an enlarged video to move the crop. Click the percentage to fit the video again. Horizontal swipes still scrub.
 

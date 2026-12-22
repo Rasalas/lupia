@@ -32,6 +32,7 @@ Additional tests in [scripts](../scripts) run individually with Node. Install Po
 | `test-scrub.mjs` | Video scrubbing, trackpad direction, precision dragging and playback state in WebKit and Chromium with H.264 playback |
 | `test-reading.mjs`, `test-moved-highlight.mjs` | Nested attachments, notes, zoom, long QR links and moved highlights |
 | `test-photo.mjs`, `test-scan.mjs`, `test-codes.mjs` | Image editing, OCR and barcodes |
+| `test-images.mjs` | Image sizes, sidebar memory, context menu and Space in a simulated Windows app |
 | `test-actions.mjs`, `test-invoice.mjs` | Tools, signatures and embedded invoices |
 | `test-print.mjs`, `test-formats.mjs`, `test-export.mjs` | Print layouts, attachments, PDF output and image exports |
 

@@ -59,11 +59,14 @@ import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
 import { extraImages, fileType, makeFolder, previewType, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
 import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
+import { pointerAt, useFinderKeyboard, useFinderPointer } from './finderWindow'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
 import type { Annotation } from './model/types'
 
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3, 4]
+// Photos can be far larger than the window.
+const PHOTO_STEPS = [0.05, 0.1, 0.15, ...ZOOM_STEPS]
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
 const macWindow = isDesktop && navigator.platform.startsWith('Mac')
 
@@ -87,9 +90,18 @@ type MenuState = { x: number; y: number } & (
   /** `from` is the page whose hover actions opened it, `on` the page of a context menu. */
   | { kind: 'page'; from?: string; on?: string }
   | { kind: 'file'; entry: FolderEntry }
+  /** `text` is what was selected when the menu opened. */
+  | { kind: 'image'; id: string; text: string }
   | { kind: 'gap'; at: number }
   | { kind: 'document' | 'preview' | 'more' | 'zoom' | 'open' | 'save' }
 )
+
+// Images open without a sidebar until the user shows it; documents and folders are the other way round.
+const sidebarKey = (folder?: Folder) => folder?.fromImage ? 'sidebar-image' : 'sidebar-document'
+const sidebarWanted = (folder?: Folder, pages = 1) => {
+  const saved = localStorage.getItem(sidebarKey(folder))
+  return saved ? saved === 'open' : !folder?.fromImage || pages > 1
+}
 
 function changed(doc: State) {
   if (!pagesOf(doc).length) return false
@@ -113,7 +125,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const [scrollRequest, setScrollRequest] = useState(0)
   const [sideMode, setSideMode] = useState<'files' | 'pages'>('files')
   const paused = useRef(false)
-  const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth > 820)
+  const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth > 820 && sidebarWanted())
   const [bindings, setBindings] = useState(readBindings)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>()
   const [proof,setProof] = useState<PrintSource>()
@@ -146,6 +158,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     return () => { window.removeEventListener('pagehide', clear); clear() }
   }, [pdfPasswords])
   const [passwordRequest, setPasswordRequest] = useState<PasswordRequest | null>(null)
+  const [fullscreen, setFullscreen] = useState(false)
+  useFinderPointer(finderPath !== undefined)
+  useFinderKeyboard(!!finderPath, fullscreen || !!passwordRequest)
   const currentPassword = useRef(passwordRequest)
   currentPassword.current = passwordRequest
   const disposed = useRef(false)
@@ -490,7 +505,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       setSideMode('files')
       setSelecting(false)
       if (compact || quick || next.entries !== folder?.entries) {
-        setSidebarOpen(!compact && !quick && (next.entries.length > 1 || pagesOf(doc).length > 1))
+        setSidebarOpen(!compact && !quick && (next.entries.length > 1 || pagesOf(doc).length > 1) &&
+          sidebarWanted(next, pagesOf(doc).length))
       }
       setQuery('')
       setSearchOpen(false)
@@ -594,7 +610,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     if (!pagesRef.current.length) {
       setFolder(undefined)
       setPreview(undefined)
-      setSidebarOpen(!compact)
+      setSidebarOpen(!compact && sidebarWanted())
     }
     dispatch({ type: 'import', sources, before })
   }
@@ -756,9 +772,22 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     } finally { setTask(null) }
   }
 
+  const photo = pages.length === 1 && state.sources[pages[0].sourceId].kind === 'image'
+  const zoomStep = (dir: 1 | -1) => {
+    const steps = photo ? PHOTO_STEPS : ZOOM_STEPS
+    // The viewer reports its scale after rendering, too late for quick repeated steps.
+    const from = typeof zoom === 'number' ? zoom : scale
+    return dir > 0 ? steps.find((s) => s > from + 0.001) : steps.findLast((s) => s < from - 0.001)
+  }
   const zoomBy = (dir: 1 | -1) => {
-    const next = dir > 0 ? ZOOM_STEPS.find((s) => s > scale + 0.001) : ZOOM_STEPS.findLast((s) => s < scale - 0.001)
-    setZoom(next ?? (dir > 0 ? ZOOM_STEPS.at(-1)! : ZOOM_STEPS[0]))
+    const next = zoomStep(dir)
+    if (next) setZoom(next)
+  }
+
+  const toggleSidebar = () => {
+    // On phones it covers the document and closes by itself, which says nothing about a preference.
+    if (!compact && !quick) localStorage.setItem(sidebarKey(folder), sidebarOpen ? 'closed' : 'open')
+    setSidebarOpen(!sidebarOpen)
   }
 
   const select = useCallback((id: string, mode: 'single' | 'toggle' | 'range') => {
@@ -770,6 +799,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
 
   const restore = (session: Session) => {
     discard(session)
+    setSidebarOpen(!compact && sidebarWanted())
     dispatch({ type: 'restore', restoredEdit: session.editedSinceSave, title: session.title, pages: session.pages, sources: session.sources, fields: session.fields, ocr: session.ocr })
   }
 
@@ -1032,8 +1062,11 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     {label:inPlace === 'pdf' ? tr("Mit Passwort schützen …") : tr("Als geschützte PDF sichern …"), icon:'shield', run:() => setExportMode('protect')},
     ...(pages.length > 1 ? [{label:tr("Einzel-PDFs sichern …"),icon:'split' as const,run:() => setExportMode('split')}] : []),
   ]
+  const wholeItem: MenuItem = photo
+    ? { label: tr("An Fenster anpassen"), icon: 'fitPage', run: () => setZoom('window') }
+    : { label: tr("Ganze Seite"), icon: 'fitPage', disabled: zoom === 'page', run: () => setZoom('page') }
   const zoomMenu = (): MenuItem[] => [
-    { label: tr("Ganze Seite"), icon: 'fitPage', run: () => setZoom('page') },
+    wholeItem,
     { label: tr("An Breite anpassen"), icon: 'fitWidth', run: () => setZoom('fit') },
     { label: tr("Originalgröße"), shortcut: shortcutLabel(bindings.actual), run: () => setZoom(1) },
     'separator',
@@ -1047,6 +1080,62 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       toast(area ? tr("Bereich kopiert.") : tr("Bild kopiert."), true)
     } catch { toast(tr("Das Bild konnte nicht in die Zwischenablage kopiert werden.")) }
   }
+  const mirror = async (id: string, direction: 'horizontal' | 'vertical') => {
+    const page = pages.find((p) => p.id === id)
+    if (!page || task) return
+    setTask({ label: tr("Bild wird gespiegelt"), progress: null })
+    try {
+      const { mirroredImage } = await import('./components/photoPixels')
+      dispatch({ type: 'adjustImage', pageId: id, source: await mirroredImage(page, state.sources, state.fields, direction) })
+      if (page.annotations?.length) toast(tr("Markierungen sind jetzt Teil des Bildes."), true)
+    } catch (e) {
+      console.warn(e)
+      toast(tr("Das Bild konnte nicht verarbeitet werden. Versuche ein kleineres Bild."))
+    } finally { setTask(null) }
+  }
+  const mirrorItems = (id: string): MenuItem[] => [
+    { label: tr("Horizontal spiegeln"), icon: 'mirrorX', run: () => void mirror(id, 'horizontal') },
+    { label: tr("Vertikal spiegeln"), icon: 'mirrorY', run: () => void mirror(id, 'vertical') },
+  ]
+  const imageMenu = (id: string, text: string): MenuItem[] => {
+    const page = pages.find((p) => p.id === id)
+    if (!page) return []
+    const editable = !quick && !focus
+    return [
+      ...(text ? [{ label: tr("Text kopieren"), icon: 'text' as const, run: () => copyText(text) }] : []),
+      { label: tr("Bild kopieren"), icon: 'duplicate', shortcut: MOD + 'C', run: () => void copyImage(page) },
+      ...(editable ? [
+        { label: tr("Bereich kopieren"), icon: 'square' as const, shortcut: shortcutLabel(bindings.area), run: () => startArea(id) },
+        'separator' as const,
+        { label: tr("Nach links drehen"), icon: 'rotateLeft' as const, shortcut: shortcutLabel(bindings.left), run: () => onHoveredPage(id, { type: 'rotate', delta: -90 }) },
+        { label: tr("Nach rechts drehen"), icon: 'rotateRight' as const, shortcut: shortcutLabel(bindings.right), run: () => onHoveredPage(id, { type: 'rotate', delta: 90 }) },
+        ...mirrorItems(id),
+        { label: tr("Bild anpassen …"), icon: 'crop' as const, shortcut: shortcutLabel(bindings.crop), run: () => setPhotoId(id) },
+      ] : []),
+      'separator',
+      { label: tr("Vergrößern"), icon: 'zoomIn', shortcut: `${MOD}+`, disabled: !zoomStep(1), run: () => zoomBy(1) },
+      { label: tr("Verkleinern"), icon: 'zoomOut', shortcut: `${MOD}−`, disabled: !zoomStep(-1), run: () => zoomBy(-1) },
+      wholeItem,
+      { label: tr("Originalgröße"), shortcut: editable ? shortcutLabel(bindings.actual) : undefined, run: () => setZoom(1) },
+      ...(!quick ? [
+        'separator' as const,
+        { label: focus ? tr("Fokus beenden") : tr("Fokusansicht"), icon: 'images' as const, shortcut: tr("Leertaste"), run: () => setFocus(!focus) },
+        { label: tr("Drucken …"), icon: 'print' as const, shortcut: `${MOD}P`, run: print },
+      ] : []),
+      ...(editable ? [
+        { label: tr("Kopie sichern …"), icon: 'export' as const, run: () => setExportMode('pdf') },
+        'separator' as const,
+        ...fileActions(folder?.current),
+      ] : []),
+    ]
+  }
+  const onPageMenu = (e: MouseEvent, id: string) => {
+    const page = pages.find((p) => p.id === id)
+    if (!page || state.sources[page.sourceId].kind !== 'image' || cropping || task ||
+      (e.target as Element).closest('input, textarea, [contenteditable]')) return
+    e.preventDefault()
+    setMenu({ x: e.clientX, y: e.clientY, kind: 'image', id, text: getSelection()?.toString().trim() ?? '' })
+  }
   // macOS can send Edit > Copy without a corresponding keydown in the web view.
   useEffect(() => {
     const copy = (event: ClipboardEvent) => {
@@ -1057,12 +1146,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     document.addEventListener('copy',copy)
     return () => document.removeEventListener('copy',copy)
   }, [areaPage])
-  const startArea = () => {
-    if (!state.current) return
-    const page = document.querySelectorAll('.viewer-page')[currentIndex]
+  const startArea = (id = state.current) => {
+    if (!id) return
+    const page = document.querySelectorAll('.viewer-page')[pages.findIndex((p) => p.id === id)]
     if (page && page.getBoundingClientRect().bottom < 100) page.scrollIntoView({ block: 'center' })
     setTool('select')
-    setAreaPage(state.current)
+    setAreaPage(id)
     if (compact) setSidebarOpen(false)
     getSelection()?.removeAllRanges()
   }
@@ -1083,16 +1172,16 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       toast(tr("„") + entry.name + tr("“ wurde in den Papierkorb verschoben."), true)
     } catch { toast(tr("Die Datei konnte nicht in den Papierkorb verschoben werden.")) }
   }
+  const copyText = (s: string) => void navigator.clipboard.writeText(s).then(() => toast(tr("Kopiert."),true)).catch(() => toast(tr("Kopieren fehlgeschlagen.")))
   const fileActions = (entry?: FolderEntry, context = false): MenuItem[] => {
     if (!entry || !folder || quick) return []
-    const copy = (s: string) => void navigator.clipboard.writeText(s).then(() => toast(tr("Kopiert."),true)).catch(() => toast(tr("Kopieren fehlgeschlagen.")))
     const items: MenuItem[] = []
     if (context && entry !== folder.current) items.push({ label:tr("Anzeigen"), icon:'open', run:() => void showEntry({...folder,current:entry}) })
     if (context && entry === folder.current) items.push({ label:tr("Drucken …"), icon:'print', run:print })
     if (entry.path) items.push({ label: navigator.platform.startsWith('Mac') ? tr("Im Finder zeigen") : tr("Im Ordner zeigen"), icon:'open', run: () =>
       void import('@tauri-apps/plugin-opener').then(m => m.revealItemInDir(entry.path!)).catch(() => toast(tr("Ordner konnte nicht geöffnet werden."))) })
-    items.push({ label:tr("Dateinamen kopieren"), icon:'duplicate', run:() => copy(entry.name) })
-    if (entry.path) items.push({ label:tr("Pfad kopieren"), icon:'duplicate', run:() => copy(entry.path!) })
+    items.push({ label:tr("Dateinamen kopieren"), icon:'duplicate', run:() => copyText(entry.name) })
+    if (entry.path) items.push({ label:tr("Pfad kopieren"), icon:'duplicate', run:() => copyText(entry.path!) })
     if (entry.path) items.push('separator', { label: tr("Datei in den Papierkorb …"), icon: 'trash', disabled: !!task || !!cropping || edited.has(entry), danger: true, run: () => void trashFile(entry) })
     return items
   }
@@ -1107,7 +1196,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     {label:tr("Dokumente vergleichen …"),icon:'duplicate',run:()=>setComparing(true)},
     ...(inPlace ? [] : searchableItem),
     ...(readText && !redacted ? [{label:tr("Erkannten Text korrigieren …"), icon:'scanText' as const,run:()=>setCorrecting(true)}] : []),
-    ...(source?.kind==='image' ? [{label:tr("Bild anpassen …"),icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}] : []),
+    ...(source?.kind==='image' ? [{label:tr("Bild anpassen …"),icon:'crop' as const,shortcut:shortcutLabel(bindings.crop),run:()=>setPhotoId(pages[currentIndex].id)}, ...mirrorItems(pages[currentIndex].id)] : []),
     { label:tr("Von Anfang an präsentieren"), icon:'fitPage', shortcut:shortcutLabel(bindings.present), run:()=>setPresenting(0) },
     { label: tr("Markierungen und Notizen"), icon: 'marker', run: toggleHighlights },
     { label: tr("Digitale Signaturen …"), icon: 'signature', run: () => setCertificateOpen(true) },
@@ -1187,7 +1276,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     'separator',
     { label: tr("Vergrößern"), icon: 'zoomIn', run: () => zoomBy(1) },
     { label: tr("Verkleinern"), icon: 'zoomOut', run: () => zoomBy(-1) },
-    { label: tr("Ganze Seite"), icon: 'fitPage', disabled: zoom === 'page', run: () => setZoom('page') },
+    wholeItem,
     { label: tr("An Breite anpassen"), icon: 'fitWidth', disabled: zoom === 'fit', run: () => setZoom('fit') },
     'separator',
     { label: tr("Drucken …"), icon: 'print', run: print },
@@ -1237,6 +1326,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
           return run(() => { if (!e.repeat) setFocus(!focus) })
         }
       }
+      if (mod && pages.length && (key === '+' || key === '=')) return run(() => zoomBy(1))
+      if (mod && pages.length && key === '-') return run(() => zoomBy(-1))
       if (quick || focus || (t.closest?.('.file-sidebar') && !mod)) return
       if (preview) {
         if (mod && key === 'p') return run(print)
@@ -1262,8 +1353,6 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       if (mod && key === 's') return run(() => void save())
       if (mod && key === 'p') return run(print)
       if (mod && key === 'a') return run(() => dispatch({ type: 'selectAll' }))
-      if (mod && (key === '+' || key === '=')) return run(() => zoomBy(1))
-      if (mod && key === '-') return run(() => zoomBy(-1))
       if (!mod && (e.key === 'Backspace' || e.key === 'Delete') && has) return run(() => dispatch({ type: 'remove' }))
     }
     // Native media controls consume arrow keys before the event bubbles.
@@ -1388,7 +1477,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     if (id === 'about' || id === 'help') return setSettingsTab('info')
     if (id === 'open') return openNew()
     if (id === 'insert' && pages.length) return openFiles()
-    if (id === 'sidebar' && preview && folder) return setSidebarOpen((o) => !o)
+    if (id === 'sidebar' && preview && folder) return toggleSidebar()
     if (preview && id === 'print') return print()
     if (preview && id === 'save') return void outputPrint(true)
     if (preview) return
@@ -1402,12 +1491,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       case 'print': return void print()
       case 'close': return closeDocument()
       case 'find': return searchOpen ? searchInput.current?.select() : setSearchOpen(true)
-      case 'sidebar': return setSidebarOpen((o) => !o)
+      case 'sidebar': return toggleSidebar()
       case 'markup': return setMarkupOpen((o) => !o)
       case 'present': return setPresenting(0)
       case 'presentHere': return setPresenting(Math.max(0,currentIndex))
       case 'actual': return setZoom(1)
-      case 'page':
+      case 'page': return setZoom(photo ? 'window' : id)
       case 'fit': return setZoom(id)
       case 'left':
       case 'right': return dispatch({ type: 'rotate', delta: id === 'left' ? -90 : 90 })
@@ -1495,7 +1584,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   useEffect(() => { if (!quick) localStorage.setItem('sidebarWidth', String(sidebarWidth)) }, [quick, sidebarWidth])
 
   // The page overview covers the document on phones, so it starts closed there.
-  useEffect(() => setSidebarOpen(!compact), [compact])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setSidebarOpen(!compact && sidebarWanted(folder, pages.length)), [compact])
   useEffect(() => {
     if (!sidebarOpen) setSelecting(false)
   }, [sidebarOpen])
@@ -1695,10 +1785,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const sidebarButton = (
     <ToolButton icon={compact && !browsing ? 'pages' : 'sidebar'}
       label={browsing ? tr("Dateien und Seiten ein-/ausblenden") : compact ? tr("Seitenübersicht") : tr("Seitenleiste ein-/ausblenden")}
-      pressed={sidebarOpen} onClick={() => setSidebarOpen((o) => !o)} />
+      pressed={sidebarOpen} onClick={toggleSidebar} />
   )
+  // Chromium keeps a clicked button focused, unlike WebKit. Space would press it again instead of changing the view.
+  const releaseFocus = (e: MouseEvent) => { if (e.detail) (e.target as Element).closest('button')?.blur() }
   const sideTabs = browsing && (
-    <div className="side-tabs" role="group" aria-label={tr("Ansicht der Seitenleiste")}>
+    <div className="side-tabs" onClick={releaseFocus} role="group" aria-label={tr("Ansicht der Seitenleiste")}>
       <button aria-pressed={filesOpen} onClick={() => { setSideMode('files'); setSelecting(false) }}>
         <Icon name="open" width={14} />{tr("Dateien")}
       </button>
@@ -1715,15 +1807,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   return (
     <PlacedPages value={placed}>
     <div className={`app${quick ? ' quick' : ''}${focus ? ' focus' : ''}`}
-      onPointerMove={finderPath === undefined ? undefined : e => {
-        const app = e.currentTarget
-        const near = app.hasAttribute('data-near-title')
-        const threshold = Math.min(72, Math.max(36, window.innerHeight * .24))
-        const reveal = e.clientY <= threshold + (near ? 24 : 0)
-        if (near !== reveal) app.toggleAttribute('data-near-title', reveal)
-      }}
-      onPointerLeave={finderPath === undefined ? undefined : e => e.currentTarget.removeAttribute('data-near-title')}>
-      <div className="chrome">
+      onPointerMove={finderPath === undefined ? undefined : e => pointerAt(e.clientY)}
+      onPointerLeave={finderPath === undefined ? undefined : () => pointerAt(null)}>
+      <div className="chrome" onClick={releaseFocus}>
       {start && macWindow && <div className="start-drag-region" data-tauri-drag-region aria-hidden="true" />}
       {finderPath !== undefined ? (
         <header className="finder-title" data-tauri-drag-region="deep">
@@ -1733,7 +1819,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             </button>
             <button type="button" aria-label={tr("Vollbild")} title={tr("Vollbild")} onClick={async () => {
               const win = (await import('@tauri-apps/api/window')).getCurrentWindow()
-              await win.setFullscreen(!await win.isFullscreen())
+              const full = !await win.isFullscreen()
+              await win.setFullscreen(full)
+              setFullscreen(full)
             }}>
               <Maximize2 size={12} strokeWidth={2.5} />
             </button>
@@ -1824,10 +1912,14 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
                 {canRedo && <ToolButton icon="redo" label={tr("Wiederholen (⇧{0}Z)", MOD)} onClick={() => dispatch({ type: 'redo' })} />}
               </div>
             )}
-            {!compact && <button className="button zoom-menu" aria-label={tr("Zoom und Ansicht")} aria-haspopup="menu"
-              onClick={(e) => setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'zoom' })}>
-              {Math.round(scale * 100)} % <Icon name="down" width={13} />
-            </button>}
+            {!compact && <div className="toolbar-group zoom-group" role="group" aria-label={tr("Zoom")}>
+              <ToolButton icon="zoomOut" label={tr("Verkleinern")} disabled={!zoomStep(-1)} onClick={() => zoomBy(-1)} />
+              <button className="button zoom-menu" aria-label={tr("Zoom und Ansicht")} aria-haspopup="menu"
+                onClick={(e) => setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'zoom' })}>
+                {Math.round(scale * 100)} % <Icon name="down" width={13} />
+              </button>
+              <ToolButton icon="zoomIn" label={tr("Vergrößern")} disabled={!zoomStep(1)} onClick={() => zoomBy(1)} />
+            </div>}
             {!smallFolder && <ToolButton icon="search" label={tr("Im Dokument suchen")} onClick={() => setSearchOpen(true)} />}
             <button className="tool markup-toggle" title={tr("Bearbeiten ") + shortcutLabel(bindings.markup)} aria-label={tr("Bearbeiten")}
               aria-pressed={markupOpen} onClick={() => setMarkupOpen((o) => !o)}>
@@ -2026,6 +2118,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
               onCancelCrop={endCrop}
               onPlace={quick || focus ? undefined : place}
               onZoom={setZoom}
+              onPageMenu={onPageMenu}
             />
           </>
         )}
@@ -2181,7 +2274,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
         />
       ) : null}
 
-      {menu ? <Menu x={menu.x} y={menu.y} items={menu.kind === 'save' ? saveMenu() : menu.kind === 'preview' ? previewMenu() : menu.kind === 'file' ? fileActions(menu.entry, true) : menu.kind === 'open' ? openMenu() : menu.kind === 'zoom' ? zoomMenu() : menu.kind === 'page' ? pageMenu() : menu.kind === 'more' ? moreMenu() : menu.kind === 'gap' ? gapMenu(menu.at) : documentMenu()}
+      {menu ? <Menu x={menu.x} y={menu.y} items={menu.kind === 'save' ? saveMenu() : menu.kind === 'preview' ? previewMenu() : menu.kind === 'file' ? fileActions(menu.entry, true) : menu.kind === 'image' ? imageMenu(menu.id, menu.text) : menu.kind === 'open' ? openMenu() : menu.kind === 'zoom' ? zoomMenu() : menu.kind === 'page' ? pageMenu() : menu.kind === 'more' ? moreMenu() : menu.kind === 'gap' ? gapMenu(menu.at) : documentMenu()}
           onClose={() => setMenu(null)} /> : null}
 
       <div className="toasts" aria-live="polite">

@@ -25,7 +25,7 @@ const bitmaps = new Map<string, Promise<ImageBitmap>>()
 const bitmapPixels = new Map<string, number>()
 const BITMAP_BUDGET = 100_000_000
 // More than any screen shows; larger images (scans, 100 MP photos) are shrunk once decoded.
-const MAX_BITMAP_PIXELS = 4096 * 4096
+export const MAX_BITMAP_PIXELS = 4096 * 4096
 
 // Copied into the build by vite.config.ts. Absolute, because the worker resolves relative URLs against itself.
 const asset = (dir: string) => new URL(`pdfjs/${dir}/`, document.baseURI).href
@@ -120,7 +120,10 @@ export interface FormRender {
   entries?: Map<string, unknown>
 }
 
-/** Renders a page so that it is `cssWidth` CSS pixels wide at the device's pixel ratio. */
+/**
+ * Renders a page so that it is `cssWidth` CSS pixels wide at the device's pixel ratio.
+ * `maxPixels` limits the canvas of an image, which CSS then stretches.
+ */
 export function renderPage(
   canvas: HTMLCanvasElement,
   source: Source,
@@ -129,11 +132,12 @@ export function renderPage(
   cssWidth: number,
   signal: AbortSignal,
   forms: FormRender = {},
+  maxPixels = Infinity,
 ): Promise<void> {
   return slot(async () => {
     if (signal.aborted) return
     const size = rotatedSize(source.pages[index], rotation)
-    const scale = (cssWidth / size.width) * Math.min(window.devicePixelRatio || 1, 2)
+    let scale = (cssWidth / size.width) * Math.min(window.devicePixelRatio || 1, 2)
 
     if (source.kind === 'pdf') {
       const pdfjs = await loadPdfjs()
@@ -163,6 +167,7 @@ export function renderPage(
       return
     }
 
+    scale = Math.min(scale, Math.sqrt(maxPixels / (size.width * size.height)))
     const w = Math.ceil(size.width * scale)
     const h = Math.ceil(size.height * scale)
     const target = document.createElement('canvas')

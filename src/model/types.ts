@@ -22,6 +22,8 @@ export interface Source {
   bytes: Uint8Array | null
   pages: PageSize[]
   printSize?: PageSize
+  /** Upright pixel dimensions of an image; `pages` caps its size at A4. */
+  pixels?: PageSize
   bookmarks?: Record<number, string[]>
   invoice?: InvoiceFile
   fingerprint?: string

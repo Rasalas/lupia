@@ -476,6 +476,8 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             finder_preview::open_in_lupia,
             #[cfg(target_os = "macos")]
+            finder_preview::preview_keyboard,
+            #[cfg(target_os = "macos")]
             finder_preview::finder_folder,
             #[cfg(target_os = "macos")]
             copy_png,

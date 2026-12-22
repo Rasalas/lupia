@@ -133,7 +133,7 @@ export async function importImage(file: File, declaredType: string): Promise<Sou
       try {
         const { width, height } = bitmap
         const photo = await encodeCanvas(drawn(bitmap, width, height), true, file.name)
-        return [{ ...imageSource(file.name, photo, fitPage(width, height)), copyOnly:true }]
+        return [{ ...imageSource(file.name, photo, fitPage(width, height)), pixels:{ width, height }, copyOnly:true }]
       } finally { bitmap.close() }
     } catch {
       throw new ImportError(tr("RAW-Foto „{0}“ konnte nicht entwickelt werden.", file.name))
@@ -165,12 +165,13 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
   }
   const { width, height } = bitmap
   const page = fitPage(width, height)
+  const pixels = { width, height }
   const printSize = physicalSize(bytes,width,height)
   const reduced = width*height>MAX_PIXELS || Math.max(width,height)>8192
   if (kind === 'jpeg') {
     bitmap.close()
     // The bytes stay as they are. The browser has applied the EXIF orientation to the size; export does the same.
-    const source=imageSource(name, { bytes, mime: 'image/jpeg' }, page, printSize)
+    const source=imageSource(name, { bytes, mime: 'image/jpeg' }, page, printSize, pixels)
     if (reduced) source.copyOnly=true
     return source
   }
@@ -183,14 +184,14 @@ async function importRaster(name: string, bytes: Uint8Array, kind: ImageKind | n
     // PNGs; the canvas pins preview and export to the same pixels.
     if (png && png.orientation === 1 && (isPassthrough(png) || png.width * png.height <= MAX_PIXELS)) {
       bitmap.close()
-      const source = imageSource(name, { bytes, mime: 'image/png' }, page, printSize)
+      const source = imageSource(name, { bytes, mime: 'image/png' }, page, printSize, pixels)
       if (animated || reduced) source.copyOnly = true
       return source
     }
   }
   const canvas = drawn(bitmap, width, height)
   bitmap.close()
-  const source = imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page, printSize)
+  const source = imageSource(name, await encodeCanvas(canvas, isPhoto(kind, bytes), name), page, printSize, pixels)
   if (animated || reduced) source.copyOnly = true
   return source
 }
@@ -199,7 +200,7 @@ async function importHeic(name: string, bytes: Uint8Array): Promise<Source> {
   try {
     const { width, height, pixels } = await decodeHeic(bytes)
     const canvas = drawn(await createImageBitmap(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height)), width, height)
-    return imageSource(name, await encodeCanvas(canvas, true, name), fitPage(width, height))
+    return imageSource(name, await encodeCanvas(canvas, true, name), fitPage(width, height), undefined, { width, height })
   } catch (e) {
     if (e instanceof ImportError) throw e
     throw new ImportError(tr("Das HEIC-Foto „{0}“ konnte nicht geöffnet werden. Die Datei ist vielleicht beschädigt.", name))
@@ -211,7 +212,7 @@ async function importSvg(name: string, bytes: Uint8Array, drawing = false): Prom
     const { canvas, size } = await rasterizeSvg(new TextDecoder().decode(bytes))
     // Drawing units may be metres or millimetres. Use the rendered bitmap for preview sizing.
     const {width,height}=drawing ? canvas : size
-    return imageSource(name, await encodeCanvas(canvas, false, name), fitPage(width,height))
+    return imageSource(name, await encodeCanvas(canvas, false, name), fitPage(width,height), undefined, { width, height })
   } catch (e) {
     if (e instanceof ImportError) throw e
     throw new ImportError(tr("Die SVG-Datei „{0}“ konnte nicht gelesen werden.", name))
@@ -223,7 +224,7 @@ async function importTiff(name: string, bytes: Uint8Array): Promise<Source[]> {
   const sources: Source[] = []
   try {
     for await (const page of tiffPages(bytes)) {
-      sources.push(imageSource(name, await encodeTiffPage(page, name), page.size ?? fitPage(page.width, page.height), page.size ?? undefined))
+      sources.push(imageSource(name, await encodeTiffPage(page, name), page.size ?? fitPage(page.width, page.height), page.size ?? undefined, { width: page.width, height: page.height }))
       // A long scan would otherwise freeze the page until the last sheet is done.
       await new Promise((resolve) => setTimeout(resolve))
     }
@@ -242,8 +243,9 @@ async function encodeTiffPage(page: TiffPage, name: string): Promise<Encoded> {
   return encodeCanvas(drawn(await createImageBitmap(pixels), image.width, image.height), true, name)
 }
 
-const imageSource = (name: string, { bytes, mime }: Encoded, page: PageSize, printSize?: PageSize): Source => ({
+const imageSource = (name: string, { bytes, mime }: Encoded, page: PageSize, printSize?: PageSize, pixels?: PageSize): Source => ({
   printSize,
+  pixels,
   id: newId(),
   name,
   kind: 'image',

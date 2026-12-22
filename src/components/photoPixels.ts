@@ -1,7 +1,12 @@
-import { transformPixels, type PhotoEdit, type PhotoSettings, type Region } from '../model/photo'
+import { neutral, transformPixels, type PhotoEdit, type PhotoSettings, type Region } from '../model/photo'
 import { newId } from '../model/ids'
 import { withPrintSize } from '../pdf/png'
-import type { Source, Rect, PageSize } from '../model/types'
+import { imageCopy } from '../pdf/image-copy'
+import { displayedSize, fullRect } from '../model/crop'
+import { printSize } from '../model/print'
+import type { FieldValues } from '../model/forms'
+import type { Page, Source, Sources, Rect, PageSize } from '../model/types'
+import { pagePng } from './AreaCopy'
 
 function canvas(width:number, height:number) {
   const c = document.createElement('canvas')
@@ -102,9 +107,26 @@ export async function adjustedImage(name:string, image:ImageBitmap, edit:PhotoEd
     const scaled = (s:PageSize) => ({width:s.width*w/size.width,height:s.height*h/size.height})
     const printSize = scaled(original.printSize)
     return { id:newId(), kind:'image', name, mime:'image/png', bytes:withPrintSize(new Uint8Array(await blob.arrayBuffer()),printSize),
-      pages:[scaled(original.size)], printSize, photo:edit,
+      pages:[scaled(original.size)], printSize, pixels:{width:w,height:h}, photo:edit,
       copyOnly:size.width*size.height < image.width*image.height }
   } finally {
     result.width = result.height = full.width = full.height = 0
   }
+}
+
+/** Mirrors the photo as shown, at full resolution. Markup becomes part of the picture, as in the photo editor. */
+export async function mirroredImage(page: Page, sources: Sources, fields: FieldValues, mirror: 'horizontal' | 'vertical'): Promise<Source> {
+  const source = sources[page.sourceId]
+  const print = printSize(page, source)
+  const plain = !page.annotations?.length && !page.crop
+  const input = plain ? source.bytes! : new Uint8Array(await (await pagePng(page, sources, fields)).arrayBuffer())
+  const bytes = await imageCopy(input, plain ? source.mime! : 'image/png', 'png', print, plain ? page.rotation : 0, mirror)
+  const image = await createImageBitmap(new Blob([bytes as BlobPart], { type:'image/png' }))
+  const pixels = { width:image.width, height:image.height }
+  const crop = fullRect(dimensions(image, 0, 8192))
+  image.close()
+  const size = displayedSize(source.pages[page.index], page)
+  // Further adjustments start from the mirrored picture.
+  return { id:newId(), kind:'image', name:source.name, mime:'image/png', bytes, pages:[size], printSize:print, pixels,
+    photo:{ original:{ bytes, mime:'image/png', rotation:0, size, printSize:print }, settings:neutral, crop } }
 }

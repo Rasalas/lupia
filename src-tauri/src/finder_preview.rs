@@ -62,6 +62,8 @@ pub fn prepare<R: Runtime>(mut context: Context<R>) -> Context<R> {
         for window in &mut context.config_mut().app.windows {
             window.visible = false;
             window.focus = false;
+            // The window never becomes key, so every click is a first click.
+            window.accept_first_mouse = true;
             window.min_width = Some(180.);
             window.min_height = Some(120.);
             if !NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency() {
@@ -276,6 +278,7 @@ enum Media {
 }
 
 thread_local! {
+    static POINTER: RefCell<Option<objc2::rc::Retained<PointerTracker>>> = const { RefCell::new(None) };
     static TRANSITION: RefCell<Option<objc2::rc::Retained<NSTimer>>> = const { RefCell::new(None) };
     static MEDIA_RATIO: Cell<Option<(f64,Media)>> = const { Cell::new(None) };
     static LAST_FIT: RefCell<Option<AutoFit>> = const { RefCell::new(None) };
@@ -403,6 +406,125 @@ fn preferred_frame(native: &NSWindow) -> [f64; 4] {
         let [left, bottom, width, height] = last.preferred;
         [left + actual[0] - x, bottom + actual[1] - y, width, height]
     })
+}
+
+// Clicking, dragging or resizing the preview must leave Finder active, like
+// Quick Look. AppKit only offers this for panels created that way, while tao
+// creates a plain window. Without the selector a click activates the preview.
+fn stay_inactive(native: &NSWindow) -> bool {
+    use objc2::runtime::NSObjectProtocol;
+    if !native.respondsToSelector(objc2::sel!(_setPreventsActivation:)) {
+        return false;
+    }
+    // SAFETY: the selector exists and takes a single BOOL.
+    let _: () = unsafe { objc2::msg_send![native, _setPreventsActivation: true] };
+    true
+}
+
+// WebKit ignores pointer movement unless its window is key. The title bar and
+// the video controls appear on hover, so report the position to the page.
+struct Pointer {
+    view: objc2::rc::Weak<objc2_app_kit::NSView>,
+    app: AppHandle,
+}
+
+objc2::define_class!(
+    // SAFETY: NSObject has no subclassing requirements and there is no Drop.
+    #[unsafe(super(objc2::runtime::NSObject))]
+    #[thread_kind = objc2::MainThreadOnly]
+    #[ivars = Pointer]
+    struct PointerTracker;
+
+    impl PointerTracker {
+        #[unsafe(method(mouseEntered:))]
+        fn entered(&self, event: &objc2_app_kit::NSEvent) {
+            self.report(event);
+        }
+
+        #[unsafe(method(mouseMoved:))]
+        fn moved(&self, event: &objc2_app_kit::NSEvent) {
+            self.report(event);
+        }
+
+        #[unsafe(method(mouseExited:))]
+        fn exited(&self, _event: &objc2_app_kit::NSEvent) {
+            let _ = objc2::DefinedClass::ivars(self).app.emit("finder-pointer", None::<f64>);
+        }
+    }
+);
+
+impl PointerTracker {
+    fn report(&self, event: &objc2_app_kit::NSEvent) {
+        let pointer = objc2::DefinedClass::ivars(self);
+        if let Some(view) = pointer.view.load() {
+            let y = view.convertPoint_fromView(event.locationInWindow(), None).y;
+            let y = if view.isFlipped() {
+                y
+            } else {
+                view.bounds().size.height - y
+            };
+            let _ = pointer.app.emit("finder-pointer", Some(y));
+        }
+    }
+
+    fn attach(view: &objc2_app_kit::NSView, app: AppHandle, mtm: MainThreadMarker) {
+        use objc2::{AllocAnyThread, MainThreadOnly};
+        use objc2_app_kit::{NSTrackingArea, NSTrackingAreaOptions as Options};
+        let view_ref = objc2::rc::Weak::new(view);
+        let this = Self::alloc(mtm).set_ivars(Pointer {
+            view: view_ref,
+            app,
+        });
+        // SAFETY: plain NSObject initializer. The tracker is kept for the
+        // lifetime of the process because the area does not retain its owner.
+        unsafe {
+            let this: objc2::rc::Retained<Self> = objc2::msg_send![super(this), init];
+            let area = NSTrackingArea::initWithRect_options_owner_userInfo(
+                NSTrackingArea::alloc(),
+                view.bounds(),
+                Options::MouseMoved
+                    | Options::MouseEnteredAndExited
+                    | Options::ActiveAlways
+                    | Options::InVisibleRect,
+                Some(&this),
+                None,
+            );
+            view.addTrackingArea(&area);
+            POINTER.set(Some(this));
+        }
+    }
+}
+
+/// Borrows the keyboard from Finder for typing or copying, or returns it.
+/// An arrow key pressed meanwhile is passed on for the helper to replay.
+#[tauri::command]
+pub fn preview_keyboard(
+    window: tauri::WebviewWindow,
+    active: bool,
+    key: Option<u16>,
+) -> tauri::Result<()> {
+    if !standby() {
+        return Ok(());
+    }
+    if active {
+        window.set_focusable(true)?;
+        return window.set_focus();
+    }
+    let focused = window.is_focused()?;
+    window.set_focusable(false)?;
+    // The user may already have switched to another app.
+    if focused {
+        let finder = objc2_app_kit::NSRunningApplication::runningApplicationsWithBundleIdentifier(
+            ns_string!("com.apple.finder"),
+        );
+        if let Some(finder) = finder.firstObject() {
+            finder.activateWithOptions(objc2_app_kit::NSApplicationActivationOptions::empty());
+        }
+        if let Some(key @ 123..=126) = key {
+            let _ = writeln!(std::io::stdout(), "key {key}");
+        }
+    }
+    Ok(())
 }
 
 // Choose a width before showing the window so a text preview never flashes
@@ -629,6 +751,13 @@ pub fn wait_for_file(app: AppHandle) {
             unsafe {
                 let native = &*raw.cast::<NSWindow>();
                 native.setAccessibilitySubrole(Some(NSAccessibilityFloatingWindowSubrole));
+                if stay_inactive(native) {
+                    let _ = window.set_focusable(false);
+                    if let (Some(view), Some(mtm)) = (native.contentView(), MainThreadMarker::new())
+                    {
+                        PointerTracker::attach(&view, app.clone(), mtm);
+                    }
+                }
             }
         }
         let view = window.clone();

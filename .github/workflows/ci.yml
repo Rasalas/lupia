@@ -30,6 +30,7 @@ jobs:
         run: |
           node scripts/test-updates.mjs
           node scripts/test-interface.mjs
+          node scripts/test-images.mjs
           node scripts/test-beta.mjs
           node scripts/test-extended-formats.mjs
           node scripts/test-scan.mjs

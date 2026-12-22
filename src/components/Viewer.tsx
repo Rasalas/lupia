@@ -14,7 +14,7 @@ import { pageForm, type PageForm } from '../pdf/forms'
 import type { OcrPage, OcrResults } from '../model/ocr'
 import { shimmerWhenVisible } from '../ocr/shimmer'
 import { renderOcrLayer } from '../ocr/layer'
-import { renderPage, renderTextLayer } from '../pdf/pdfjs'
+import { MAX_BITMAP_PIXELS, renderPage, renderTextLayer } from '../pdf/pdfjs'
 import { matchPieces } from '../pdf/text'
 import { SelectionActions } from './SelectionActions'
 import { useAreaSelection, type AreaSelection } from './AreaCopy'
@@ -22,7 +22,8 @@ import { QrCodes } from './QrCodes'
 import { lastPosition, rememberPosition } from '../model/reading'
 import { PAGES_MIME } from './Sidebar'
 
-export type Zoom = 'fit' | 'page' | number
+/** Numbers are relative to the actual size; 'window' also enlarges small pictures. */
+export type Zoom = 'fit' | 'page' | 'window' | number
 
 /** The search hit to reveal; `nonce` changes on every jump so the same hit can be revealed again. */
 export interface ActiveHit {
@@ -70,7 +71,8 @@ interface Props {
   onCrop?: (crop: Rect | null, all: boolean) => void
   onCancelCrop?: () => void
   /** Pinching with two fingers while drawing sets the zoom. */
-  onZoom?: (zoom: number) => void
+  onZoom?: (zoom: Zoom) => void
+  onPageMenu?: (e: React.MouseEvent, id: string) => void
   /** A page dragged from the sidebar was dropped on page `target` at `at` (target's own space). */
   onPlace?: (target: string, at: Point, dragged: string, copy: boolean) => void
 }
@@ -104,7 +106,7 @@ export interface Markup {
   onRemove: (pageId: string, id: string) => void
 }
 
-export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, current, scrollRequest, onScrolledTo, onScale, query, activeHit, markup, forms, ocr, padding = 24, fillPreview = false, fitEach = false, crop = null, onCrop, onCancelCrop, onPlace, onZoom }: Props) {
+export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, current, scrollRequest, onScrolledTo, onScale, query, activeHit, markup, forms, ocr, padding = 24, fillPreview = false, fitEach = false, crop = null, onCrop, onCancelCrop, onPlace, onZoom, onPageMenu }: Props) {
   const scroller = useRef<HTMLDivElement>(null)
   const elements = useRef(new Map<string, HTMLDivElement>())
   const [width, setWidth] = useState(0)
@@ -133,14 +135,18 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
   // Finder fits the whole preview window. The editor caps automatic zoom at actual size.
   const firstSource = sources[pages[0]?.sourceId]
   const photo = pages.length===1 && firstSource?.kind==='image' && !crop
-  const fitWidth = Math.max(photo ? .01 : .1, Math.min(fillPreview ? Infinity : 1, (width - 2 * padding) / (widest * PX_PER_PT)))
+  // Page sizes cap pictures at A4. At 100% a photo shows one of its own pixels per CSS pixel.
+  const unit = PX_PER_PT * (photo && firstSource.pixels ? firstSource.pixels.width / (firstSource.pages[0].width * PX_PER_PT) : 1)
+  const wholeWidth = (width - 2 * padding) / (widest * unit)
+  const wholeHeight = (height - 2 * padding) / (Math.max(1, ...sizes.map((s) => s.height)) * unit)
+  const fitWidth = Math.max(photo ? .01 : .1, Math.min(fillPreview ? Infinity : 1, wholeWidth))
   const scale = typeof zoom === 'number' ? zoom : zoom === 'fit' ? fitWidth
-    : Math.max(0.01, Math.min(fitWidth, (height - 2 * padding) / (Math.max(1, ...sizes.map((s) => s.height)) * PX_PER_PT)))
+    : Math.max(0.01, Math.min(zoom === 'window' ? wholeWidth : fitWidth, wholeHeight))
   // With per-page fitting, zoom steps should start from the page being read.
   const currentPage = pages.find((p) => p.id === current)
   const reported =
     fitEach && zoom === 'fit' && currentPage
-      ? Math.max(0.1, (width - 2 * padding) / (displayedSize(sources[currentPage.sourceId].pages[currentPage.index], currentPage).width * PX_PER_PT))
+      ? Math.max(0.1, (width - 2 * padding) / (displayedSize(sources[currentPage.sourceId].pages[currentPage.index], currentPage).width * unit))
       : scale
   useEffect(() => onScale(reported), [reported, onScale])
 
@@ -162,7 +168,7 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
   }, [fingerprint])
   // Large photos may fit well below 25%, tiny Finder previews above 400%.
   // The first pinch must continue from the fitted size in either direction.
-  const fitted = photo ? Math.min(fitWidth,(height-2*padding)/(sizes[0].height*PX_PER_PT)) : 1
+  const fitted = photo ? Math.min(wholeWidth,wholeHeight) : 1
   const minZoom = photo ? Math.min(MIN_ZOOM,Math.max(.01,fitted)) : MIN_ZOOM
   const maxZoom = photo ? Math.max(MAX_ZOOM,fitted*2) : MAX_ZOOM
   const zoomPoint = useRef<{ target:HTMLElement; x:number; y:number; u:number; v:number } | null>(null)
@@ -230,6 +236,43 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeHit?.nonce])
+
+  // Dragging moves a photo larger than the window. Alt or "copy area" still draws a rectangle.
+  const movable = photo && markup.tool === 'select' && !copyArea?.pageId && scale > fitted * 1.001
+  const onControl = (e: { target: EventTarget }) =>
+    (e.target as Element).closest('button,input,textarea,select,a,[contenteditable],.textLayer span,[data-ann],.ann-handle')
+  const startPan = (e: React.PointerEvent) => {
+    const el = scroller.current!
+    const box = el.getBoundingClientRect()
+    if (!movable || e.button !== 0 || !e.isPrimary || e.altKey || e.pointerType === 'touch' || onControl(e) ||
+      e.clientX >= box.left + el.clientWidth || e.clientY >= box.top + el.clientHeight) return // scroll bars
+    e.preventDefault()
+    el.focus({ preventScroll: true })
+    getSelection()?.removeAllRanges()
+    const from = { x: e.clientX + el.scrollLeft, y: e.clientY + el.scrollTop }
+    const stop = new AbortController()
+    const end = (up: PointerEvent) => { if (up.pointerId === e.pointerId) stop.abort() }
+    addEventListener('pointermove', (move) => {
+      if (move.pointerId !== e.pointerId) return
+      if (!move.buttons) return stop.abort()
+      el.scrollTo({ left: from.x - move.clientX, top: from.y - move.clientY, behavior: 'instant' })
+    }, { signal: stop.signal })
+    addEventListener('pointerup', end, { signal: stop.signal })
+    addEventListener('pointercancel', end, { signal: stop.signal })
+  }
+  /** Switches between the whole photo and its actual size around the pointer. */
+  const toggleSize = (e: React.MouseEvent) => {
+    const target = pages[0] && elements.current.get(pages[0].id)
+    if (!photo || !target || !onZoom || markup.tool !== 'select' || copyArea?.pageId || onControl(e)) return
+    getSelection()?.removeAllRanges()
+    const whole = Math.abs(scale / fitted - 1) < .005
+    if (!whole) return onZoom('window')
+    const box = target.getBoundingClientRect()
+    const inside = (n: number) => Math.min(1, Math.max(0, n))
+    zoomPoint.current = { target, x: e.clientX, y: e.clientY, u: inside((e.clientX - box.left) / box.width), v: inside((e.clientY - box.top) / box.height) }
+    // A photo that fits at its actual size is enlarged instead.
+    onZoom(Math.abs(fitted - 1) < .005 ? 2 : 1)
+  }
 
   const drawingTool = markup.tool !== 'select' && markup.tool !== 'highlight'
   const live = useRef({ scale: reported, onZoom })
@@ -352,39 +395,48 @@ export function Viewer({ copyArea, remember, readOnly, pages, sources, zoom, cur
       ref={scroller}
       onScroll={onScroll}
       onMouseUp={onMouseUp}
+      onPointerDownCapture={startPan}
+      onDoubleClick={toggleSize}
       onPointerDown={(e) => {
         if (!(e.target as Element).closest('[data-ann], .ann-handle, .ann-text-editor')) markup.onSelect(null)
+      }}
+      onContextMenu={(e) => {
+        // A long press on a touchscreen selects text or pans instead.
+        if ((e.nativeEvent as PointerEvent).pointerType === 'touch') return
+        const box = (e.target as Element).closest('.viewer-page')
+        const page = pages.find((p) => elements.current.get(p.id) === box) ?? (photo ? pages[0] : undefined)
+        if (page) onPageMenu?.(e, page.id)
       }}
       tabIndex={-1}
     >
       {!readOnly && markup.tool === 'select' && !crop ? (
         <SelectionActions onMark={(type) => markSelection(type, pages, sources, elements.current, markup)} />
       ) : null}
-      <div className={`viewer-pages${photo ? ' is-photo' : ''}`} style={{ padding, gap: Math.min(16, padding) }}>
+      <div className={`viewer-pages${photo ? ' is-photo' : ''}${movable ? ' is-movable' : ''}`} style={{ padding, gap: Math.min(16, padding) }}>
         {pages.map((page, i) => {
           const cropEdit = draft && crop?.pageId === page.id ? { draft, onChange: (rect: Rect) => setEdit({ request: crop, draft: rect }) } : null
           const size = displayedSize(sources[page.sourceId].pages[page.index], cropEdit ? { rotation: page.rotation } : page)
           // A single wide page (e.g. a photo) would otherwise shrink every A4 page on a phone.
-          let pageScale = fitEach && zoom === 'fit' ? Math.max(0.1, (width - 2 * padding) / (size.width * PX_PER_PT)) : scale
+          let pageScale = fitEach && zoom === 'fit' ? Math.max(0.1, (width - 2 * padding) / (size.width * unit)) : scale
           // The page being cropped is shown whole, and as large as fits, so all its handles are in reach.
           if (cropEdit && typeof zoom !== 'number') {
             const room = Math.min((width - 2 * padding) / size.width, (height - 2 * padding - CROP_BAR) / size.height)
-            pageScale = Math.min(pageScale, Math.max(0.1, room / PX_PER_PT))
+            pageScale = Math.min(pageScale, Math.max(0.1, room / unit))
           }
           return (
             <ViewerPage
               key={page.id + ':' + page.sourceId}
-              copyArea={!crop && !readOnly && markup.tool === 'select' ? copyArea : undefined}
+              copyArea={!crop && !readOnly && markup.tool === 'select' && copyArea ? { ...copyArea, explicit: photo } : undefined}
               scanQr={page.id === current && !crop && !copyArea?.pageId && !page.crop && !page.annotations?.some(a => a.type === 'redact') && markup.tool === 'select'}
               page={page}
               sources={sources}
               number={i + 1}
-              width={Math.round(size.width * pageScale * PX_PER_PT)}
-              height={Math.round(size.height * pageScale * PX_PER_PT)}
+              width={Math.round(size.width * pageScale * unit)}
+              height={Math.round(size.height * pageScale * unit)}
               root={scroller}
               query={query}
               activeHit={activeHit?.pageId === page.id ? activeHit : null}
-              scale={pageScale * PX_PER_PT}
+              scale={pageScale * unit}
               entered={forms.values[page.sourceId]}
               ocr={page.correctedText ?? ocr[page.sourceId]?.[page.index]}
               onField={(name, value) => forms.onChange(page.sourceId, name, value)}
@@ -523,7 +575,7 @@ function ViewerPage({ copyArea, scanQr, readOnly, page, sources, number, width, 
       fields
         .then((f) => {
           if (!ctrl.signal.aborted) setForm(f?.interactive ? f : null)
-          return renderPage(c, source, page.index, page.rotation, fullWidth, ctrl.signal, f?.interactive ? { onCanvases: setCanvases } : undefined)
+          return renderPage(c, source, page.index, page.rotation, fullWidth, ctrl.signal, f?.interactive ? { onCanvases: setCanvases } : undefined, MAX_BITMAP_PIXELS)
         })
         .then(() => !ctrl.signal.aborted && setRendered(true))
         .catch((e) => console.error(tr("Seite konnte nicht gezeichnet werden"), e))

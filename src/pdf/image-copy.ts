@@ -19,9 +19,9 @@ function jpegDensity(bytes: Uint8Array, width: number, height: number, size: Pag
   return out
 }
 
-export async function imageCopy(bytes: Uint8Array, type: string, format: ImageFormat, size: PageSize, rotation = 0) {
+export async function imageCopy(bytes: Uint8Array, type: string, format: ImageFormat, size: PageSize, rotation = 0, mirror?: 'horizontal' | 'vertical') {
   const mime = 'image/' + format
-  if (type === mime && !rotation) return bytes
+  if (type === mime && !rotation && !mirror) return bytes
   const bitmap = await createImageBitmap(new Blob([bytes as BlobPart],{ type }))
   const canvas = document.createElement('canvas')
   const [width,height] = rotation % 180 ? [bitmap.height,bitmap.width] : [bitmap.width,bitmap.height]
@@ -34,6 +34,7 @@ export async function imageCopy(bytes: Uint8Array, type: string, format: ImageFo
       ctx.fillRect(0,0,width,height)
     }
     ctx.translate(width/2,height/2)
+    if (mirror) ctx.scale(mirror === 'horizontal' ? -1 : 1, mirror === 'vertical' ? -1 : 1)
     ctx.rotate(rotation*Math.PI/180)
     ctx.drawImage(bitmap,-bitmap.width/2,-bitmap.height/2)
     const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve,mime,.95))
