@@ -140,13 +140,13 @@ On macOS, **Settings → Quick preview → Resize window when zooming** makes a 
 
 Under **Settings → General**, check for updates manually or change daily checks and background downloads independently. Beta releases are optional. Leaving the beta channel waits for a newer stable release. Quick preview skips automatic checks and downloads.
 
-Choose **Install on next launch** to approve one version. You can cancel in Settings. Quit normally and launch Lupia without a file. Before loading the editor, Lupia verifies the package signature and signed version again. Opening a document directly postpones installation. The web app updates on reload.
+Once a version is ready, choose **Update now** to quit, install it and start Lupia again. Lupia first saves your drafts or asks about unsaved changes. Choose **Install when quitting** to keep working and install it the next time you quit. You can cancel this in Settings. Lupia verifies the package signature and signed version again right before installing. With the Windows setup file (`.exe`), installing on quit happens in the background. The MSI and some Linux packages ask for administrator rights. The web app updates on reload.
 
 ## Privacy
 
 Files and OCR stay on the device. Desktop installers include OCR resources. The web app loads about 7 MB of recognition code and language data from its own host on first use. Current Chrome, Edge, Firefox and Safari are supported.
 
-Local recovery is enabled by default. Drafts can retain unencrypted originals, recognized text and attachments. Browsing and automatic recognition alone do not create an edited draft. Turning recovery off deletes the saved session. Separately saved handwritten signatures remain. Lupia never writes passwords for documents or archives to disk. If you tick **Remember password for this window**, it is kept in memory until the window closes.
+Local recovery is enabled by default. Drafts can retain unencrypted originals, recognized text and attachments. Browsing and automatic recognition alone do not create an edited draft. Turning recovery off deletes the saved session. Separately saved handwritten signatures remain. Lupia never writes passwords for documents or archives to disk. If you tick **Remember for this window and try on other files**, it is kept in memory until the window closes. Before asking for a password, Lupia tries the last three remembered ones on your device.
 
 Reading positions, shortcuts and a date and checksum for once-daily code hints are stored locally. Disabling history limits the code reminder to the current session. Update checks and downloads contact GitHub. Trust list refreshes contact EU and national providers.
 

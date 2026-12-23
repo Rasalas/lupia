@@ -1,8 +1,10 @@
 // Run after npm run build. All requests are fulfilled from dist, with no external server.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 import { PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, rgb } from 'pdf-lib'
 import { chromium, webkit } from 'playwright'
@@ -151,7 +153,7 @@ for (const engine of [chromium, webkit]) {
     const reopen = (buffer=locked) => page.locator('input[type=file]').first().setInputFiles({ ...pdf, buffer })
     const home = () => page.getByLabel('Zur Startseite', { exact:true }).click()
     const prompt = page.locator('input[name=pdf-password]')
-    const remember = page.getByLabel('Passwort für dieses Fenster merken')
+    const remember = page.getByLabel('Für dieses Fenster merken und bei anderen Dateien probieren')
     const visible = () => page.locator('.viewer .textLayer span').first().waitFor()
     const unlock = async (keep=false) => {
       await prompt.fill(generated)
@@ -170,11 +172,18 @@ for (const engine of [chromium, webkit]) {
     await reopen()
     await unlock(true)
     await home()
-    // A changed file with the same name and PDF ID must prompt again.
+    // A different file opens with the remembered password, too.
     await reopen(Buffer.concat([locked, Buffer.from('\n')]))
-    await prompt.waitFor()
-    await click('Überspringen')
-    await prompt.waitFor({state:'detached'})
+    await visible()
+    await home()
+    const zipped = mkdtempSync(join(tmpdir(), 'lupia-zip-'))
+    writeFileSync(join(zipped, 'brief.txt'), 'gleiches Passwort')
+    execFileSync('zip', ['-qP', generated, 'Post.zip', 'brief.txt'], { cwd: zipped })
+    await page.locator('input[type=file]').first().setInputFiles(join(zipped, 'Post.zip'))
+    await page.getByRole('button', { name: /brief\.txt.*öffnen/ }).click()
+    await page.getByText('gleiches Passwort').waitFor()
+    rmSync(zipped, { recursive: true })
+    await home()
     await reopen()
     await visible()
     await home()

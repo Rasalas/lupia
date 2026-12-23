@@ -1,6 +1,9 @@
 {
   "bundle": {
-    "windows": { "wix": { "upgradeCode": "86207e30-cfb1-5a65-b73b-c71e80dd0d01" } },
+    "windows": {
+      "wix": { "upgradeCode": "86207e30-cfb1-5a65-b73b-c71e80dd0d01" },
+      "nsis": { "installerHooks": "../integrations/windows/installer.nsh" }
+    },
     "resources": {
       "target/windows-helper/LupiaExplorer.exe": "LupiaExplorer.exe"
     }

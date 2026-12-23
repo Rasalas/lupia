@@ -81,13 +81,41 @@ export async function downloadUpdate(expected:string,beta=readUpdates().beta) {
   finally { change({busy:undefined}) }
 }
 
-export function planUpdate() {
+/** Approve the downloaded version for installation on quit, or withdraw that. */
+export async function planUpdate() {
+  const planned=state.planned?undefined:state.ready
   try {
-    const planned=state.planned?undefined:state.ready
+    await native('plan',readUpdates().beta,planned)
     if (planned) localStorage.setItem(plannedKey,planned)
     else localStorage.removeItem(plannedKey)
     change({planned,notice:false,error:undefined})
-  } catch { change({error:'storage'}) }
+  } catch { change({error:'storage',ready:undefined,planned:undefined}) }
+}
+
+let restarting=false
+/** Quit, install and start again. Unsaved changes still come first. */
+export async function installUpdate() {
+  const planned=state.ready
+  if (!planned || restarting) return
+  try {
+    localStorage.setItem(plannedKey,planned)
+    change({planned,notice:false,error:undefined})
+    restarting=true
+    await native('restart',readUpdates().beta,planned)
+  } catch {
+    restarting=false
+    localStorage.removeItem(plannedKey)
+    change({error:'storage',ready:undefined,planned:undefined})
+  }
+}
+
+/** The user stayed because of unsaved changes, so offer the update again. */
+export function exitCancelled() {
+  if (!restarting) return
+  restarting=false
+  localStorage.removeItem(plannedKey)
+  void native('plan',readUpdates().beta).catch(()=>{})
+  change({planned:undefined,notice:true})
 }
 
 export function saveUpdates(prefs:UpdatePreferences) {
@@ -96,6 +124,7 @@ export function saveUpdates(prefs:UpdatePreferences) {
   if (previous.beta!==prefs.beta) {
     localStorage.removeItem(lastCheck)
     localStorage.removeItem(plannedKey)
+    if (state.planned) void native('plan',prefs.beta).catch(()=>{})
     state={}
     change({})
   }
@@ -103,14 +132,14 @@ export function saveUpdates(prefs:UpdatePreferences) {
   else if (prefs.download && !previous.download && state.available && !state.ready && !state.busy) void downloadUpdate(state.available)
 }
 
-// Runs once before the editor mounts. No window is closed to apply an update.
+// Runs once before the editor mounts. A plan that never came to pass, for example
+// because Windows shut down, stays in place for the next time Lupia quits.
 export async function startUpdates() {
   try {
     const planned=localStorage.getItem(plannedKey) || undefined
     localStorage.removeItem(plannedKey)
     const ready=await native('startup',readUpdates().beta,planned)
     if (ready) {
-      // The native side defers installation when launched with a document.
       if (ready===planned) localStorage.setItem(plannedKey,ready)
       change({available:ready,ready,planned:ready===planned?planned:undefined,notice:ready!==planned})
     } else if (planned && planned!==version) change({error:'install',notice:true})

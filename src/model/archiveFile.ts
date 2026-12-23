@@ -6,6 +6,7 @@ import type { ImportOptions } from '../pdf/import'
 import { extractAll, extractEntry, listEntries } from './archive'
 import { decode } from './decoder'
 import { baseName, fileType, isNativeArchive } from './folder'
+import { recentPasswords, rememberPassword } from './passwords'
 
 /** `index` is the position in the archive, since names need not be unique. */
 export type ArchiveRow = { index: number; name: string; size: number | null }
@@ -75,31 +76,39 @@ async function withPassword<T>(
   let password = unlocked.get(file)
   let key: string | undefined
   let remember = false
+  let asked = false
+  let candidates: string[] = []
   for (;;) {
     try {
       const result = await run(password)
       if (password !== undefined) unlocked.set(file, password)
-      if (key && remember) passwords?.set(key, password!)
-      if (key !== undefined) done?.()
+      if (key && remember) rememberPassword(passwords, key, password!)
+      if (asked) done?.()
       return result
     } catch (error) {
       if (error !== 'encrypted') {
-        if (key !== undefined) done?.()
+        if (asked) done?.()
         throw error
       }
       if (key === undefined) {
         key = (passwords && (await fingerprint(file).catch(() => ''))) ?? ''
         const known = passwords?.get(key)
-        if (known !== undefined && known !== password) {
-          password = known
-          continue
-        }
+        candidates = [...new Set([...(known === undefined ? [] : [known]), ...recentPasswords(passwords)])].filter(
+          (candidate) => candidate !== password,
+        )
       }
-      passwords?.delete(key)
+      // Passwords remembered for other files come first, silently.
+      if (candidates.length) {
+        password = candidates.shift()
+        remember = true
+        continue
+      }
       if (!askPassword) throw error
-      const answer = await askPassword({ name: file.name, wrong: password !== undefined, canRemember: !!key })
+      passwords?.delete(key)
+      const answer = await askPassword({ name: file.name, wrong: asked, canRemember: !!key })
       if (!answer) throw new DOMException('', 'AbortError')
       ;({ password, remember } = answer)
+      asked = true
     }
   }
 }

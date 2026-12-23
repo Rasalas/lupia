@@ -3,15 +3,21 @@
 use semver::Version;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Manager};
-use tauri_plugin_updater::{Update, Updater, UpdaterExt};
+use tauri_plugin_updater::{Update, Updater, UpdaterBuilder, UpdaterExt};
 
 const RELEASES: &str = "https://github.com/Rasalas/lupia/releases";
-static STARTED: AtomicBool = AtomicBool::new(false);
 static BUSY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static PLAN: std::sync::Mutex<Option<Plan>> = std::sync::Mutex::new(None);
+
+/// The one version the user approved for installation when Lupia quits.
+struct Plan {
+    version: String,
+    beta: bool,
+    restart: bool,
+}
 type Result<T> = std::result::Result<T, &'static str>;
 
 fn endpoint(tag: Option<&str>) -> Result<String> {
@@ -70,6 +76,57 @@ fn cached(updater: &Updater, path: &Path) -> Result<Option<(Update, Vec<u8>)>> {
     Ok(Some((update, bytes)))
 }
 
+fn builder(app: &AppHandle, beta: bool, tag: Option<&str>) -> Result<UpdaterBuilder> {
+    Ok(app
+        .updater_builder()
+        .endpoints(vec![endpoint(tag)?.parse().map_err(|_| "url")?])
+        .map_err(|_| "url")?
+        .version_comparator(move |current, remote| accept(&current, &remote.version, beta))
+        .timeout(Duration::from_secs(25)))
+}
+
+fn cache_path(app: &AppHandle) -> Result<PathBuf> {
+    let dir = app.path().app_cache_dir().map_err(|_| "cache")?;
+    Ok(dir.join("signed-update-v1"))
+}
+
+fn install(app: &AppHandle, plan: &Plan) -> Result<()> {
+    let builder = builder(app, plan.beta, None)?.restart_after_install(plan.restart);
+    // Nobody waits for the new version, so its installer needs no window.
+    // The MSI keeps one, since Windows asks for administrator rights.
+    #[cfg(windows)]
+    let builder = match tauri::utils::platform::bundle_type() {
+        Some(tauri::utils::config::BundleType::Nsis) if !plan.restart => {
+            builder.installer_arg("/S")
+        }
+        _ => builder,
+    };
+    let path = cache_path(app)?;
+    let updater = builder.build().map_err(|_| "configuration")?;
+    let (update, bytes) = cached(&updater, &path)?.ok_or("cache")?;
+    if update.version != plan.version {
+        return Err("changed");
+    }
+    // Consume permission once, even if a Windows installer is cancelled.
+    fs::remove_file(&path).map_err(|_| "cache")?;
+    update.install(bytes).map_err(|_| "install")
+}
+
+/// Runs on the main thread after the last window has closed. On Windows the
+/// installer takes over and this call does not return.
+pub fn finish(app: &AppHandle) {
+    let Some(plan) = PLAN.lock().ok().and_then(|mut plan| plan.take()) else {
+        return;
+    };
+    if let Err(error) = install(app, &plan) {
+        // The next start finds the plan unfulfilled and says so.
+        eprintln!("Could not install the update: {error}");
+    }
+    if plan.restart {
+        app.restart();
+    }
+}
+
 #[tauri::command]
 pub async fn signed_update(
     app: AppHandle,
@@ -82,46 +139,37 @@ pub async fn signed_update(
         return Ok(None);
     }
     let _guard = BUSY.lock().await;
-    let first = !STARTED.swap(true, Ordering::SeqCst);
-    let path = app
-        .path()
-        .app_cache_dir()
-        .map_err(|_| "cache")?
-        .join("signed-update-v1");
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint(tag.as_deref())?.parse().map_err(|_| "url")?])
-        .map_err(|_| "url")?
-        .version_comparator(move |current, remote| accept(&current, &remote.version, beta))
-        .timeout(Duration::from_secs(25))
+    let path = cache_path(&app)?;
+    let updater = builder(&app, beta, tag.as_deref())?
         .build()
         .map_err(|_| "configuration")?;
-    if action == "startup" {
+    // "startup" reports the downloaded version and renews its plan, "plan"
+    // sets or clears it, "restart" also quits to install it right away.
+    if ["startup", "plan", "restart"].contains(&action.as_str()) {
+        *PLAN.lock().map_err(|_| "plan")? = None;
+        if action == "plan" && version.is_none() {
+            return Ok(None);
+        }
         let staged = cached(&updater, &path);
         if !matches!(staged, Ok(Some(_))) {
             let _ = fs::remove_file(&path);
         }
-        let Some((update, bytes)) = staged? else {
-            return Ok(None);
-        };
-        // Only before the first document is loaded. A restart initiated by
-        // opening a file must never swallow the file or interrupt edits.
-        if first
-            && version.as_ref() == Some(&update.version)
-            && !super::UNSAVED.load(Ordering::SeqCst)
-            && app
-                .state::<super::OpenedFiles>()
-                .0
-                .lock()
-                .map_err(|_| "files")?
-                .is_empty()
-        {
-            // Consume permission once, even if a Windows installer is cancelled.
-            fs::remove_file(&path).map_err(|_| "cache")?;
-            update.install(bytes).map_err(|_| "install")?;
-            app.restart();
+        let ready = staged?.map(|(update, _)| update.version);
+        if ready.is_some() && ready == version {
+            let restart = action == "restart";
+            *PLAN.lock().map_err(|_| "plan")? = version.map(|version| Plan {
+                version,
+                beta,
+                restart,
+            });
+            if restart {
+                // Takes the usual way out, which asks about unsaved changes.
+                app.exit(0);
+            }
+        } else if action != "startup" {
+            return Err("changed");
         }
-        return Ok(Some(update.version));
+        return Ok(ready);
     }
     if action != "check" && action != "download" {
         return Err("action");

@@ -3,6 +3,7 @@ import { designTypes, extraImages, fileType, isDesign, rawTypes } from '../model
 import { newId } from '../model/ids'
 import type { PageSize, Source } from '../model/types'
 import { PasswordError, UnsupportedEncryptionError, decryptPdf } from './decrypt'
+import { recentPasswords, rememberPassword } from '../model/passwords'
 import { ImportError } from './errors'
 import { importImage } from './image-import'
 import { openPdf } from './pdfjs'
@@ -163,13 +164,17 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, passwords, n
         .then(hash => Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join(''))
         .catch(() => undefined)
     : undefined
-  // Restriction-only PDFs open with an empty password.
-  let password = (key && passwords?.get(key)) || ''
-  let remember = false
+  // Restriction-only PDFs open with an empty password. After that, silently
+  // try the passwords remembered for other files.
+  const known = key && passwords?.get(key)
+  const candidates = [...new Set([...(known ? [known] : []), '', ...recentPasswords(passwords)])]
+  let password = candidates.shift()!
+  let remember = !!password
+  let asked = false
   for (;;) {
     try {
       const plain = await decryptPdf(bytes, password)
-      if (key && remember) passwords?.set(key, password)
+      if (key && remember && password) rememberPassword(passwords, key, password)
       notify?.(
         password
           ? tr("„{0}“ ist entsperrt. Für eine geschützte Kopie unter „Sichern“ ein neues Passwort festlegen.", file.name)
@@ -182,10 +187,16 @@ async function unlock(file: File, bytes: Uint8Array, { askPassword, passwords, n
       }
       if (!(e instanceof PasswordError)) throw unreadable(file)
     }
+    if (candidates.length) {
+      password = candidates.shift()!
+      remember = true
+      continue
+    }
     if (!askPassword) throw new ImportError(tr("„{0}“ ist passwortgeschützt.", file.name))
     if (key) passwords?.delete(key)
-    const next = await askPassword({ name: file.name, wrong: password !== '', canRemember: !!key })
+    const next = await askPassword({ name: file.name, wrong: asked, canRemember: !!key })
     if (next === null) return null
+    asked = true
     password = next.password
     remember = next.remember
   }

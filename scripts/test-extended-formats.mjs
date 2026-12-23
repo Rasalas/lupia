@@ -1,7 +1,9 @@
 // Run after a production build. Optional arguments are paths to additional samples.
 import { chromium, webkit } from 'playwright'
-import { basename, resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { basename, join, resolve } from 'node:path'
+import { execFileSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { crc32 } from 'node:zlib'
 import { zipSync, unzipSync, gzipSync } from 'fflate'
@@ -310,6 +312,25 @@ for (const engine of [webkit, chromium]) {
       await page.getByRole('heading', { name: 'Kopie.zip' }).waitFor()
       await entry.click()
       await page.getByText('secret note').waitFor()
+      // Other archives try it silently. If it does not fit, the first prompt shows no error.
+      const other = mkdtempSync(join(tmpdir(), 'lupia-zip-'))
+      writeFileSync(join(other, 'brief.txt'), 'another note')
+      for (const [name, password] of [['Gleich.zip', 'geheim'], ['Fremd.zip', 'anders']]) {
+        execFileSync('zip', ['-qP', password, name, 'brief.txt'], { cwd: other })
+        await page.locator('input[type=file]').first().setInputFiles(join(other, name))
+        await page.getByRole('heading', { name }).waitFor()
+        await page.getByRole('button', { name: 'Open brief.txt' }).click()
+        if (password === 'anders') {
+          await input.waitFor()
+          assert.equal(await dialog.locator('[role=alert]').count(), 0)
+          await input.fill(password)
+          await input.press('Enter')
+        }
+        await page.getByText('another note').waitFor()
+        await dialog.waitFor({ state: 'detached' })
+        await back(name)
+      }
+      rmSync(other, { recursive: true })
       // A new window asks again.
       await open()
       await entry.click()

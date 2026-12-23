@@ -323,3 +323,19 @@ export async function decoderFile(file:File, maxMiB:number, signal:AbortSignal) 
   }
   return new File(parts,file.name,{type:file.type})
 }
+
+let asking = false
+/** On desktop the dialog plugin replaces `window.confirm` with a promise, which always counts as a yes. */
+export async function confirmed(question: string): Promise<boolean> {
+  if (!isDesktop) return window.confirm(question)
+  if (asking) return false
+  asking = true
+  try {
+    const { confirm } = await import('@tauri-apps/plugin-dialog')
+    return await confirm(question, { title: 'Lupia', kind: 'warning', okLabel: 'OK', cancelLabel: tr('Abbrechen') })
+  } catch {
+    return false
+  } finally {
+    asking = false
+  }
+}

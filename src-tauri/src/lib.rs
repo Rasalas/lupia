@@ -535,6 +535,9 @@ pub fn run() {
                     _ => {}
                 }
             }
+            if matches!(_event, tauri::RunEvent::Exit) {
+                updates::finish(_app);
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Opened { urls } = _event {
                 let paths = urls

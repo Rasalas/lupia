@@ -22,6 +22,7 @@ import { codeHintKey } from './model/codeHints'
 import { SignatureWarning, useSignatureCheck } from './components/SignatureCheck'
 import { CertificateDialog } from './components/CertificateDialog'
 import { UpdateNotice } from './components/Updates'
+import { exitCancelled } from './updater'
 import { SettingsDialog, type SettingsTab } from './components/SettingsDialog'
 import { Bookmarks } from './components/Bookmarks'
 import { BottomBar } from './components/BottomBar'
@@ -59,7 +60,7 @@ import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
 import type { ArchiveRow } from './model/archiveFile'
 import { baseName, extraImages, fileType, folderName, isArchive, makeFolder, previewType, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
-import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, inheritOrigin, protectedFiles, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
+import { confirmed, copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, inheritOrigin, protectedFiles, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
 import { pointerAt, useFinderKeyboard, useFinderPointer } from './finderWindow'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
@@ -706,7 +707,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     const output = plan.numbers.map((n) => list[n - 1])
     if (list.some((p) => state.sources[p.sourceId].signed) &&
         (plan.format !== 'pdf' || plan.compress || plan.password || withoutJbig2 || !originalPdf(output, state.sources, state.fields)) &&
-        !window.confirm(tr("Dieser Export übernimmt bisherige digitale Signaturen nicht. Kopie trotzdem erstellen?"))) return
+        !await confirmed(tr("Dieser Export übernimmt bisherige digitale Signaturen nicht. Kopie trotzdem erstellen?"))) return
     const invoiceCopy = containsInvoice(output, state.sources)
     const unchangedInvoice = invoiceCopy && !redacted && !plan.compress && !plan.password && !withoutJbig2 &&
       plan.format === 'pdf' && originalInvoice(output, state.sources, state.fields)
@@ -1048,12 +1049,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     } finally { setTask(null) }
   }
 
-  const closeDocument = (home=false) => {
+  const closeDocument = async (home=false) => {
     if (saving.current) return
     if (!home && folder?.parent) {
       const { file, folder: from } = folder.parent
       const archived = isArchive(file.name)
-      if (folder.entries.some((entry) => edited.has(entry)) && !window.confirm(archived
+      if (folder.entries.some((entry) => edited.has(entry)) && !await confirmed(archived
         ? tr("Änderungen an Dateien aus diesem Archiv verwerfen?") : tr("Änderungen an diesem Anhang verwerfen?"))) return
       for (const entry of folder.entries) drafts.current.delete(entry)
       void showEntry(from,file,true)
@@ -1061,12 +1062,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     }
     const draft = drafts.current.keys().next().value
     if (draft && folder) {
-      if (edited.has(folder.current) && !window.confirm(tr("Änderungen an dieser Datei verwerfen?"))) return
+      if (edited.has(folder.current) && !await confirmed(tr("Änderungen an dieser Datei verwerfen?"))) return
       // Retain every other draft while closing just this file.
       void showEntry({ ...folder, current: draft, imagesOnly: false }, undefined, true)
       return
     }
-    if (!home && recoverable && !window.confirm(tr("Änderungen an diesem Dokument verwerfen?"))) return
+    if (!home && recoverable && !await confirmed(tr("Änderungen an diesem Dokument verwerfen?"))) return
     setAreaPage(undefined)
     paused.current = false
     setFolder(undefined)
@@ -1511,11 +1512,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
   const quitting=useRef(false)
   nativeCommand.current = (id) => {
     if (id==='request-exit') {
-      if (quitting.current || saving.current) return
+      if (quitting.current) return
+      if (saving.current) return exitCancelled()
       quitting.current=true
       void (async()=>{
         const safe=recovery && persisting && await flushDrafts.current().catch(()=>false)
-        if (!safe && !window.confirm(tr("Ungesicherte Änderungen gehen verloren. Trotzdem beenden?"))) return
+        if (!safe && !await confirmed(tr("Ungesicherte Änderungen gehen verloren. Trotzdem beenden?"))) return exitCancelled()
         const {invoke}=await import('@tauri-apps/api/core')
         await invoke('exit_after_flush')
       })().finally(()=>{quitting.current=false})
@@ -1904,12 +1906,12 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       <header data-tauri-drag-region={macWindow ? 'deep' : undefined}
         className={`toolbar${previewOnly ? ' preview-header' : ''}${compact ? ' is-compact' : ''}`}>
         {!quick && !focus && !searchOpen && <ToolButton icon="home" label={tr("Zur Startseite")}
-          disabled={!!task || !!cropping} onClick={() => {
+          disabled={!!task || !!cropping} onClick={async () => {
             if (edited.size || recoverable) {
-              if (!window.confirm(tr("Zur Startseite wechseln und ungesicherte Änderungen verwerfen?"))) return
+              if (!await confirmed(tr("Zur Startseite wechseln und ungesicherte Änderungen verwerfen?"))) return
               drafts.current.clear()
             }
-            closeDocument(true)
+            void closeDocument(true)
           }} />}
         {!focus && !searchOpen && folder?.parent && <>
           <button className="button is-quiet back-button" aria-label={/\.(eml|msg)$/i.test(folder.parent.file.name)?tr("Zurück zur E-Mail"):tr("Zurück zu ")+folder.parent.file.name} title={tr("Zurück zu ")+folder.parent.file.name}
@@ -1930,6 +1932,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             {!quick && !focus && inlineInvoice && <ToolButton icon="invoice" label={tr("Rechnungsdaten")} pressed={invoiceOpen} onClick={() => setInvoiceOpen(!invoiceOpen)} />}
             {!quick && !focus && <ToolButton icon="more" label={tr("Mehr")} onClick={(e) =>
               setMenu({ ...below(e.currentTarget.getBoundingClientRect()), kind: 'preview' })} />}
+            {isDesktop && !quick && !focus && preview && !previewError && isArchive(preview.name) &&
+              <button className="button is-primary export-button" disabled={!!task} aria-label={tr("Entpacken nach …")} title={tr("Entpacken nach …")}
+                onClick={() => void unpack(preview)}><Icon name="export" width={16}/><span>{tr("Entpacken nach …")}</span></button>}
             <button className="button" onClick={() => quick ? void dismissPreview() : focus ? setFocus(false) : closeDocument()}>
               {focus ? tr("Fokus beenden") : tr("Schließen")}
             </button>

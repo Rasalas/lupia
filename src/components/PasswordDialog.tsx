@@ -64,7 +64,7 @@ export function PasswordDialog({ name, wrong, canRemember, onAnswer }: Props) {
         ) : null}
         {canRemember && <label className="remember-password">
           <input type="checkbox" checked={remember} disabled={busy} onChange={event=>setRemember(event.target.checked)}/>
-          {tr("Passwort für dieses Fenster merken")}
+          {tr("Für dieses Fenster merken und bei anderen Dateien probieren")}
         </label>}
         <p>{tr("Änderungen an geschützten Dateien werden nicht automatisch als Entwurf gespeichert.")}</p>
         <div className="dialog-actions">

@@ -77,15 +77,21 @@ for(const engine of [chromium,webkit]) {
         if(args.action==='startup')return localStorage.cached||null
         if(args.action==='check')return args.beta?'99.1.0-beta.2':'99.0.0'
         if(args.action==='download')return localStorage.cached=args.version
+        if(['plan','restart'].includes(args.action))return args.version
       }}
     },{qr:readFileSync('examples/04 QR-Code.png','base64'),
        mail:readFileSync('examples/20 Einladung.eml','base64'),
        invoice:readFileSync('examples/18b SEPA-Testrechnung – nicht bezahlen.xml','base64')})
     await page.goto('http://localhost/')
     const calls=()=>page.evaluate(()=>window.calls)
-    const schedule=page.getByRole('button',{name:'Beim nächsten Start installieren'})
+    const schedule=page.getByRole('button',{name:'Beim Beenden installieren'})
+    const now=page.getByRole('button',{name:'Jetzt aktualisieren'})
+    await now.waitFor()
     await schedule.click()
-    assert.deepEqual((await calls()).map(c=>c.action),['startup','check','download'])
+    await schedule.waitFor({state:'detached'})
+    assert.deepEqual((await calls()).map(c=>c.action),['startup','check','download','plan'])
+    assert.equal((await calls()).at(-1).version,'99.0.0')
+    // Not installed yet, for example because the computer was switched off: the plan is renewed.
     await page.reload()
     await page.waitForFunction(()=>window.calls.length)
     assert.equal((await calls())[0].version,'99.0.0')
@@ -139,7 +145,14 @@ for(const engine of [chromium,webkit]) {
     await page.keyboard.press('Escape')
     await settings.waitFor({state:'detached'})
     await page.keyboard.press('Control+Comma')
+    await page.getByText('Version 99.0.0 wird beim Beenden installiert.').waitFor()
     await page.getByText('Installation zurücknehmen').click()
+    await schedule.waitFor()
+    assert.deepEqual((await calls()).at(-1),{action:'plan',beta:false,tag:null,version:null})
+    await now.click()
+    await page.waitForFunction(()=>window.calls.at(-1).action==='restart')
+    assert.equal((await calls()).at(-1).version,'99.0.0')
+    assert.equal(await page.evaluate(()=>localStorage.plannedUpdate),'99.0.0')
     await page.getByText('Updates im Hintergrund herunterladen').click()
     await page.getByText('Beta-Versionen erhalten').click()
     await page.locator('dialog.settings footer .is-primary').click()
@@ -267,6 +280,38 @@ for(const engine of [chromium,webkit]) {
     assert.equal(await page.locator('.text-preview pre').textContent(),'Old')
     await page.getByText('Neu laden',{exact:true}).click()
     await page.getByText('Updated',{exact:true}).waitFor()
+    // Unsaved changes come first, in a native dialog. Staying withdraws the update.
+    const quitting=await browser.newPage({locale:'de-DE',viewport:{width:950,height:700}})
+    quitting.setDefaultTimeout(11000)
+    await quitting.route('http://localhost/**',r=>r.fulfill({path:resolve('dist',new URL(r.request().url()).pathname.slice(1)||'index.html')}))
+    await quitting.addInitScript(()=>{
+      localStorage.recovery='off'
+      const callbacks=[]
+      window.calls=[]
+      window.listeners={}
+      window.confirm=async()=>true // as replaced by the dialog plugin
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__={unregisterListener(){}}
+      window.__TAURI_INTERNALS__={metadata:{currentWindow:{label:'main'}},transformCallback:fn=>callbacks.push(fn)-1,unregisterCallback(){},invoke:async(cmd,args)=>{
+        if(cmd==='quick_preview')return false
+        if(['take_opened_files','pinned_items','recent_items'].includes(cmd))return []
+        if(cmd==='plugin:event|listen')return window.listeners[args.event]=callbacks[args.handler]
+        if(cmd==='plugin:dialog|message'){window.calls.push(args.message);return window.answer}
+        if(cmd==='exit_after_flush')window.calls.push(cmd)
+        if(cmd==='signed_update'){window.calls.push(args.action+':'+args.version);return '99.0.0'}
+      }}
+    })
+    await quitting.goto('http://localhost/')
+    const update=quitting.getByRole('button',{name:'Jetzt aktualisieren'})
+    const question='Ungesicherte Änderungen gehen verloren. Trotzdem beenden?'
+    for(const [answer,last] of [['Abbrechen','plan:null'],['OK','exit_after_flush']]) {
+      await quitting.evaluate(answer=>{window.answer=answer;window.calls=[]},answer)
+      await update.click()
+      await quitting.waitForFunction(()=>window.calls.includes('restart:99.0.0'))
+      await quitting.evaluate(()=>window.listeners['document-command']({payload:'request-exit'}))
+      await quitting.waitForFunction(last=>window.calls.at(-1)===last,last)
+      assert.deepEqual(await quitting.evaluate(()=>window.calls),['restart:99.0.0',question,last])
+      assert.equal(await quitting.evaluate(()=>localStorage.plannedUpdate),answer==='OK'?'99.0.0':undefined)
+    }
     console.log(engine.name(),'automatic download, consent, cancellation, beta channel, manual check and quick preview passed')
   }finally{await browser.close()}
 }

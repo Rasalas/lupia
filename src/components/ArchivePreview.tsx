@@ -78,11 +78,6 @@ export default function ArchivePreview({ file, actions }: { file: File; actions?
         }}
       >
         <article>
-          {isDesktop && actions && (
-            <button className="button is-primary" disabled={actions.busy} onClick={() => actions.unpack(file)}>
-              {tr('Entpacken nach …')}
-            </button>
-          )}
           <h1>{file.name}</h1>
           <p>
             {clipped
