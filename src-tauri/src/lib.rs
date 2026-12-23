@@ -1,3 +1,4 @@
+mod archive;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod cups;
 mod default_apps;
@@ -495,6 +496,10 @@ pub fn run() {
             package_check::verify_package,
             formats::media_fallback,
             formats::package_contents,
+            archive::archive_list,
+            archive::archive_entry,
+            archive::unpack_archive,
+            archive::cancel_unpacking,
             allow_media,
             read_media_range,
             thumbnail_bytes,

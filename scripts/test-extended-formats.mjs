@@ -3,9 +3,41 @@ import { chromium, webkit } from 'playwright'
 import { basename, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { zipSync, gzipSync } from 'fflate'
+import { crc32 } from 'node:zlib'
+import { zipSync, unzipSync, gzipSync } from 'fflate'
 import initSqlJs from 'sql.js'
 import { CadDocument, DxfWriter, DwgWriter, Layer, Line, Spline, ACadVersion, XYZ } from '@node-projects/acad-ts'
+
+// Akte/notiz.txt is encrypted with "geheim", offen.txt is not.
+const LOCKED_ZIP =
+  'UEsDBAoACQAAAPNdl10/RxfWFwAAAAsAAAAOAAAAQWt0ZS9ub3Rpei50eHRPfzxfho1W4JT5IwyU2S7LGAK/dgmJrFBLBwg/RxfWFwAAAAsAAABQSwMECgAAAAAA812XXS/My' +
+  'w0JAAAACQAAAAkAAABvZmZlbi50eHRvcGVuIG5vdGVQSwECHgMKAAkAAADzXZddP0cX1hcAAAALAAAADgAAAAAAAAABAAAApIEAAAAAQWt0ZS9ub3Rpei50eHRQSwECHgMKAAAAAADzXZddL8zLDQkAAAAJAAAACQAAAAAAAAABAAAApIFTAAAAb2ZmZW4udHh0UEsFBgAAAAACAAIAcwAAAIMAAAAAAA=='
+
+/** A RAR 4 archive with uncompressed files. */
+function storedRar(files) {
+  const block = (type, flags, fields) => {
+    const head = Buffer.concat([Buffer.from([0, 0, type, 0, 0, 0, 0]), fields])
+    head.writeUInt16LE(flags, 3)
+    head.writeUInt16LE(head.length, 5)
+    head.writeUInt16LE(crc32(head.subarray(2)) & 0xffff, 0)
+    return head
+  }
+  const parts = [Buffer.from('Rar!\x1a\x07\0', 'latin1'), block(0x73, 0, Buffer.alloc(6))]
+  for (const [name, text] of Object.entries(files)) {
+    const data = Buffer.from(text)
+    const fields = Buffer.alloc(25)
+    fields.writeUInt32LE(data.length, 0)
+    fields.writeUInt32LE(data.length, 4)
+    fields[8] = 3
+    fields.writeUInt32LE(crc32(data), 9)
+    fields[17] = 20
+    fields[18] = 0x30
+    fields.writeUInt16LE(name.length, 19)
+    fields.writeUInt32LE(0o100644, 21)
+    parts.push(block(0x74, 0x8000, Buffer.concat([fields, Buffer.from(name)])), data)
+  }
+  return Buffer.concat([...parts, block(0x7b, 0x4000, Buffer.alloc(0))])
+}
 
 // A non-square line is enough to catch missing coordinates in production builds.
 const doc = new CadDocument()
@@ -163,6 +195,10 @@ for (const engine of [webkit, chromium]) {
         if (name === '70 Abendrunde.tar.gz') {
           await element.fill('Feldnotizen')
           assert.equal(await page.locator('.zip-entry').count(), 1)
+          await page.getByRole('button', { name: 'Open 68 Feldnotizen.rtf' }).click()
+          await page.locator('.rich-text').waitFor()
+          await page.getByRole('button', { name: 'Back to 70 Abendrunde.tar.gz' }).click()
+          assert.equal(await element.inputValue(), 'Feldnotizen')
         }
         if (name === '67 Abendrunde.gpx') {
           await element.hover()
@@ -193,6 +229,139 @@ for (const engine of [webkit, chromium]) {
         )
         process.exitCode = 1
       }
+    }
+    if (!process.env.ONLY || /archive/.test(process.env.ONLY)) {
+      errors.length = 0
+      const inner = zipSync({ 'tief.txt': Buffer.from('nested text') })
+      const archive = Buffer.from(
+        zipSync({
+          'Fotos/Übung 1.png': png,
+          'Fotos/zwei.png': png,
+          '__MACOSX/Fotos/._zwei.png': Buffer.from('x'),
+          'liste.csv': Buffer.from('a,b\n1,2'),
+          'innen.zip': inner,
+          'Plan.pdf': readFileSync('examples/01 Mondsee Querformat.pdf'),
+        }),
+      )
+      // Finder writes UTF-8 names without the matching flag.
+      for (let i = 0; i < archive.length - 10; i++) {
+        const header = archive.readUInt32LE(i)
+        if (header === 0x04034b50) archive.writeUInt16LE(0, i + 6)
+        if (header === 0x02014b50) archive.writeUInt16LE(0, i + 8)
+      }
+      await page.goto('http://localhost/')
+      await page
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({ name: 'Archiv.zip', buffer: archive, mimeType: 'application/zip' })
+      const back = (name) => page.getByRole('button', { name: 'Back to ' + name }).click()
+      await page.getByRole('button', { name: 'Open Fotos/Übung 1.png' }).click()
+      await page.locator('.viewer-page:not(.is-loading) canvas').first().waitFor()
+      await page.keyboard.press('ArrowRight')
+      await page.locator('.title-input[title="zwei.png"]').waitFor()
+      await back('Archiv.zip')
+      assert.equal(await page.locator('.zip-entry').count(), 5)
+      await page.getByRole('button', { name: 'Open innen.zip' }).click()
+      await page.getByRole('button', { name: 'Open tief.txt' }).click()
+      await page.getByText('nested text').waitFor()
+      await back('innen.zip')
+      await back('Archiv.zip')
+      // A PDF inside an archive gets the usual view and print dialog.
+      await page.getByRole('button', { name: 'Open Plan.pdf' }).click()
+      await page.locator('.viewer-page:not(.is-loading) canvas').first().waitFor()
+      await page.keyboard.press('Meta+p')
+      const print = page.getByRole('dialog', { name: 'Print preview' })
+      await print.locator('canvas:visible').first().waitFor()
+      await page.keyboard.press('Escape')
+      await print.waitFor({ state: 'detached' })
+      await back('Archiv.zip')
+      const saved = page.waitForEvent('download')
+      await page.getByRole('button', { name: 'Save liste.csv' }).click()
+      assert.equal(readFileSync(await (await saved).path(), 'utf8'), 'a,b\n1,2')
+      assert.deepEqual(errors, [])
+      console.log(engine.name(), 'archive navigation ok')
+
+      const locked = { name: 'Akte.zip', buffer: Buffer.from(LOCKED_ZIP, 'base64'), mimeType: 'application/zip' }
+      const dialog = page.locator('dialog.password')
+      const open = async () => {
+        await page.goto('http://localhost/')
+        await page.locator('input[type=file]').first().setInputFiles(locked)
+        await page.getByRole('button', { name: 'Open offen.txt' }).waitFor()
+      }
+      const entry = page.getByRole('button', { name: 'Open Akte/notiz.txt' })
+      const input = dialog.locator('input:not([type=checkbox])')
+      await open()
+      await entry.click()
+      await input.fill('falsch')
+      await input.press('Enter')
+      await dialog.locator('[role=alert]').waitFor()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'detached' })
+      assert.equal(await page.locator('.zip-entry').count(), 2)
+      await entry.click()
+      await input.fill('geheim')
+      await dialog.locator('input[type=checkbox]').check()
+      await input.press('Enter')
+      await page.getByText('secret note').waitFor()
+      await dialog.waitFor({ state: 'detached' })
+      await back('Akte.zip')
+      // Opening the same archive again uses the password remembered for this window.
+      await page.locator('input[type=file]').first().setInputFiles({ ...locked, name: 'Kopie.zip' })
+      await page.getByRole('heading', { name: 'Kopie.zip' }).waitFor()
+      await entry.click()
+      await page.getByText('secret note').waitFor()
+      // A new window asks again.
+      await open()
+      await entry.click()
+      await input.waitFor()
+      assert.deepEqual(errors, [])
+      console.log(engine.name(), 'archive passwords ok')
+
+      // The desktop app receives RAR contents as a plain ZIP, together with the chosen entry.
+      const desktop = await browser.newPage({ locale: 'en-US' })
+      desktop.setDefaultTimeout(10000)
+      await desktop.route('http://localhost/**', (r) =>
+        r.fulfill({ path: resolve('dist', new URL(r.request().url()).pathname.slice(1) || 'index.html') }),
+      )
+      await desktop.addInitScript(() => {
+        let id = 0
+        window.unpacked = []
+        window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} }
+        window.__TAURI_INTERNALS__ = {
+          metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+          transformCallback: () => ++id,
+          unregisterCallback() {},
+          async invoke(command, args, options) {
+            if (command === 'quick_preview') return false
+            if (/^(take_opened_files|recent_items|pinned_items)$/.test(command)) return []
+            if (command !== 'unpack_archive') return null
+            window.unpacked.push([[...args], options.headers])
+            return ['/target/Reise', 0]
+          },
+        }
+      })
+      await desktop.goto('http://localhost/')
+      const rar = storedRar({ 'Reise/a.txt': 'first', 'Reise/b.txt': 'second' })
+      await desktop
+        .locator('input[type=file]')
+        .first()
+        .setInputFiles({ name: 'Reise.rar', buffer: rar, mimeType: 'application/vnd.rar' })
+      for (const [button, expected, index] of [
+        ['Extract to …', { 'Reise/a.txt': 'first', 'Reise/b.txt': 'second' }],
+        ['Extract “b.txt” to …', { 'Reise/b.txt': 'second' }, '0'],
+      ]) {
+        await desktop.getByRole('button', { name: button, exact: true }).click()
+        await desktop.getByText('Extracted “Reise”.').first().waitFor()
+        const [bytes, headers] = await desktop.evaluate(() => window.unpacked.pop())
+        const files = Object.entries(unzipSync(new Uint8Array(bytes)))
+        assert.deepEqual(Object.fromEntries(files.map(([k, v]) => [k, Buffer.from(v).toString()])), expected)
+        assert.deepEqual([headers.name, headers.index], ['Reise.zip', index])
+        await desktop.locator('.toast button').last().click()
+      }
+      await desktop.getByRole('button', { name: 'Open Reise/b.txt' }).click()
+      await desktop.getByText('second').waitFor()
+      await desktop.close()
+      console.log(engine.name(), 'RAR ok')
     }
     if (!process.env.ONLY || /rtfd/.test(process.env.ONLY)) {
       await page.goto('http://localhost/')

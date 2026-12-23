@@ -179,7 +179,7 @@ for (const engine of [chromium, webkit]) {
     await visible()
     await home()
     await page.getByRole('button',{name:'Einstellungen',exact:true}).click()
-    await click('Gemerkte PDF-Passwörter vergessen')
+    await click('Gemerkte Passwörter vergessen')
     await page.keyboard.press('Escape')
     await reopen()
     await unlock(true)

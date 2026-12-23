@@ -1,7 +1,7 @@
 import { ImportError } from './pdf/errors'
 import { tr } from './locale'
 import { logReader, type LogSource } from './model/log'
-import { type FolderEntry, fileType, imageTypes, isDesign, makeFolder, previewTypes, rawTypes } from './model/folder'
+import { type FolderEntry, fileType, imageTypes, isDesign, isNativeArchive, makeFolder, previewTypes, rawTypes } from './model/folder'
 
 // Native integration for the Tauri desktop app. The Tauri packages load on demand, so the web build stays lean.
 
@@ -11,6 +11,16 @@ export const combinedPicker = isDesktop && navigator.platform.startsWith('Mac')
 // Keep paths out of the web File objects and the recovery database.
 const pathsByFile = new WeakMap<File, string>()
 export const pathOf = (file: File) => pathsByFile.get(file)
+// Files from inside others keep the download marks of the file on disk.
+const origins = new WeakMap<File, string>()
+export const originOf = (file: File) => pathOf(file) ?? origins.get(file)
+export function inheritOrigin(file: File, from: File) {
+  const path = originOf(from)
+  if (path) origins.set(file, path)
+  if (protectedFiles.has(from)) protectedFiles.add(file)
+}
+/** Decrypted from an archive. Their contents must not end up in drafts or notes. */
+export const protectedFiles = new WeakSet<File>()
 const basename = (path: string) => path.split(/[\\/]/).at(-1)!
 
 /** Files the OS asked the app to open, as File objects ready for import. */
@@ -39,19 +49,24 @@ export async function chooseFiles(insert = false) {
   return readFiles(paths ?? [])
 }
 
+/** Largest previewable file in MiB, or 0 without a specific limit. */
+export function sizeLimit(name: string) {
+  return /\.(ttf|otf|woff2?|gpx|kml|geojson|rtf|rtfd|dwg|dxf)$/i.test(name) ? 24
+    : /\.(tar|t?gz|t?xz|bz2|tbz2|cbz|cbr|djvu|djv|step|stp|db|sqlite3?|ico|icns|tga|jxl|exr)$/i.test(name) ? 128
+    : /\.(ase|aco)$/i.test(name) ? 4 : isDesign(name) || Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
+    : /\.(doc|xls|ppt|pages|numbers|key|7z|rar|zip)$/i.test(name) ? 64 : 0
+}
+
 async function readPath(path: string) {
   path=path.replace(/(\.rtfd)[\\/]+$/i,'$1')
   const { readFile, stat } = await import('@tauri-apps/plugin-fs')
   const name = basename(path)
   const type = fileType(name)
-  // Check before IPC copies a potentially huge archive into the WebView.
-  const limit = /\.(ttf|otf|woff2?|gpx|kml|geojson|rtf|rtfd|dwg|dxf)$/i.test(name) ? 24
-    : /\.(tar|t?gz|t?xz|bz2|tbz2|cbz|cbr|djvu|djv|step|stp|db|sqlite3?|ico|icns|tga|jxl|exr)$/i.test(name) ? 128
-    : /\.(ase|aco)$/i.test(name) ? 4 : isDesign(name) || Object.hasOwn(rawTypes, name.split('.').at(-1)!.toLowerCase()) ? 160
-    : /\.(doc|xls|ppt|pages|numbers|key|7z|rar|zip)$/i.test(name) ? 64 : 0
+  // Check before IPC copies a potentially huge file into the WebView.
+  const limit = isNativeArchive(name) ? 0 : sizeLimit(name)
   if (limit && (await stat(path)).size > limit*1024*1024) throw new ImportError(tr("Die Datei ist für die Vorschau zu groß."))
-  // Media and logs stay on disk until the player or log reader requests a range.
-  const stream = type === 'application/octet-stream' || /^(video|audio)\//.test(type) || /\.log$/i.test(name)
+  // Media, logs and archives stay on disk until their reader requests a part.
+  const stream = isNativeArchive(name) || type === 'application/octet-stream' || /^(video|audio)\//.test(type) || /\.log$/i.test(name)
   const parts: BlobPart[] = []
   if (/\.rtfd$/i.test(name) && (await stat(path)).isDirectory) {
     const { invoke } = await import('@tauri-apps/api/core')

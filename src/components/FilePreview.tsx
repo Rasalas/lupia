@@ -1,8 +1,10 @@
 import { tr } from '../locale'
 import { lazy, Suspense, useEffect, useState, type RefObject } from 'react'
 import { MediaPreview } from './MediaPreview'
-import { codeLanguages, previewType } from '../model/folder'
+import type { ArchiveActions } from './ArchivePreview'
+import { codeLanguages, isArchive, previewType } from '../model/folder'
 
+const ArchivePreview = lazy(() => import('./ArchivePreview'))
 const BinaryPreview = lazy(() => import('./BinaryPreview'))
 const MapPreview = lazy(() => import('./MapPreview'))
 const DatabasePreview = lazy(() => import('./DatabasePreview'))
@@ -19,9 +21,10 @@ const TablePreview = lazy(() => import('./TablePreview'))
 const TextReader = lazy(() => import('./TextReader'))
 const LogPreview = lazy(() => import('./LogPreview'))
 
-export function FilePreview({ file, paused, remember, onAttachment }: { onAttachment:(file:File)=>void; file: File; paused: RefObject<boolean>; remember: boolean }) {
+export function FilePreview({ file, paused, remember, onAttachment, archive }: { onAttachment:(file:File)=>void; archive?: ArchiveActions; file: File; paused: RefObject<boolean>; remember: boolean }) {
   const type = previewType(file.name)
   const special = !type || type==='application/octet-stream' ? <BinaryPreview file={file}/> :
+    isArchive(file.name) ? <ArchivePreview file={file} actions={archive}/> :
     type.startsWith('font/') ? <FontPreview file={file}/> :
     /\.(gpx|kml|geojson)$/i.test(file.name) ? <MapPreview file={file}/> :
     /\.(sqlite3?|db)$/i.test(file.name) ? <DatabasePreview file={file}/> :
@@ -30,7 +33,7 @@ export function FilePreview({ file, paused, remember, onAttachment }: { onAttach
   if(special)return <Suspense fallback={tr("Wird geöffnet …")}>{special}</Suspense>
   if (/\.(ase|aco)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><SwatchPreview file={file}/></Suspense>
   if (/\.log$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><LogPreview file={file} remember={remember}/></Suspense>
-  if (/\.(docx|xlsx|odt|ods|ics|vcf|tar|t?gz|t?xz|bz2|tbz2|zip|7z|rar|doc|xls|pages|numbers)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
+  if (/\.(docx|xlsx|odt|ods|ics|vcf|doc|xls|pages|numbers)$/i.test(file.name)) return <Suspense fallback={tr("Wird geöffnet …")}><OfficePreview key={file.name} file={file} remember={remember}/></Suspense>
   if (type.startsWith('model/')) return <Suspense fallback={tr("Modell wird geöffnet …")}><ModelPreview file={file} /></Suspense>
   if (type === 'message/rfc822' || type === 'application/vnd.ms-outlook') {
     return <Suspense fallback={tr("Nachricht wird geöffnet …")}><MailPreview file={file} remember={remember} onAttachment={onAttachment} /></Suspense>

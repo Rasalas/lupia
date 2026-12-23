@@ -52,10 +52,10 @@ export default function BinaryPreview({ file }: { file: File }) {
       }
       const input = await decoderFile(file, 128, signal)
       if (/\.apk$/i.test(file.name) && input.size <= 64 * 1024 * 1024) {
-        const doc = await (await import('../model/office'))
-          .inspectDocument(new File([input], 'package.zip'), signal)
+        const zip = await (await import('../model/archiveFile'))
+          .listZip(new File([input], 'package.zip'))
           .catch(() => undefined)
-        if (doc?.kind === 'archive') return doc.entries.map((e) => e.name)
+        if (zip) return zip.rows.map((e) => e.name)
       }
       const entries = await decode<string[]>(
         new Worker(new URL('../model/package.worker.ts', import.meta.url), { type: 'module' }),

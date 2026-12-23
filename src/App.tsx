@@ -57,8 +57,9 @@ import { hasEdits, loadSessions, saveSessions, snapshot, type Session } from './
 import { FileSidebar } from './components/FileSidebar'
 import { FolderBar } from './components/FolderBar'
 import { FilePreview } from './components/FilePreview'
-import { extraImages, fileType, makeFolder, previewType, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
-import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
+import type { ArchiveRow } from './model/archiveFile'
+import { baseName, extraImages, fileType, folderName, isArchive, makeFolder, previewType, visibleFiles, webFolder, type Folder, type FolderEntry } from './model/folder'
+import { copyPng, CopyNameTaken, fileDigest, replaceDocument, entryForPath, rememberRecent, forgetRecent, reopenRecent, chooseFolder, combinedPicker, dismissPreview, inheritOrigin, protectedFiles, folderFor, pathOf, chooseFiles, isDesktop, onFilesOpened, download, takeOpenedFiles } from './desktop'
 import { pointerAt, useFinderKeyboard, useFinderPointer } from './finderWindow'
 import { COMPACT, useMedia } from './useMedia'
 import { findAnnotation, initialState, pagesOf, reducer, type State, type Action } from './state'
@@ -419,6 +420,17 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
     notify: (text) => toast(text, true),
   })
 
+  const archiveAccess = {
+    passwords: quick ? undefined : pdfPasswords,
+    // Thumbnails load in the background and must not replace an open prompt.
+    askPassword: (request: Omit<PasswordRequest, 'id' | 'answer'>) => disposed.current ? Promise.resolve(null) :
+      new Promise<PasswordAnswer>(answer => setPasswordRequest({ id: Math.random(), ...request, answer: value => {
+        if (!value) setPasswordRequest(null)
+        answer(value)
+      } })),
+    done: () => setPasswordRequest(null),
+  }
+
   const switching = useRef(false)
   const showEntry = async (next: Folder, loaded?: File, closing = false) => {
     if (switching.current || task || cropping) return
@@ -440,7 +452,8 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             doc = initialState
           } else {
             if (Object.hasOwn(extraImages, file.name.split('.').at(-1)!.toLowerCase())) drawing = file
-            const sources = await readDocument(file)
+            const imported = await readDocument(file)
+            const sources = protectedFiles.has(file) ? imported.map((source) => ({ ...source, encrypted: true })) : imported
             if (disposed.current) {
               for (const source of sources) releaseSource(source.id)
               return
@@ -455,6 +468,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             }
           }
         } catch (e) {
+          if (e instanceof DOMException && e.name === 'AbortError') return
           if (drawing && !reloading) {
             // Unsupported drawing versions still have useful metadata and sometimes a thumbnail.
             media = drawing
@@ -999,14 +1013,50 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
 
   const openAttachment = (file:File) => {
     const next = makeFolder(tr("Anhang"),[{name:file.name,load:async()=>file}])
-    if (folder && preview && next) void showEntry({...next,parentMail:{folder,file:preview}}, file)
+    if (!folder || !preview || !next) return
+    inheritOrigin(file, preview)
+    void showEntry({...next,parent:{folder,file:preview}}, file)
+  }
+
+  const openArchived = (row: ArchiveRow, rows: ArchiveRow[]) => {
+    if (!folder || !preview) return
+    const directory = folderName(row.name)
+    // Other formats would decompress everything before each neighbour again.
+    const siblings = /\.zip$/i.test(preview.name) ? rows.filter((r) => folderName(r.name) === directory) : [row]
+    const names = new Set([baseName(row.name)])
+    const unique = [row, ...siblings.filter((r) => r !== row && !names.has(baseName(r.name)) && names.add(baseName(r.name)))]
+    const next = makeFolder(baseName(directory) || preview.name,
+      unique.map((r) => ({ name: baseName(r.name), load: async () => (await import('./model/archiveFile')).readArchiveEntry(preview, r, switching.current ? archiveAccess : {}) })), baseName(row.name))
+    if (next) void showEntry({ ...next, parent: { folder, file: preview } })
+  }
+
+  const unpack = async (file: File, row?: ArchiveRow) => {
+    if (task || switching.current) return
+    const controller = new AbortController()
+    setTask({ label: tr("„{0}“ wird entpackt", row ? baseName(row.name) : file.name), progress: null, cancel: () => controller.abort() })
+    try {
+      const { unpackArchive } = await import('./model/archiveFile')
+      const result = await unpackArchive(file, row, archiveAccess, controller.signal, (progress) => setTask((t) => t && { ...t, progress }))
+      if (!result) return
+      const name = baseName(result.path)
+      toast(tr("„{0}“ wurde entpackt.", name) + (result.skipped ? ' ' + tr("Ausgelassene Verknüpfungen und Sonderdateien: {0}", result.skipped) : ''), true, {
+        label: isMac ? tr("Im Finder zeigen") : tr("Im Ordner zeigen"),
+        run: () => void import('@tauri-apps/plugin-opener').then((m) => m.revealItemInDir(result.path)).catch(() => toast(tr("Ordner konnte nicht geöffnet werden."))),
+      })
+    } catch (e) {
+      toast(e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht entpackt werden.", file.name))
+    } finally { setTask(null) }
   }
 
   const closeDocument = (home=false) => {
     if (saving.current) return
-    if (!home && folder?.parentMail) {
-      if (recoverable && !window.confirm(tr("Änderungen an diesem Anhang verwerfen?"))) return
-      void showEntry(folder.parentMail.folder,folder.parentMail.file,true)
+    if (!home && folder?.parent) {
+      const { file, folder: from } = folder.parent
+      const archived = isArchive(file.name)
+      if (folder.entries.some((entry) => edited.has(entry)) && !window.confirm(archived
+        ? tr("Änderungen an Dateien aus diesem Archiv verwerfen?") : tr("Änderungen an diesem Anhang verwerfen?"))) return
+      for (const entry of folder.entries) drafts.current.delete(entry)
+      void showEntry(from,file,true)
       return
     }
     const draft = drafts.current.keys().next().value
@@ -1182,6 +1232,9 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       void import('@tauri-apps/plugin-opener').then(m => m.revealItemInDir(entry.path!)).catch(() => toast(tr("Ordner konnte nicht geöffnet werden."))) })
     items.push({ label:tr("Dateinamen kopieren"), icon:'duplicate', run:() => copyText(entry.name) })
     if (entry.path) items.push({ label:tr("Pfad kopieren"), icon:'duplicate', run:() => copyText(entry.path!) })
+    if (isDesktop && isArchive(entry.name)) items.push({ label: tr("Entpacken nach …"), icon: 'export', disabled: !!task, run: () =>
+      void (entry === folder.current && preview ? Promise.resolve(preview) : entry.load()).then((file) => unpack(file))
+        .catch((e) => toast(e instanceof ImportError ? e.message : tr("„{0}“ konnte nicht entpackt werden.", entry.name))) })
     if (entry.path) items.push('separator', { label: tr("Datei in den Papierkorb …"), icon: 'trash', disabled: !!task || !!cropping || edited.has(entry), danger: true, run: () => void trashFile(entry) })
     return items
   }
@@ -1214,7 +1267,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
       const label = sheets ? tr("Tabellenblatt als PDF sichern …")
         : /\.(docx|odt|doc|pages)$/i.test(preview.name) ? tr("Text als PDF sichern …")
         : type === 'application/epub+zip' ? tr("Kapitel als PDF sichern …")
-        : /\.(zip|7z|rar|tar|t?gz|t?xz|bz2|tbz2)$/i.test(preview.name) ? tr("Dateiliste als PDF sichern …")
+        : isArchive(preview.name) ? tr("Dateiliste als PDF sichern …")
         : /\.(cbz|cbr|djvu?)$/i.test(preview.name) ? tr("Aktuelle Seite als PDF sichern …")
         : type.startsWith('video/') ? tr("Aktuelles Bild als PDF sichern …")
         : type.startsWith('model/') ? tr("Ansicht als PDF sichern …")
@@ -1858,10 +1911,10 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
             }
             closeDocument(true)
           }} />}
-        {!focus && !searchOpen && folder?.parentMail && <>
-          <button className="tool" aria-label={/\.rtfd$/i.test(folder.parentMail.file.name)?tr("Zurück zu ")+folder.parentMail.file.name:tr("Zurück zur E-Mail")} title={tr("Zurück zu ")+folder.parentMail.file.name}
-            disabled={!!task || !!cropping} onClick={()=>closeDocument()}><ArrowLeft size={18}/></button>
-          {!previewOnly && <ToolButton icon="print" label={tr("Anhang drucken …")} onClick={print} />}
+        {!focus && !searchOpen && folder?.parent && <>
+          <button className="button is-quiet back-button" aria-label={/\.(eml|msg)$/i.test(folder.parent.file.name)?tr("Zurück zur E-Mail"):tr("Zurück zu ")+folder.parent.file.name} title={tr("Zurück zu ")+folder.parent.file.name}
+            disabled={!!task || !!cropping} onClick={()=>closeDocument()}><ArrowLeft size={18}/><span>{folder.parent.file.name}</span></button>
+          {!previewOnly && <ToolButton icon="print" label={isArchive(folder.parent.file.name) ? tr("Drucken …") : tr("Anhang drucken …")} onClick={print} />}
         </>}
         {(!searchOpen || previewOnly) && browsing && !quick && sidebarButton}
         {(!searchOpen || previewOnly) && navigation}
@@ -1984,7 +2037,7 @@ export default function App({ quick = false, finderPath }: { quick?: boolean; fi
         {finderFolder && finderPath ? <FolderPreview path={finderPath} name={finderName}/> : preview ? (
           previewError ? <p className="preview-message" role="alert">{previewError}</p> :
           <InvoicePreview remember={recovery && !quick} key={previewId} data={xmlInvoice?.kind === 'invoice' ? xmlInvoice.data : undefined}>
-            <FilePreview onAttachment={openAttachment} file={preview} paused={paused} remember={recovery && !quick} />
+            <FilePreview onAttachment={openAttachment} archive={quick ? undefined : { open: openArchived, unpack, busy: !!task, access: archiveAccess }} file={preview} paused={paused} remember={recovery && !quick && !protectedFiles.has(preview)} />
           </InvoicePreview>
         ) : quick && empty ? (
           <p className="preview-message finder-status" role="status">{task || waitingForFile ? tr("Wird geladen …") : tr("Keine Vorschau verfügbar.")}</p>

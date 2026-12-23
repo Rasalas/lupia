@@ -116,6 +116,13 @@ export const previewTypes: Record<string, string> = {
   ...Object.fromEntries(['txt', 'log', 'csv', 'tsv', ...Object.keys(codeLanguages)].map((ext) => [ext, 'text/plain'])),
 }
 
+export const isArchive = (name: string) => /\.(zip|7z|rar|tar|t?gz|t?xz|bz2|tbz2)$/i.test(name)
+/** RAR is only decoded inside the web view. */
+export const isNativeArchive = (name: string) => isArchive(name) && !/\.rar$/i.test(name)
+
+export const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path
+export const folderName = (path: string) => path.slice(0, path.length - baseName(path).length)
+
 export function previewType(name: string) {
   const ext = name.includes('.') ? name.split('.').at(-1)!.toLowerCase() : ''
   if (['dmg','exe','apk'].includes(ext)) return 'application/octet-stream'
@@ -134,7 +141,8 @@ export interface FolderEntry {
 }
 
 export interface Folder {
-  parentMail?: { folder:Folder; file:File }
+  /** The mail, bundle or archive these files were opened from. */
+  parent?: { folder:Folder; file:File }
   directoryPath?: string
   name: string
   entries: FolderEntry[]

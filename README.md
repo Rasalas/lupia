@@ -34,7 +34,7 @@ The [examples](examples) follow a fictional trip to a lake. [Start here](example
 - **Data and code** — Browse spreadsheets, inspect SQL and SQLite relationships and switch between rendered content and source code for Markdown or HTML.
 - **Media and 3D models** — Bookmark a recording, step through a video frame by frame or rotate a 3MF or STEP model.
 - **Maps and drawings** — Follow GPX, KML and GeoJSON routes offline, inspect an elevation profile or explore layers and layouts in DWG and DXF drawings.
-- **File inspection** — Try out fonts, browse archive listings, check package signatures on desktop and inspect file headers, embedded images or raw bytes for unfamiliar files.
+- **File inspection** — Try out fonts, open files inside archives or extract them, check package signatures on desktop and inspect file headers, embedded images or raw bytes for unfamiliar files.
 
 [User guide and shortcuts](docs/guide.md) · [Screenshots](docs/screenshots.md) · [File manager integrations](integrations/README.md)
 
